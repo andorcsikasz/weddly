@@ -587,3 +587,26 @@ describe("<CostPlanningCard> guest-list index", () => {
     expect(screen.queryByLabelText(/on the guest list/i)).toBeNull();
   });
 });
+
+describe("<CostPlanningCard> overspend cue follows the actual toggle", () => {
+  // An overspent row used to show its red bar and "Over by" callout even with
+  // actuals hidden. Those warnings are part of the actual overlay now.
+  it("shows the overspend cue while actuals are visible", () => {
+    const { container } = setup({
+      lines: [line(1, "catering", 100_000, 150_000)],
+      showActualToggle: true,
+    });
+    expect(container.querySelectorAll("[data-actual-overlay]").length).toBe(1);
+    expect(screen.getByText(/over by/i)).toBeTruthy();
+  });
+
+  it("hides the red bar and the over-by callout when actuals are hidden", () => {
+    const { container } = setup({
+      lines: [line(1, "catering", 100_000, 150_000)],
+      showActualToggle: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /hide actual/i }));
+    expect(container.querySelectorAll("[data-actual-overlay]").length).toBe(0);
+    expect(screen.queryByText(/over by/i)).toBeNull();
+  });
+});

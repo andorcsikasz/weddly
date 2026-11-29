@@ -1493,15 +1493,15 @@ function CategoryRowInner({
     width: `${widthPct}%`,
     background: actualOverlayBackground(actual, paid, rowMax),
   };
-  // A category whose real spend has passed its own plan. The slider fill only
-  // shows the PLANNED position on a rail shared across categories, so an
-  // overspent row read as "~85 % full" with no danger cue unless the couple
-  // toggled the actual overlay on. Surface it unconditionally instead: the red
-  // actual bar always shows when over, plus a "Over by {amount}" callout so the
-  // excess is spelled out rather than hidden behind the toggle.
+  // A category whose real spend has passed its own plan. The overspend cue
+  // (the actual bar plus the "Over by {amount}" callout) belongs to the actual
+  // overlay: when the couple has hidden actuals, the red stays hidden too, so
+  // the planned view is never contradicted by a warning about spend they chose
+  // not to see.
   const overBudget = actual > liveDisplay && actual > 0;
+  const showOverBudgetCue = showActualOverlay && overBudget;
   const actualOverlayEl =
-    (showActualOverlay || overBudget) && actual > 0 ? (
+    showActualOverlay && actual > 0 ? (
       <div
         data-actual-overlay="true"
         className="range-fill range-fill-thin mt-1 block"
@@ -1509,7 +1509,7 @@ function CategoryRowInner({
         aria-hidden="true"
       />
     ) : null;
-  const overBudgetEl = overBudget ? (
+  const overBudgetEl = showOverBudgetCue ? (
     <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-blush-700 dark:text-blush-300">
       <AlertTriangle size={11} aria-hidden="true" className="shrink-0" />
       {t("budget.over_by", {
