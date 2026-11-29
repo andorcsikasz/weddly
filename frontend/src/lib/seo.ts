@@ -83,10 +83,10 @@ export function usePublicPageMeta(title: string, description: string, path: stri
     setMeta("og:url", canonical, "property");
     setMeta("og:title", title, "property");
     setMeta("og:description", description, "property");
-    setMeta("og:image", "https://tryweddly.com/og.png", "property");
+    setMeta("og:image", "https://tryweddly.com/og-share.png", "property");
     setMeta("twitter:card", "summary_large_image");
     setMeta("twitter:title", title);
     setMeta("twitter:description", description);
-    setMeta("twitter:image", "https://tryweddly.com/og.png");
+    setMeta("twitter:image", "https://tryweddly.com/og-share.png");
   }, [title, description, path]);
 }

@@ -19,7 +19,7 @@ import { shareVersion } from "../lib/share_version";
 export const CARD_W = 1200;
 export const CARD_H = 630;
 const PAD = 72;
-const BG = "#16100c";
+const BG = "#000000";
 
 // ─── Fonts ────────────────────────────────────────────────────────────────────
 

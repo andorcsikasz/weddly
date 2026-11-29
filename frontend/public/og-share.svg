@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Default link-preview card (iMessage, WhatsApp, Slack, Messenger) for every
+  page that has no subject of its own. Near-black field, a large sans headline
+  sized like GoodDay's share card so it reads at thumbnail size. 1200x630.
+  Rendered to og-share.png by `bun run og`.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#000000" />
+
+  <!-- Wordmark, top left -->
+  <text x="72" y="102" font-family="'General Sans', Helvetica, Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="7" fill="#ffffff" fill-opacity="0.92">WĒDDLY</text>
+
+  <!-- Top right: where it lives -->
+  <text x="1128" y="102" font-family="'General Sans', Helvetica, Arial, sans-serif" font-size="22" font-weight="500" text-anchor="end" fill="#ffffff" fill-opacity="0.55">tryweddly.com</text>
+
+  <!-- Headline: big, tight, two lines -->
+  <text x="66" y="372" font-family="'General Sans', Helvetica, Arial, sans-serif" font-size="128" font-weight="600" letter-spacing="-4" fill="#ffffff">Plan your wedding</text>
+  <text x="66" y="488" font-family="'General Sans', Helvetica, Arial, sans-serif" font-size="128" font-weight="600" letter-spacing="-4" fill="#ffffff" fill-opacity="0.55">together.</text>
+
+  <!-- Supporting line -->
+  <text x="72" y="580" font-family="'General Sans', Helvetica, Arial, sans-serif" font-size="32" font-weight="500" fill="#ffffff" fill-opacity="0.78">One live plan for both of you.</text>
+</svg>

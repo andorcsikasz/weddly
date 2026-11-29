@@ -11251,8 +11251,12 @@ describe("seo: renderIndexHtml meta injection", () => {
 
   test("og:image is an absolute URL on the canonical host", () => {
     const huRoot = render("weddly.hu", "/");
-    expect(huRoot).toContain(`<meta property="og:image" content="https://${HU_HOST}/og.png" />`);
-    expect(huRoot).toContain(`<meta name="twitter:image" content="https://${HU_HOST}/og.png" />`);
+    expect(huRoot).toContain(
+      `<meta property="og:image" content="https://${HU_HOST}/og-share.png" />`,
+    );
+    expect(huRoot).toContain(
+      `<meta name="twitter:image" content="https://${HU_HOST}/og-share.png" />`,
+    );
   });
 
   test("/rsvp routes get the og-rsvp image variant on the right host", () => {
@@ -11434,8 +11438,12 @@ describe("seo: multi-host (EN canonical configured)", () => {
       pathname: "/",
       isRsvp: false,
     });
-    expect(huHtml).toContain(`<meta property="og:image" content="https://${EN_HOST}/og.png" />`);
-    expect(enHtml).toContain(`<meta property="og:image" content="https://${EN_HOST}/og.png" />`);
+    expect(huHtml).toContain(
+      `<meta property="og:image" content="https://${EN_HOST}/og-share.png" />`,
+    );
+    expect(enHtml).toContain(
+      `<meta property="og:image" content="https://${EN_HOST}/og-share.png" />`,
+    );
   });
 
   test("HU tool slug pairs to its EN slug across hosts via hreflang link rels", () => {

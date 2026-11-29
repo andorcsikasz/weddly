@@ -5,8 +5,8 @@ import { getBlogPostBySlug, setBlogPostCoverImage } from "../../src/domain/blog"
 import { HU_HOST, renderIndexHtml } from "../../src/lib/seo_ssr";
 
 // Per-post Open Graph / Twitter image: a published blog post with a cover
-// image gets its OWN share card instead of the brand og.png shared by every
-// page. Brand pages keep og.png + its exact 1200×1200 PNG dimension hints;
+// image gets its OWN share card instead of the brand og-share.png shared by every
+// page. Brand pages keep og-share.png + its exact 1200×630 PNG dimension hints;
 // custom covers (blog/couple) drop the hints since their real size is unknown.
 
 const TEMPLATE = `<!doctype html>
@@ -54,8 +54,8 @@ describe("seo: per-post Open Graph image", () => {
   test("falls back to brand og.png when the post has no cover", () => {
     setBlogPostCoverImage(blogId, null);
     const html = render(BLOG_PATH);
-    expect(metaContent(html, "og:image")).toBe(`https://${HU_HOST}/og.png`);
-    expect(metaContent(html, "twitter:image")).toBe(`https://${HU_HOST}/og.png`);
+    expect(metaContent(html, "og:image")).toBe(`https://${HU_HOST}/og-share.png`);
+    expect(metaContent(html, "twitter:image")).toBe(`https://${HU_HOST}/og-share.png`);
     // Brand image keeps the exact dimension/type hints.
     expect(html).toContain(`<meta property="og:image:width" content="1200" />`);
     expect(html).toContain(`<meta property="og:image:type" content="image/png" />`);
@@ -98,12 +98,12 @@ describe("seo: per-post Open Graph image", () => {
   });
 });
 
-describe("seo: brand pages keep og.png + dimension hints", () => {
-  test("landing emits og.png with 1200×1200 PNG hints and a brand alt", () => {
+describe("seo: brand pages keep og-share.png + dimension hints", () => {
+  test("landing emits og-share.png with 1200×630 PNG hints and a brand alt", () => {
     const html = render("/");
-    expect(metaContent(html, "og:image")).toBe(`https://${HU_HOST}/og.png`);
+    expect(metaContent(html, "og:image")).toBe(`https://${HU_HOST}/og-share.png`);
     expect(html).toContain(`<meta property="og:image:width" content="1200" />`);
-    expect(html).toContain(`<meta property="og:image:height" content="1200" />`);
+    expect(html).toContain(`<meta property="og:image:height" content="630" />`);
     expect(metaContent(html, "twitter:image:alt")).toBe(metaContent(html, "og:image:alt"));
   });
 });

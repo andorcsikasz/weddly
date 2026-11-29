@@ -1436,15 +1436,15 @@ function buildToolLangHeadBlock(lang: UiLocale, key: ToolFaqSlug, path: string):
     `<meta property="og:url" content="${canonicalUrl}" />`,
     `<meta property="og:title" content="${escapeAttr(entry.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(entry.description)}" />`,
-    `<meta property="og:image" content="https://${CANONICAL_HOST}/og.png" />`,
+    `<meta property="og:image" content="https://${CANONICAL_HOST}/og-share.png" />`,
     `<meta property="og:image:type" content="image/png" />`,
     `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
     `<meta property="og:image:alt" content="${escapeAttr(defaultMeta.ogImageAlt)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeAttr(entry.title)}" />`,
     `<meta name="twitter:description" content="${escapeAttr(entry.description)}" />`,
-    `<meta name="twitter:image" content="https://${CANONICAL_HOST}/og.png" />`,
+    `<meta name="twitter:image" content="https://${CANONICAL_HOST}/og-share.png" />`,
     `<meta name="twitter:image:alt" content="${escapeAttr(defaultMeta.ogImageAlt)}" />`,
     ...alternates,
     `<link rel="alternate" hreflang="x-default" href="https://${CANONICAL_HOST}${toolPathFor("en", key)}" />`,
@@ -1555,7 +1555,7 @@ function buildHeadBlock(opts: {
           ? enUrl
           : huUrl;
   // Per-post Open Graph image. Priority: couple cover (/w/:slug) → published
-  // blog post cover → /og-rsvp.png on RSVP routes → brand /og.png. Giving each
+  // blog post cover → /og-rsvp.png on RSVP routes → brand /og-share.png. Giving each
   // blog post its own share card (instead of nine copies of og.png) is the
   // single biggest lever on social CTR for the magazine content. The cover is
   // passed through as-is when absolute (admin-pasted) and made absolute against
@@ -1611,9 +1611,9 @@ function buildHeadBlock(opts: {
     ogImageAlt = defaultMeta.ogImageAlt;
     brandOgImageDims = { width: 1200, height: 630 };
   } else {
-    ogImage = `https://${canonicalHost}/og.png`;
+    ogImage = `https://${canonicalHost}/og-share.png`;
     ogImageAlt = defaultMeta.ogImageAlt;
-    brandOgImageDims = { width: 1200, height: 1200 };
+    brandOgImageDims = { width: 1200, height: 630 };
   }
 
   // Route-specific title + description take precedence over the landing

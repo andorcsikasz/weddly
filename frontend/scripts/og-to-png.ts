@@ -40,6 +40,8 @@ const root = resolve(here, "..");
 
 const variants = [
   { svg: "public/og-rsvp.svg", png: "public/og-rsvp.png", width: 1200 },
+  { svg: "public/og-vendors.svg", png: "public/og-vendors.png", width: 1200 },
+  { svg: "public/og-share.svg", png: "public/og-share.png", width: 1200 },
   { svg: "public/logo.svg", png: "public/logo.png", width: 512 },
 ];
 
