@@ -381,14 +381,23 @@ function keepKidsWithFamily(list: Guest[]): Guest[] {
   return out;
 }
 
+/** Households are listed A–Z by default. The manual drag order (stored in
+ *  `households.sort_order`) is switched off while this is false, because a
+ *  drag would otherwise change a stored order that the screen no longer shows. */
+const MANUAL_HOUSEHOLD_ORDER = false;
+
+function byHouseholdLabel(a: Household, b: Household): number {
+  return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" });
+}
+
 function sortHouseholds(list: Household[], sort: SortKey): Household[] {
-  if (sort === "name") return [...list].sort((a, b) => a.label.localeCompare(b.label));
+  if (sort === "name" || sort === "default") return [...list].sort(byHouseholdLabel);
   if (sort === "added") return [...list].sort((a, b) => b.id - a.id);
   if (sort === "group")
     return [...list].sort((a, b) => GROUPS.indexOf(a.group_tag) - GROUPS.indexOf(b.group_tag));
-  // "default", "rsvp" and "certainty" keep the natural household order —
-  // both are guest-level axes that don't map cleanly onto a whole household.
-  return list;
+  // "rsvp" and "certainty" are guest-level axes that don't map cleanly onto a
+  // whole household, so they keep the A–Z order too.
+  return [...list].sort(byHouseholdLabel);
 }
 
 // Collapsed icon-tool group (Sablon / CSV / Étkezés / Meghívók). Each segment
@@ -1832,7 +1841,7 @@ export default function GuestsPage() {
               // grip + native draggability are gated on `sortKey === "default"`.
               <div
                 key={hh.id}
-                draggable={sortKey === "default" && armedId === hh.id}
+                draggable={MANUAL_HOUSEHOLD_ORDER && sortKey === "default" && armedId === hh.id}
                 onDragStart={(e) => {
                   setDragId(hh.id);
                   e.dataTransfer.effectAllowed = "move";
@@ -1870,7 +1879,7 @@ export default function GuestsPage() {
                   household={hh}
                   members={guestsByHousehold.get(hh.id) ?? []}
                   coupleSlug={couple?.slug ?? null}
-                  reorderable={sortKey === "default"}
+                  reorderable={MANUAL_HOUSEHOLD_ORDER && sortKey === "default"}
                   onGripPointerDown={() => setArmedId(hh.id)}
                   collapsed={collapsedHouseholds.has(hh.id)}
                   onToggleCollapsed={() => toggleHouseholdCollapsed(hh.id)}
