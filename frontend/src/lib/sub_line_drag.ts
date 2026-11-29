@@ -28,8 +28,12 @@ export interface SubLineDrag {
   over: string | null;
 }
 
-/** Distance from the viewport edge where auto-scroll starts. */
-const EDGE_PX = 72;
+/** Auto-scroll starts this far from the top of the viewport. The top has to
+ *  clear the app's fixed header (about 170px on an iPhone), or a pointer parked
+ *  under the header never reaches the scroll zone. */
+const EDGE_TOP_PX = 150;
+/** ...and this far from the bottom, clearing the fixed tab bar. */
+const EDGE_BOTTOM_PX = 110;
 /** Largest auto-scroll step per frame, in CSS pixels. */
 const MAX_STEP = 14;
 
@@ -70,8 +74,8 @@ export function useSubLineDrag(
     }
     const vh = window.innerHeight;
     let step = 0;
-    if (d.y < EDGE_PX) step = -MAX_STEP * (1 - d.y / EDGE_PX);
-    else if (d.y > vh - EDGE_PX) step = MAX_STEP * (1 - (vh - d.y) / EDGE_PX);
+    if (d.y < EDGE_TOP_PX) step = -MAX_STEP * (1 - d.y / EDGE_TOP_PX);
+    else if (d.y > vh - EDGE_BOTTOM_PX) step = MAX_STEP * (1 - (vh - d.y) / EDGE_BOTTOM_PX);
     if (step !== 0) window.scrollBy(0, step);
     const over = categoryUnder(d.x, d.y);
     if (over !== d.over) update({ ...d, over });

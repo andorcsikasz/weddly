@@ -146,7 +146,7 @@ export function CurrencySelect({ value, onChange, label, size = "default" }: Pro
         onClick={() => setOpen((o) => !o)}
         className={
           size === "icon"
-            ? "inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:bg-umber-700 dark:hover:text-paper-100"
+            ? "relative touch-hit inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-medium text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:bg-umber-700 dark:hover:text-paper-100"
             : `inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-paper-50 font-medium text-ink-900 transition-colors hover:bg-paper-100 dark:border-umber-700 dark:bg-umber-800 dark:text-paper-50 dark:hover:bg-umber-700 ${
                 size === "compact"
                   ? "min-h-[44px] px-3 text-sm sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-xs"

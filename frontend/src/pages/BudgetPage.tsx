@@ -1374,6 +1374,7 @@ export default function BudgetPage() {
                 <BudgetMobileCard
                   id={`cat-${cat}-mobile`}
                   category={cat}
+                  dropOver={subLineDrag.drag?.over === cat}
                   planned={planned}
                   actual={actual}
                   paid={bucket?.paid ?? 0}
@@ -1403,6 +1404,13 @@ export default function BudgetPage() {
                     <BudgetMobileCustomCard
                       key={line.id}
                       line={line}
+                      grip={subLineDrag.gripFor(line)}
+                      dragging={subLineDrag.drag?.lineId === line.id}
+                      dropTarget={
+                        subLineDrag.drag !== null &&
+                        subLineDrag.drag.over === line.category &&
+                        subLineDrag.drag.lineId !== line.id
+                      }
                       planned={scaledCategoryPlanned(cat, line.planned_huf)}
                       currency={currency}
                       locale={locale}
@@ -1436,6 +1444,13 @@ export default function BudgetPage() {
               <BudgetMobileCustomCard
                 key={line.id}
                 line={line}
+                grip={subLineDrag.gripFor(line)}
+                dragging={subLineDrag.drag?.lineId === line.id}
+                dropTarget={
+                  subLineDrag.drag !== null &&
+                  subLineDrag.drag.over === line.category &&
+                  subLineDrag.drag.lineId !== line.id
+                }
                 planned={scaledCustomPlanned(line)}
                 currency={currency}
                 locale={locale}
@@ -1588,7 +1603,7 @@ export default function BudgetPage() {
                                 : "budget.expand_category_aria",
                               { category: t(`budget.cat.${cat}`) },
                             )}
-                            className="-ml-1 mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-400 transition hover:bg-paper-100 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-400 dark:hover:bg-umber-700 dark:hover:text-paper-100"
+                            className="relative touch-hit -ml-1 mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-400 transition hover:bg-paper-100 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-400 dark:hover:bg-umber-700 dark:hover:text-paper-100"
                           >
                             <ChevronDown
                               size={13}
@@ -1649,7 +1664,7 @@ export default function BudgetPage() {
                       <td className="px-2 py-2 text-right align-middle">
                         <button
                           type="button"
-                          className="btn-ghost btn-sm text-ink-500 hover:text-blush-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-umber-300 dark:hover:text-blush-300"
+                          className="relative touch-hit btn-ghost btn-sm text-ink-500 hover:text-blush-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-umber-300 dark:hover:text-blush-300"
                           onClick={() => removeAllInCategory(cat)}
                           disabled={!canDelete}
                           aria-label={t("budget.delete")}
@@ -1737,25 +1752,44 @@ export default function BudgetPage() {
                   // row reads the same as the category rows now: owned by the
                   // supplier, and linked to the card where it can be changed.
                   const owned = isSupplierManagedLine(line);
+                  const dragging = subLineDrag.drag?.lineId === line.id;
+                  const dropTargetRow =
+                    subLineDrag.drag !== null &&
+                    subLineDrag.drag.over === line.category &&
+                    subLineDrag.drag.lineId !== line.id;
                   return (
                     <tr
                       key={line.id}
                       data-budget-line-id={line.id}
                       data-category="other-custom"
+                      data-drop-category={line.category}
                       aria-selected={selectedRows.has(`line:${line.id}`)}
                       onClick={(e) => handleRowClick(e, `line:${line.id}`)}
-                      className={`cursor-pointer border-t border-paper-200 transition dark:border-umber-700 ${rowSurface(selectedRows.has(`line:${line.id}`))}`}
+                      className={`cursor-pointer border-t border-paper-200 transition dark:border-umber-700 ${rowSurface(selectedRows.has(`line:${line.id}`))} ${dragging ? "opacity-50" : ""} ${dropTargetRow ? "shadow-[inset_0_0_0_2px_theme(colors.ink.300)]" : ""}`}
                     >
                       <td className="px-4 py-2 align-middle">
-                        <CustomRowLabel
-                          icon={line.icon}
-                          label={line.label}
-                          href={
-                            owned
-                              ? `/app/suppliers/${line.couple_supplier_id ?? line.listing_id}`
-                              : null
-                          }
-                        />
+                        <div className="flex items-center gap-1">
+                          {/* Grip: drag this line onto another category. */}
+                          <button
+                            type="button"
+                            aria-label={t("budget.move_line_aria")}
+                            title={t("budget.move_line_aria")}
+                            {...subLineDrag.gripFor(line)}
+                            style={{ touchAction: "none" }}
+                            className="-ml-1 inline-flex h-6 w-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-ink-300 hover:text-ink-600 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-500 dark:hover:text-umber-200"
+                          >
+                            <GripVertical size={14} strokeWidth={1.5} aria-hidden />
+                          </button>
+                          <CustomRowLabel
+                            icon={line.icon}
+                            label={line.label}
+                            href={
+                              owned
+                                ? `/app/suppliers/${line.couple_supplier_id ?? line.listing_id}`
+                                : null
+                            }
+                          />
+                        </div>
                       </td>
                       <td className="px-4 py-2 align-middle">
                         <HufInput
@@ -1808,7 +1842,7 @@ export default function BudgetPage() {
                         {!owned && (
                           <button
                             type="button"
-                            className="btn-ghost btn-sm text-ink-500 hover:text-blush-700 dark:text-umber-300 dark:hover:text-blush-300"
+                            className="relative touch-hit btn-ghost btn-sm text-ink-500 hover:text-blush-700 dark:text-umber-300 dark:hover:text-blush-300"
                             onClick={() => removeLine(line.id)}
                             aria-label={t("budget.delete")}
                           >
@@ -2061,7 +2095,7 @@ function BudgetSubLineTr({
         {!owned && (
           <button
             type="button"
-            className="btn-ghost btn-sm text-ink-500 hover:text-blush-700 dark:text-umber-300 dark:hover:text-blush-300"
+            className="relative touch-hit btn-ghost btn-sm text-ink-500 hover:text-blush-700 dark:text-umber-300 dark:hover:text-blush-300"
             onClick={() => onDelete(line.id)}
             aria-label={t("budget.delete")}
           >
@@ -2522,7 +2556,7 @@ function PaidCell({
         onClick={() => setEntryOpen(true)}
         aria-label={t("budget.paid_record")}
         title={ringTitle}
-        className="inline-flex items-center gap-1 rounded-md px-1 py-1 transition hover:bg-paper-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-umber-700"
+        className="relative touch-hit inline-flex items-center gap-1 rounded-md px-1 py-1 transition hover:bg-paper-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-umber-700"
       >
         <PercentRing pct={pct} state={state} />
         {state === "partial" && (
@@ -2544,7 +2578,7 @@ function PaidCell({
         onClick={() => setDocsOpen(true)}
         aria-label={t("budget.docs_title")}
         title={t("budget.docs_title")}
-        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-400 transition hover:bg-paper-100 hover:text-ink-700 dark:text-umber-300 dark:hover:bg-umber-700 dark:hover:text-paper-100"
+        className="touch-hit relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-400 transition hover:bg-paper-100 hover:text-ink-700 dark:text-umber-300 dark:hover:bg-umber-700 dark:hover:text-paper-100"
       >
         <Receipt size={16} aria-hidden />
         {docCount > 0 && (
@@ -2912,7 +2946,7 @@ function PaidEntryDialog({
                           onClick={() => viewPdf(p)}
                           aria-label={t("budget.payment_pdf_view")}
                           title={p.pdf_name ?? t("budget.payment_pdf_view")}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-amber-600 transition hover:bg-amber-50 hover:text-amber-700 disabled:opacity-40 dark:text-amber-400 dark:hover:bg-amber-400/15"
+                          className="relative touch-hit inline-flex h-7 w-7 items-center justify-center rounded-md text-amber-600 transition hover:bg-amber-50 hover:text-amber-700 disabled:opacity-40 dark:text-amber-400 dark:hover:bg-amber-400/15"
                         >
                           <FileText size={14} aria-hidden />
                         </button>
@@ -2922,7 +2956,7 @@ function PaidEntryDialog({
                           onClick={() => removePdf(p)}
                           aria-label={t("budget.payment_pdf_remove")}
                           title={t("budget.payment_pdf_remove")}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-umber-400 transition hover:bg-blush-50 hover:text-blush-700 disabled:opacity-40 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
+                          className="relative touch-hit inline-flex h-7 w-7 items-center justify-center rounded-md text-umber-400 transition hover:bg-blush-50 hover:text-blush-700 disabled:opacity-40 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
                         >
                           <X size={14} aria-hidden />
                         </button>
@@ -2931,7 +2965,7 @@ function PaidEntryDialog({
                       <label
                         aria-label={t("budget.payment_pdf_attach")}
                         title={t("budget.payment_pdf_attach")}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-umber-400 transition hover:bg-paper-100 hover:text-umber-700 dark:text-umber-300 dark:hover:bg-umber-700 ${busy ? "pointer-events-none opacity-40" : "cursor-pointer"}`}
+                        className={`relative touch-hit inline-flex h-7 w-7 items-center justify-center rounded-md text-umber-400 transition hover:bg-paper-100 hover:text-umber-700 dark:text-umber-300 dark:hover:bg-umber-700 ${busy ? "pointer-events-none opacity-40" : "cursor-pointer"}`}
                       >
                         <Paperclip size={14} aria-hidden />
                         <input
@@ -2953,7 +2987,7 @@ function PaidEntryDialog({
                       onClick={() => deletePayment(p)}
                       aria-label={t("budget.payment_delete")}
                       title={t("budget.payment_delete")}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-umber-400 transition hover:bg-blush-50 hover:text-blush-700 disabled:opacity-40 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
+                      className="relative touch-hit inline-flex h-7 w-7 items-center justify-center rounded-md text-umber-400 transition hover:bg-blush-50 hover:text-blush-700 disabled:opacity-40 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
                     >
                       <Trash2 size={14} aria-hidden />
                     </button>
@@ -3237,7 +3271,7 @@ function DocumentsDialog({
                       type="button"
                       onClick={() => onDelete(doc)}
                       aria-label={t("budget.delete")}
-                      className="shrink-0 text-ink-400 transition hover:text-blush-700 dark:text-umber-300 dark:hover:text-blush-300"
+                      className="relative touch-hit shrink-0 text-ink-400 transition hover:text-blush-700 dark:text-umber-300 dark:hover:text-blush-300"
                     >
                       <Trash2 size={14} aria-hidden />
                     </button>
@@ -3350,6 +3384,7 @@ function HoneymoonAggregateRow({
 function BudgetMobileCard({
   id,
   category,
+  dropOver = false,
   planned,
   actual,
   currency,
@@ -3373,6 +3408,8 @@ function BudgetMobileCard({
 }: {
   id: string;
   category: BudgetCategory;
+  /** The drag is hovering this category. */
+  dropOver?: boolean;
   planned: number;
   actual: number;
   paid: number;
@@ -3404,7 +3441,12 @@ function BudgetMobileCard({
   const { t } = useT();
   const delta = actual - planned;
   return (
-    <article id={id} data-category={category} className="card scroll-mt-24 p-2.5">
+    <article
+      id={id}
+      data-category={category}
+      data-drop-category={category}
+      className={`card scroll-mt-24 p-2.5 ${dropOver ? "shadow-[inset_0_0_0_2px_theme(colors.ink.300)]" : ""}`}
+    >
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-1.5">
           {onToggleExpand && (
@@ -3436,7 +3478,7 @@ function BudgetMobileCard({
           {canDelete && (
             <button
               type="button"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-400 transition hover:bg-blush-50 hover:text-blush-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300 before:absolute before:-inset-1.5 before:content-['']"
+              className="touch-hit relative inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-400 transition hover:bg-blush-50 hover:text-blush-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300 before:absolute before:-inset-1.5 before:content-['']"
               onClick={onDelete}
               aria-label={t("budget.delete")}
               title={t("budget.delete")}
@@ -3523,8 +3565,16 @@ function BudgetMobileCustomCard({
   onPaymentsChanged,
   onDelete,
   nested = false,
+  grip,
+  dragging = false,
+  dropTarget = false,
 }: {
   line: BudgetLine;
+  /** Pointer handlers for the drag grip (see lib/sub_line_drag). */
+  grip?: ReturnType<ReturnType<typeof useSubLineDrag>["gripFor"]>;
+  dragging?: boolean;
+  /** The drag is hovering this line's category. */
+  dropTarget?: boolean;
   /** Headcount-scaled planned amount to display — matches the desktop table
    *  and the CostPlanningCard. The raw per-baseline value stays in `line`. */
   planned: number;
@@ -3558,9 +3608,24 @@ function BudgetMobileCustomCard({
     <article
       data-budget-line-id={line.id}
       data-category={categoryMarker}
-      className={`card p-2.5 ${nested ? "ml-2" : ""}`}
+      data-drop-category={line.category}
+      className={`card p-2.5 ${nested ? "ml-2" : ""} ${dragging ? "opacity-50" : ""} ${dropTarget ? "shadow-[inset_0_0_0_2px_theme(colors.ink.300)]" : ""}`}
     >
       <header className="flex items-start justify-between gap-2">
+        {grip && (
+          // Phone-sized grip: 32px wide and 44px tall, the full touch height.
+          // touch-action none so a touch drag on it does not scroll the page.
+          <button
+            type="button"
+            aria-label={t("budget.move_line_aria")}
+            title={t("budget.move_line_aria")}
+            {...grip}
+            style={{ touchAction: "none" }}
+            className="-ml-1.5 -my-2 inline-flex h-11 w-8 shrink-0 cursor-grab select-none items-center justify-center rounded text-ink-300 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-500"
+          >
+            <GripVertical size={16} strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
         <CustomRowLabel
           icon={line.icon}
           label={line.label}
@@ -3575,7 +3640,7 @@ function BudgetMobileCustomCard({
           {!owned && (
             <button
               type="button"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-400 transition hover:bg-blush-50 hover:text-blush-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
+              className="relative touch-hit inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-400 transition hover:bg-blush-50 hover:text-blush-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
               onClick={onDelete}
               aria-label={t("budget.delete")}
               title={t("budget.delete")}
@@ -4414,7 +4479,7 @@ function HufInput({
           onClick={onCopyPlanned}
           aria-label={t("budget.copy_planned_to_actual")}
           title={t("budget.copy_planned_to_actual")}
-          className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-400 transition hover:bg-blush-50 hover:text-blush-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
+          className="touch-hit absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-400 transition hover:bg-blush-50 hover:text-blush-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-300 dark:hover:bg-blush-400/15 dark:hover:text-blush-300"
         >
           <Equal size={13} aria-hidden="true" />
         </button>

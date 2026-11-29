@@ -3496,3 +3496,24 @@ html.dark .planning-closed [data-planned-rail] {
 .planning-hidden [data-planned-figure] {
   visibility: hidden;
 }
+
+/* Touch targets. A small control keeps its size and gains a transparent
+   tap area out to roughly 44px, so a thumb on an iPhone lands on the right
+   button. The control must be a containing block (relative or absolute). */
+.touch-hit::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+/* iOS zooms the page when a focused field is under 16px. Every text field on a
+   touch screen gets a 16px floor here, whatever size its own class asked for,
+   so no screen can reintroduce the zoom. Checkboxes, radios and sliders are
+   not text fields and keep their sizes. */
+@media (pointer: coarse) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}

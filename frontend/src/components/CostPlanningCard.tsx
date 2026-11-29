@@ -685,7 +685,7 @@ export function CostPlanningCard({
           <button
             type="button"
             onClick={() => void onPlanningClosedChange?.(true)}
-            className="inline-flex min-h-9 items-center rounded-full border border-ink-300 px-3 text-xs font-medium text-ink-800 transition hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-600 dark:text-paper-100 dark:hover:bg-umber-700 dark:focus-visible:ring-paper-50"
+            className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full border border-ink-300 px-3 text-xs font-medium text-ink-800 transition hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-600 dark:text-paper-100 dark:hover:bg-umber-700 dark:focus-visible:ring-paper-50"
             style={{ touchAction: "manipulation" }}
           >
             {t("budget.declare_planning_over")}
@@ -698,7 +698,7 @@ export function CostPlanningCard({
               setPlanningHidden(false);
               void onPlanningClosedChange(false);
             }}
-            className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:text-paper-100"
+            className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:text-paper-100"
             style={{ touchAction: "manipulation" }}
           >
             {t("budget.reopen_planning")}
@@ -709,7 +709,7 @@ export function CostPlanningCard({
             type="button"
             onClick={() => setPlanningHidden((v) => !v)}
             aria-pressed={planningHidden}
-            className="inline-flex min-h-9 items-center rounded-full border border-paper-300 px-3 text-xs font-medium text-ink-600 transition hover:border-paper-400 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-700 dark:text-umber-200 dark:hover:border-umber-600 dark:hover:text-paper-100"
+            className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full border border-paper-300 px-3 text-xs font-medium text-ink-600 transition hover:border-paper-400 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-700 dark:text-umber-200 dark:hover:border-umber-600 dark:hover:text-paper-100"
             style={{ touchAction: "manipulation" }}
           >
             {t(planningHidden ? "budget.show_planning" : "budget.hide_planning")}
@@ -732,7 +732,7 @@ export function CostPlanningCard({
             title={t(
               showActualOverlay ? "budget.hide_actual_overlay" : "budget.show_actual_overlay",
             )}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${
+            className={`relative touch-hit inline-flex h-7 w-7 items-center justify-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${
               showActualOverlay
                 ? "border-red-500 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-400/60 dark:bg-red-400/15 dark:text-red-300 dark:hover:bg-red-400/25"
                 : "border-paper-300 text-ink-500 hover:border-paper-400 hover:text-ink-700 dark:border-umber-700 dark:text-umber-300 dark:hover:border-umber-600 dark:hover:text-paper-100"
@@ -810,7 +810,7 @@ export function CostPlanningCard({
             readOnly={countLocked}
             ariaLabel={t("budget.cost_planning_count_edit_aria")}
           />
-          {guestListCount !== null && guestListCount !== count && (
+          {guestListCount !== null && guestListCount > 0 && guestListCount !== count && (
             <span
               className="self-start text-xs font-medium tabular-nums text-ink-400 dark:text-umber-400"
               title={t("budget.cost_planning_guest_list_aria", {
@@ -827,7 +827,7 @@ export function CostPlanningCard({
             <button
               type="button"
               onClick={() => void onCountLockToggle()}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:focus-visible:ring-paper-50 ${
+              className={`relative touch-hit inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:focus-visible:ring-paper-50 ${
                 countLocked
                   ? "text-ink-600 hover:bg-paper-100 dark:text-umber-200 dark:hover:bg-umber-700"
                   : "text-ink-300 hover:bg-paper-100 hover:text-ink-600 dark:text-umber-500 dark:hover:bg-umber-700 dark:hover:text-umber-200"
@@ -934,7 +934,7 @@ export function CostPlanningCard({
               <button
                 type="button"
                 onClick={onUndoCountChange}
-                className="inline-flex min-h-9 items-center rounded-full px-3 font-medium text-ink-700 underline underline-offset-2 hover:bg-paper-100 hover:text-ink-900 dark:text-paper-100 dark:hover:bg-umber-700 dark:hover:text-paper-50"
+                className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full px-3 font-medium text-ink-700 underline underline-offset-2 hover:bg-paper-100 hover:text-ink-900 dark:text-paper-100 dark:hover:bg-umber-700 dark:hover:text-paper-50"
                 style={{ touchAction: "manipulation" }}
               >
                 {t("common.undo")}
@@ -1419,7 +1419,7 @@ function CategoryRowInner({
       aria-label={t(expanded ? "budget.collapse_category_aria" : "budget.expand_category_aria", {
         category: categoryLabel,
       })}
-      className="-ml-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-400 transition hover:bg-paper-100 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-400 dark:hover:bg-umber-700 dark:hover:text-paper-100"
+      className="relative touch-hit -ml-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-400 transition hover:bg-paper-100 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:text-umber-400 dark:hover:bg-umber-700 dark:hover:text-paper-100"
     >
       <ChevronDown
         size={13}
@@ -1448,7 +1448,7 @@ function CategoryRowInner({
     <button
       type="button"
       onClick={() => onToggleFreeze?.(category)}
-      className={`${ROW_LOCK_CELL} inline-flex h-6 w-6 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 ${
+      className={`relative touch-hit ${ROW_LOCK_CELL} inline-flex h-6 w-6 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 ${
         frozen
           ? "text-blush-700 hover:bg-blush-50 dark:text-blush-300 dark:hover:bg-blush-400/15"
           : "text-ink-300 hover:bg-paper-100 hover:text-ink-600 dark:text-umber-500 dark:hover:bg-umber-700 dark:hover:text-umber-200"
@@ -1906,7 +1906,7 @@ function CustomRowInner({
         <button
           type="button"
           onClick={() => onRemove(line.id)}
-          className={`${ROW_LOCK_CELL} inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-300 transition hover:bg-blush-50 hover:text-blush-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 sm:opacity-0 sm:group-hover:opacity-100 dark:text-umber-500 dark:hover:bg-blush-400/15 dark:hover:text-blush-300`}
+          className={`relative touch-hit ${ROW_LOCK_CELL} inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-300 transition hover:bg-blush-50 hover:text-blush-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 sm:opacity-0 sm:group-hover:opacity-100 dark:text-umber-500 dark:hover:bg-blush-400/15 dark:hover:text-blush-300`}
           aria-label={t("budget.custom_row_delete_aria", { label: line.label })}
           title={t("budget.custom_row_delete_aria", { label: line.label })}
         >
@@ -2014,7 +2014,7 @@ function AddCustomRow({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-paper-300 px-2.5 py-1 text-xs text-ink-500 transition hover:border-paper-400 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:border-umber-700 dark:text-umber-300 dark:hover:border-umber-600 dark:hover:text-paper-100"
+          className="relative touch-hit inline-flex items-center gap-1.5 rounded-md border border-dashed border-paper-300 px-2.5 py-1 text-xs text-ink-500 transition hover:border-paper-400 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush-200 dark:border-umber-700 dark:text-umber-300 dark:hover:border-umber-600 dark:hover:text-paper-100"
         >
           <Plus size={12} aria-hidden />
           {t("budget.add_custom_row")}
@@ -2363,7 +2363,7 @@ function EditableHuf({
       type="button"
       onClick={startEdit}
       aria-label={ariaLabel}
-      className={`stat-num rounded border border-transparent px-1 py-0.5 text-right transition hover:border-paper-300 dark:hover:border-umber-700 ${
+      className={`relative touch-hit stat-num rounded border border-transparent px-1 py-0.5 text-right transition hover:border-paper-300 dark:hover:border-umber-700 ${
         emphasise
           ? "text-blush-700 hover:text-blush-800 dark:text-blush-300 dark:hover:text-blush-200"
           : "text-ink-400 hover:text-ink-700 dark:text-umber-300 dark:hover:text-paper-100"

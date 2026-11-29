@@ -150,7 +150,7 @@ export function SubscriptionBanner() {
               {t("billing.grace_banner_body", { date: until })}
             </span>
           </p>
-          <Link to="/app/profile" className="btn-primary btn-sm">
+          <Link to="/app/profile" className="relative touch-hit btn-primary btn-sm">
             {t("billing.grace_banner_cta")}
           </Link>
           {checkoutEnabled && (
@@ -189,14 +189,18 @@ export function SubscriptionBanner() {
               {t("billing.solo_banner_body")}
             </span>
           </p>
-          <Link to="/app/profile" className="btn-primary btn-sm" onClick={dismissSolo}>
+          <Link
+            to="/app/profile"
+            className="relative touch-hit btn-primary btn-sm"
+            onClick={dismissSolo}
+          >
             {t("billing.solo_banner_cta")}
           </Link>
           <button
             type="button"
             onClick={dismissSolo}
             aria-label={t("verify.banner_dismiss")}
-            className="rounded-md p-1 text-umber-600 hover:bg-umber-200/70 dark:text-umber-300 dark:hover:bg-umber-700/60"
+            className="relative touch-hit rounded-md p-1 text-umber-600 hover:bg-umber-200/70 dark:text-umber-300 dark:hover:bg-umber-700/60"
           >
             <X size={16} aria-hidden />
           </button>
@@ -234,7 +238,7 @@ export function SubscriptionBanner() {
             type="button"
             onClick={dismissFounding}
             aria-label={t("verify.banner_dismiss")}
-            className="rounded-md p-1 text-umber-600 hover:bg-umber-200/70 dark:text-umber-300 dark:hover:bg-umber-700/60"
+            className="relative touch-hit rounded-md p-1 text-umber-600 hover:bg-umber-200/70 dark:text-umber-300 dark:hover:bg-umber-700/60"
           >
             <X size={16} aria-hidden />
           </button>
@@ -288,7 +292,7 @@ export function SubscriptionBanner() {
             type="button"
             onClick={onSubscribe}
             disabled={busy}
-            className="btn-primary btn-sm"
+            className="relative touch-hit btn-primary btn-sm"
           >
             {busy ? t("billing.opening") : t("billing.banner_cta")}
           </button>
