@@ -1,10 +1,18 @@
 // Seating tables, seat assignments, conflict tracker. Couple-scoped.
 
-import type { SeatAssignment, SeatingConflict, SeatingTable, TableShape } from "@shared/types";
+import type {
+  ObstacleKind,
+  SeatAssignment,
+  SeatingConflict,
+  SeatingObstacle,
+  SeatingTable,
+  TableShape,
+} from "@shared/types";
 import { defaultDimsForShape, maxSeatsForTable } from "@shared/seating";
 import { db, now } from "../db";
 import { addAuditLog } from "../lib/audit";
 import { getCoupleForUser } from "../domain/couples";
+import { type ObstacleRow, listObstaclesForCouple, toObstacle } from "../domain/seating_obstacles";
 import { type Ctx, HttpError, json, readJson, requireAuth, type Router } from "../lib/http";
 
 interface TableRow {
@@ -108,6 +116,7 @@ interface PlanResponse {
   tables: SeatingTable[];
   assignments: SeatAssignment[];
   conflicts: SeatingConflict[];
+  obstacles: SeatingObstacle[];
 }
 
 function handleGetPlan(ctx: Ctx): Response {
@@ -133,7 +142,8 @@ function handleGetPlan(ctx: Ctx): Response {
       .prepare("SELECT * FROM seating_conflicts WHERE couple_id = ? ORDER BY id ASC")
       .all(coupleId) as ConflictRow[]
   ).map(toConflict);
-  const plan: PlanResponse = { tables, assignments, conflicts };
+  const obstacles = listObstaclesForCouple(coupleId);
+  const plan: PlanResponse = { tables, assignments, conflicts, obstacles };
   return json(plan);
 }
 
@@ -729,8 +739,160 @@ function handleListConflicts(ctx: Ctx): Response {
   return json({ conflicts });
 }
 
+// ── Obstacles ───────────────────────────────────────────────────────────────
+// Pillars, bars, stages. No seats, no guests, no capacity: they only occupy
+// floor space on the plan and print as grey hatching. Writes are last-write-
+// wins (one person moves a pillar at a time), so there is no If-Match guard.
+
+const VALID_OBSTACLE_KINDS: ReadonlySet<ObstacleKind> = new Set(["pillar", "block"]);
+const OBSTACLE_LABEL_MAX = 60;
+
+interface UpsertObstacleBody {
+  label?: unknown;
+  kind?: unknown;
+  x_mm?: unknown;
+  y_mm?: unknown;
+  width_mm?: unknown;
+  length_mm?: unknown;
+  rotation_deg?: unknown;
+}
+
+function parseObstacleBody(body: UpsertObstacleBody, existing?: ObstacleRow) {
+  const labelRaw = typeof body.label === "string" ? body.label.trim() : (existing?.label ?? "");
+  if (labelRaw.length > OBSTACLE_LABEL_MAX) {
+    throw new HttpError(400, `label ≤${OBSTACLE_LABEL_MAX} chars`);
+  }
+  const kindRaw = body.kind ?? existing?.kind ?? "block";
+  if (!VALID_OBSTACLE_KINDS.has(kindRaw as ObstacleKind)) {
+    throw new HttpError(400, "kind must be pillar or block");
+  }
+  const kind = kindRaw as ObstacleKind;
+  const num = (v: unknown, fallback: number, what: string): number => {
+    const n = Number(v ?? fallback);
+    if (!Number.isFinite(n)) throw new HttpError(400, `${what} must be finite`);
+    return Math.round(n);
+  };
+  const x_mm = num(body.x_mm, existing?.x_mm ?? 0, "x_mm");
+  const y_mm = num(body.y_mm, existing?.y_mm ?? 0, "y_mm");
+  let width_mm = num(body.width_mm, existing?.width_mm ?? 800, "width_mm");
+  let length_mm = num(body.length_mm, existing?.length_mm ?? 1600, "length_mm");
+  if (
+    width_mm < MIN_DIM_MM ||
+    width_mm > MAX_DIM_MM ||
+    length_mm < MIN_DIM_MM ||
+    length_mm > MAX_DIM_MM
+  ) {
+    throw new HttpError(400, `dimensions must be ${MIN_DIM_MM}–${MAX_DIM_MM} mm`);
+  }
+  // A pillar is a circle: one diameter, collapsed the same way round tables are.
+  if (kind === "pillar") {
+    length_mm = width_mm;
+  }
+  const rotation_deg =
+    ((num(body.rotation_deg, existing?.rotation_deg ?? 0, "rotation_deg") % 360) + 360) % 360;
+  return { label: labelRaw, kind, x_mm, y_mm, width_mm, length_mm, rotation_deg };
+}
+
+function requireObstacle(id: number, coupleId: number): ObstacleRow {
+  const row = db
+    .prepare("SELECT * FROM seating_obstacles WHERE id = ? AND couple_id = ?")
+    .get(id, coupleId) as ObstacleRow | null;
+  if (!row) throw new HttpError(404, "Obstacle not found");
+  return row;
+}
+
+async function handleCreateObstacle(ctx: Ctx): Promise<Response> {
+  const { userId, coupleId } = requireCouple(ctx);
+  const body = await readJson<UpsertObstacleBody>(ctx.req);
+  const parsed = parseObstacleBody(body);
+  const ts = now();
+  const result = db
+    .prepare(
+      `INSERT INTO seating_obstacles (couple_id, label, kind, x_mm, y_mm, width_mm, length_mm, rotation_deg, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      coupleId,
+      parsed.label,
+      parsed.kind,
+      parsed.x_mm,
+      parsed.y_mm,
+      parsed.width_mm,
+      parsed.length_mm,
+      parsed.rotation_deg,
+      ts,
+      ts,
+    );
+  const id = Number(result.lastInsertRowid);
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: coupleId,
+    action: "obstacle.create",
+    target_kind: "seating_obstacle",
+    target_id: id,
+    after: parsed,
+  });
+  const row = requireObstacle(id, coupleId);
+  return json({ obstacle: toObstacle(row) }, { status: 201 });
+}
+
+async function handleUpdateObstacle(ctx: Ctx): Promise<Response> {
+  const { userId, coupleId } = requireCouple(ctx);
+  const id = Number(ctx.params.id);
+  if (!Number.isFinite(id)) throw new HttpError(400, "Invalid id");
+  const existing = requireObstacle(id, coupleId);
+  const body = await readJson<UpsertObstacleBody>(ctx.req);
+  const parsed = parseObstacleBody(body, existing);
+  db.prepare(
+    `UPDATE seating_obstacles SET label = ?, kind = ?, x_mm = ?, y_mm = ?, width_mm = ?,
+       length_mm = ?, rotation_deg = ?, updated_at = ?
+     WHERE id = ? AND couple_id = ?`,
+  ).run(
+    parsed.label,
+    parsed.kind,
+    parsed.x_mm,
+    parsed.y_mm,
+    parsed.width_mm,
+    parsed.length_mm,
+    parsed.rotation_deg,
+    now(),
+    id,
+    coupleId,
+  );
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: coupleId,
+    action: "obstacle.update",
+    target_kind: "seating_obstacle",
+    target_id: id,
+    before: { label: existing.label },
+    after: parsed,
+  });
+  return json({ obstacle: toObstacle(requireObstacle(id, coupleId)) });
+}
+
+function handleDeleteObstacle(ctx: Ctx): Response {
+  const { userId, coupleId } = requireCouple(ctx);
+  const id = Number(ctx.params.id);
+  if (!Number.isFinite(id)) throw new HttpError(400, "Invalid id");
+  const existing = requireObstacle(id, coupleId);
+  db.prepare("DELETE FROM seating_obstacles WHERE id = ? AND couple_id = ?").run(id, coupleId);
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: coupleId,
+    action: "obstacle.delete",
+    target_kind: "seating_obstacle",
+    target_id: id,
+    before: { label: existing.label, kind: existing.kind },
+  });
+  return json({ ok: true });
+}
+
 export function registerSeatingRoutes(router: Router) {
   router.get("/api/seating/plan", handleGetPlan, true);
+  router.post("/api/seating/obstacles", handleCreateObstacle, true);
+  router.patch("/api/seating/obstacles/:id", handleUpdateObstacle, true);
+  router.delete("/api/seating/obstacles/:id", handleDeleteObstacle, true);
   router.post("/api/seating/tables", handleCreateTable, true);
   router.patch("/api/seating/tables/:id", handleUpdateTable, true);
   router.delete("/api/seating/tables/:id", handleDeleteTable, true);

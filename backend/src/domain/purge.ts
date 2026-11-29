@@ -125,6 +125,7 @@ export function purgeOneCouple(
       "DELETE FROM seat_assignments WHERE table_id IN (SELECT id FROM seating_tables WHERE couple_id = ?)",
     ).run(coupleId);
     db.prepare("DELETE FROM seating_conflicts WHERE couple_id = ?").run(coupleId);
+    db.prepare("DELETE FROM seating_obstacles WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM seating_tables WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM guests WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM households WHERE couple_id = ?").run(coupleId);

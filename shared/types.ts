@@ -1837,6 +1837,26 @@ export interface SeatingTable {
   updated_at: UnixMs;
 }
 
+/** Non-seating floor-plan object: a pillar, bar, stage or DJ booth. Lives in
+ *  its own table so it never counts as a table, a seat or a guest place. */
+export type ObstacleKind = "pillar" | "block";
+
+export interface SeatingObstacle {
+  id: number;
+  couple_id: number;
+  label: string;
+  kind: ObstacleKind;
+  x_mm: number;
+  y_mm: number;
+  /** Pillar: diameter (width_mm). Block: shorter side (width_mm) and longer
+   *  side (length_mm), rotated by rotation_deg about (x_mm, y_mm). */
+  width_mm: number;
+  length_mm: number;
+  rotation_deg: number;
+  created_at: UnixMs;
+  updated_at: UnixMs;
+}
+
 export interface SeatAssignment {
   id: number;
   table_id: number;

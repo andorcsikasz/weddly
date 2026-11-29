@@ -53,8 +53,10 @@ import type {
   PlaceSuggestion,
   PublicCheckinView,
   PublicRsvpView,
+  ObstacleKind,
   SeatAssignment,
   SeatingConflict,
+  SeatingObstacle,
   SeatingTable,
   TableShape,
   Transfer,
@@ -1872,6 +1874,7 @@ export interface SeatingPlan {
   tables: SeatingTable[];
   assignments: SeatAssignment[];
   conflicts: SeatingConflict[];
+  obstacles: SeatingObstacle[];
 }
 
 /** Create/update responses carry the persisted row plus an optional clamp
@@ -1911,6 +1914,20 @@ export const seatingApi = {
       headers: opts.ifMatch !== undefined ? { "If-Match": String(opts.ifMatch) } : undefined,
     }),
   removeTable: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/seating/tables/${id}`),
+  createObstacle: (body: {
+    label?: string;
+    kind: ObstacleKind;
+    x_mm: number;
+    y_mm: number;
+    width_mm: number;
+    length_mm: number;
+    rotation_deg?: number;
+  }) => apiFetch<{ obstacle: SeatingObstacle }>("POST", "/api/seating/obstacles", body),
+  updateObstacle: (
+    id: number,
+    body: Partial<Omit<SeatingObstacle, "id" | "couple_id" | "created_at" | "updated_at">>,
+  ) => apiFetch<{ obstacle: SeatingObstacle }>("PATCH", `/api/seating/obstacles/${id}`, body),
+  removeObstacle: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/seating/obstacles/${id}`),
   assign: (body: { table_id: number; seat_index: number; guest_id: number }) =>
     apiFetch<{ ok: true }>("POST", "/api/seating/assign", body),
   unassign: (guest_id: number) =>

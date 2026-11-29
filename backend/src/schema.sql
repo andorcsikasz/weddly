@@ -185,6 +185,24 @@ CREATE TABLE IF NOT EXISTS seating_tables (
 );
 CREATE INDEX IF NOT EXISTS idx_tables_couple ON seating_tables(couple_id);
 
+-- Floor-plan obstacles (pillars, bars, stages, DJ booths). Deliberately NOT
+-- rows in seating_tables: an obstacle has no seats, so putting it there would
+-- leak into table counts, seat capacity and the seat-mode list.
+CREATE TABLE IF NOT EXISTS seating_obstacles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  couple_id INTEGER NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+  label TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'block',                          -- 'pillar' | 'block'
+  x_mm INTEGER NOT NULL DEFAULT 0,
+  y_mm INTEGER NOT NULL DEFAULT 0,
+  width_mm INTEGER NOT NULL DEFAULT 800,
+  length_mm INTEGER NOT NULL DEFAULT 1600,
+  rotation_deg INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_obstacles_couple ON seating_obstacles(couple_id);
+
 CREATE TABLE IF NOT EXISTS seat_assignments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   table_id INTEGER NOT NULL REFERENCES seating_tables(id) ON DELETE CASCADE,

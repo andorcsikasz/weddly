@@ -115,6 +115,7 @@ import { generateInviteToken } from "../domain/invite_codes";
 import { linkPlannerInvitationsForCouple } from "../domain/planner_invitations";
 import { ensurePartnerGuests, listGuestsByCouple, renamePartnerGuest } from "../domain/guests";
 import { renderSeatingChartPdf } from "../domain/pdf";
+import { listObstaclesForCouple } from "../domain/seating_obstacles";
 import { purgeOneCouple } from "../domain/purge";
 import { autoCompleteChooseDateItem } from "../domain/wedding_checklist";
 import {
@@ -3254,6 +3255,7 @@ async function handleArchive(ctx: Ctx): Promise<Response> {
       tables,
       assignments,
       guests,
+      obstacles: listObstaclesForCouple(couple.id),
     });
     recordExport({
       coupleId: couple.id,

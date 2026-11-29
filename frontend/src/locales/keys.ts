@@ -6752,6 +6752,20 @@ export interface LocaleMessages {
     title: string;
     sub: string;
     add_table: string;
+    add_obstacle: string;
+    obstacle_kind_label: string;
+    obstacle_kind_pillar: string;
+    obstacle_kind_block: string;
+    obstacle_label_placeholder: string;
+    obstacle_rotate: string;
+    obstacle_delete: string;
+    obstacle_hint: string;
+    obstacle_aria: string;
+    obstacle_confirm_delete: string;
+    obstacle_width_label: string;
+    obstacle_diameter_label: string;
+    obstacle_length_label: string;
+    obstacle_label_prompt: string;
     table_label_prompt: string;
     seats_label: string;
     /** Numbered seat count, e.g. "6 hely" / "6 seats". `{n}` is the count. */

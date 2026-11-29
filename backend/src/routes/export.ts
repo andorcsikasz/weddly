@@ -21,6 +21,7 @@ const EXPORTABLE_TABLES = [
   "budget_snapshots",
   "seating_tables",
   "seating_conflicts",
+  "seating_obstacles",
   "couple_invites",
   "email_log",
   "email_dispatches",
@@ -76,6 +77,7 @@ function handleExport(ctx: Ctx): Response {
   const budgetSnapshots = rowsByCouple<Record<string, unknown>>("budget_snapshots", couple.id);
   const seatingTables = rowsByCouple<Record<string, unknown>>("seating_tables", couple.id);
   const seatingConflicts = rowsByCouple<Record<string, unknown>>("seating_conflicts", couple.id);
+  const seatingObstacles = rowsByCouple<Record<string, unknown>>("seating_obstacles", couple.id);
   const tableIds = (seatingTables as { id: number }[]).map((t) => t.id);
   const seatAssignments = tableIds.length
     ? (db
@@ -143,7 +145,12 @@ function handleExport(ctx: Ctx): Response {
     households,
     couple_invites: coupleInvites,
     budget: { lines: budgetLines, snapshots: budgetSnapshots },
-    seating: { tables: seatingTables, assignments: seatAssignments, conflicts: seatingConflicts },
+    seating: {
+      tables: seatingTables,
+      assignments: seatAssignments,
+      conflicts: seatingConflicts,
+      obstacles: seatingObstacles,
+    },
     supplier_costs: supplierCosts,
     community_suppliers: communitySuppliers,
     email_log: emailLog,

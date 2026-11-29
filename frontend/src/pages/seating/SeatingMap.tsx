@@ -6,7 +6,7 @@
 // Persistence rule: drag/resize/seat-change updates local state in real time
 // but only PATCHes the server on pointer-up — otherwise we'd spam the API.
 
-import type { SeatAssignment, SeatingTable } from "@shared/types";
+import type { SeatAssignment, SeatingObstacle, SeatingTable } from "@shared/types";
 import {
   MAX_ROOM_MM,
   MAX_TABLE_SEATS,
@@ -123,6 +123,13 @@ interface Props {
    *  actually move) instead of tapping it — the page offers to switch to
    *  Floor plan mode rather than silently swallowing the gesture. */
   onAttemptMoveInSeatMode?: () => void;
+  /** Floor obstacles (pillars, blocks). Drawn beneath the tables, draggable in
+   *  floor-plan mode and inert in seat mode. They never seat anyone. */
+  obstacles?: SeatingObstacle[];
+  selectedObstacleId?: number | null;
+  onObstacleSelect?: (id: number | null) => void;
+  onObstacleMove?: (id: number, x_mm: number, y_mm: number) => void;
+  onObstacleDelete?: (id: number) => void;
 }
 
 type DragState =
@@ -152,6 +159,12 @@ type DragState =
       cx: number;
       cy: number;
       startRotationDeg: number;
+    }
+  | {
+      kind: "obstacle";
+      obstacleId: number;
+      grabOffsetX: number;
+      grabOffsetY: number;
     }
   | {
       kind: "chair";
@@ -195,6 +208,11 @@ export function SeatingMap({
   onChairDragFinish,
   aisleWarnIds,
   onAttemptMoveInSeatMode,
+  obstacles,
+  selectedObstacleId = null,
+  onObstacleSelect,
+  onObstacleMove,
+  onObstacleDelete,
 }: Props) {
   // Aisle-warning chip dismissal — resets whenever the offending set changes
   // so a new violation resurfaces the hint.
@@ -232,6 +250,11 @@ export function SeatingMap({
     new Map(),
   );
   const [localRot, setLocalRot] = useState<Map<number, number>>(new Map());
+  // Obstacle positions are overridden ONLY while a drag is live (see render),
+  // so an external edit can never be shadowed by a stale local copy.
+  const [localObstaclePos, setLocalObstaclePos] = useState<Map<number, { x: number; y: number }>>(
+    new Map(),
+  );
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
@@ -552,6 +575,23 @@ export function SeatingMap({
     e.stopPropagation();
   }
 
+  function startObstacleMove(e: React.PointerEvent<SVGGElement>, o: SeatingObstacle) {
+    if (e.button !== 0 || seatMode) return;
+    const p = toSvgPoint(e.clientX, e.clientY);
+    if (!p) return;
+    const cur = localObstaclePos.get(o.id) ?? { x: o.x_mm, y: o.y_mm };
+    setDrag({
+      kind: "obstacle",
+      obstacleId: o.id,
+      grabOffsetX: p.x - cur.x,
+      grabOffsetY: p.y - cur.y,
+    });
+    onSelect(null);
+    onObstacleSelect?.(o.id);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    e.stopPropagation();
+  }
+
   // Keep the floating HUD pill glued to the cursor without re-rendering.
   // lastPointerRef seeds the very first frame (before the imperative path
   // has a mounted node to move) so the pill never flashes at the origin.
@@ -594,6 +634,23 @@ export function SeatingMap({
     }
     const p = toSvgPoint(e.clientX, e.clientY);
     if (!p) return;
+
+    if (drag.kind === "obstacle") {
+      const id = drag.obstacleId;
+      const o = obstacles?.find((ob) => ob.id === id);
+      const last = localObstaclePos.get(id) ?? { x: o?.x_mm ?? 0, y: o?.y_mm ?? 0 };
+      const nextX = clamp(Math.round(p.x - drag.grabOffsetX), 0, ROOM_W_MM);
+      const nextY = clamp(Math.round(p.y - drag.grabOffsetY), 0, ROOM_H_MM);
+      moveHud(e);
+      setHud(`${(nextX / 1000).toFixed(2)} · ${(nextY / 1000).toFixed(2)} m`);
+      if (nextX === last.x && nextY === last.y) return;
+      setLocalObstaclePos((prev) => {
+        const next = new Map(prev);
+        next.set(id, { x: nextX, y: nextY });
+        return next;
+      });
+      return;
+    }
 
     if (drag.kind === "rotate") {
       // Angle of the pointer around the table centre. The handle sits above
@@ -733,6 +790,9 @@ export function SeatingMap({
       if (deg !== undefined && deg !== drag.startRotationDeg) {
         onRotate?.(drag.tableId, deg);
       }
+    } else if (drag.kind === "obstacle") {
+      const pos = localObstaclePos.get(drag.obstacleId);
+      if (pos) onObstacleMove?.(drag.obstacleId, pos.x, pos.y);
     } else {
       const dims = localDims.get(drag.tableId);
       if (dims) onResize(drag.tableId, dims.width_mm, dims.length_mm);
@@ -755,7 +815,18 @@ export function SeatingMap({
     (e: React.KeyboardEvent<SVGSVGElement>) => {
       const target = e.target as Element | null;
       const insideTable = target?.closest?.("[data-seating-table]") != null;
+      const insideObstacle = target?.closest?.("[data-seating-obstacle]") != null;
       const onCanvas = target === svgRef.current;
+      if (
+        selectedObstacleId !== null &&
+        onObstacleDelete &&
+        (e.key === "Delete" || e.key === "Backspace") &&
+        (insideObstacle || onCanvas)
+      ) {
+        e.preventDefault();
+        onObstacleDelete(selectedObstacleId);
+        return;
+      }
       if (!insideTable && !onCanvas) return;
 
       // "N" with no modifier on the canvas (or any focused table) adds a new
@@ -973,7 +1044,10 @@ export function SeatingMap({
               onKeyDown={handleKey}
               // Click on empty area to deselect.
               onClick={(e) => {
-                if (e.target === svgRef.current) onSelect(null);
+                if (e.target === svgRef.current) {
+                  onSelect(null);
+                  onObstacleSelect?.(null);
+                }
               }}
               aria-label={t("seating.map_title")}
               // role="group", NOT "img": an img role flattens the subtree
@@ -983,6 +1057,24 @@ export function SeatingMap({
               tabIndex={0}
             >
               <defs>
+                {/* Hatching for floor obstacles: reads as "not a seat". */}
+                <pattern
+                  id="seat-obstacle-hatch"
+                  patternUnits="userSpaceOnUse"
+                  width={160}
+                  height={160}
+                  patternTransform="rotate(45)"
+                >
+                  <rect width={160} height={160} className="fill-paper-200" />
+                  <line
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={160}
+                    className="stroke-umber-300"
+                    strokeWidth={36}
+                  />
+                </pattern>
                 {/* Diagonal stripe used to highlight a table when the unassigned
                 panel is the active drop target. Defined once at the SVG root
                 so any fill="url(#seat-drop-stripe)" can reference it. */}
@@ -1016,6 +1108,24 @@ export function SeatingMap({
                   style={{ pointerEvents: "none" }}
                 />
               )}
+              {obstacles?.map((o) => {
+                const live =
+                  drag?.kind === "obstacle" && drag.obstacleId === o.id
+                    ? localObstaclePos.get(o.id)
+                    : undefined;
+                return (
+                  <ObstacleShape
+                    key={o.id}
+                    obstacle={o}
+                    cx={live?.x ?? o.x_mm}
+                    cy={live?.y ?? o.y_mm}
+                    isSelected={selectedObstacleId === o.id}
+                    interactive={!seatMode}
+                    ariaLabel={`${t("seating.obstacle_aria").replace("{label}", o.label || t(`seating.obstacle_kind_${o.kind}`))}`}
+                    onPointerDown={(e) => startObstacleMove(e, o)}
+                  />
+                );
+              })}
               {tables.map((table) => {
                 const pos = localPos.get(table.id) ?? { x: table.x_mm, y: table.y_mm };
                 const dims = localDims.get(table.id) ?? {
@@ -2137,6 +2247,77 @@ function TableShape({
             label={t("seating.add_seat")}
           />
         </>
+      )}
+    </g>
+  );
+}
+
+/** One floor obstacle. Pillars are circles; blocks are rectangles whose length
+ *  runs along x and width along y before rotation, the same local frame as long
+ *  tables, so they turn the same way on screen and on paper. The label stays
+ *  upright at the centre. */
+function ObstacleShape({
+  obstacle,
+  cx,
+  cy,
+  isSelected,
+  interactive,
+  ariaLabel,
+  onPointerDown,
+}: {
+  obstacle: SeatingObstacle;
+  cx: number;
+  cy: number;
+  isSelected: boolean;
+  interactive: boolean;
+  ariaLabel: string;
+  onPointerDown: (e: React.PointerEvent<SVGGElement>) => void;
+}) {
+  const isPillar = obstacle.kind === "pillar";
+  const hx = obstacle.length_mm / 2;
+  const hy = obstacle.width_mm / 2;
+  const labelSize = clamp(Math.min(obstacle.width_mm, obstacle.length_mm) * 0.22, 220, 600);
+  return (
+    <g
+      data-seating-obstacle={obstacle.id}
+      role="button"
+      aria-label={ariaLabel}
+      tabIndex={interactive ? 0 : -1}
+      onPointerDown={interactive ? onPointerDown : undefined}
+      style={{ cursor: interactive ? "move" : "default", touchAction: "none" }}
+    >
+      <g transform={`translate(${cx} ${cy}) rotate(${obstacle.rotation_deg})`}>
+        {isPillar ? (
+          <circle
+            r={obstacle.width_mm / 2}
+            fill="url(#seat-obstacle-hatch)"
+            className="stroke-umber-600"
+            strokeWidth={isSelected ? 90 : 40}
+          />
+        ) : (
+          <rect
+            x={-hx}
+            y={-hy}
+            width={obstacle.length_mm}
+            height={obstacle.width_mm}
+            fill="url(#seat-obstacle-hatch)"
+            className="stroke-umber-600"
+            strokeWidth={isSelected ? 90 : 40}
+          />
+        )}
+      </g>
+      {obstacle.label && (
+        <text
+          x={cx}
+          y={cy}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={labelSize}
+          className="fill-umber-800 font-semibold"
+          style={{ pointerEvents: "none" }}
+        >
+          {obstacle.label}
+        </text>
       )}
     </g>
   );

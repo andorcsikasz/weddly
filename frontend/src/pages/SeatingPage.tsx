@@ -6,7 +6,15 @@
 // column layout; the map is where pixel-perfect (millimetre) layout lives,
 // and that's what the PDF export consumes.
 
-import type { Couple, Guest, SeatAssignment, SeatingTable, TableShape } from "@shared/types";
+import type {
+  Couple,
+  Guest,
+  ObstacleKind,
+  SeatAssignment,
+  SeatingObstacle,
+  SeatingTable,
+  TableShape,
+} from "@shared/types";
 import {
   MAX_TABLE_SEATS,
   MIN_AISLE_MM,
@@ -134,6 +142,10 @@ export default function SeatingPage() {
   // (matched by name) to the top of the unassigned guest list.
   const [couple, setCouple] = useState<Couple | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Floor obstacles (pillars, blocks). Separate from `tables` so they never
+  // count as a table, a seat or capacity. Selection is exclusive with tables.
+  const [obstacles, setObstacles] = useState<SeatingObstacle[]>([]);
+  const [selectedObstacleId, setSelectedObstacleId] = useState<number | null>(null);
   // PDF preview shown before download. Holds an object URL we revoke on close.
   const [preview, setPreview] = useState<PdfPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState<string | null>(null);
@@ -238,6 +250,7 @@ export default function SeatingPage() {
       rememberTables(plan.tables);
       setTables(plan.tables);
       setAssignments(plan.assignments);
+      setObstacles(plan.obstacles ?? []);
       setGuests(gs.guests);
       setCouple(c.couple);
     } catch (e) {
@@ -601,6 +614,10 @@ export default function SeatingPage() {
   const selected = useMemo(
     () => tables.find((tb) => tb.id === selectedId) ?? null,
     [tables, selectedId],
+  );
+  const selectedObstacle = useMemo(
+    () => obstacles.find((ob) => ob.id === selectedObstacleId) ?? null,
+    [obstacles, selectedObstacleId],
   );
 
   // Look up where a guest currently sits (if anywhere). Useful for both
@@ -1235,6 +1252,95 @@ export default function SeatingPage() {
     publish("seating:changed");
   }
 
+  // Selection is exclusive: choosing a table clears any obstacle and the other
+  // way round, so the side panel only ever edits one thing.
+  const selectTable = useCallback((id: number | null) => {
+    setSelectedId(id);
+    if (id !== null) setSelectedObstacleId(null);
+  }, []);
+  const selectObstacle = useCallback((id: number | null) => {
+    setSelectedObstacleId(id);
+    if (id !== null) setSelectedId(null);
+  }, []);
+
+  const applyObstacle = useCallback((o: SeatingObstacle) => {
+    setObstacles((prev) => prev.map((ob) => (ob.id === o.id ? o : ob)));
+  }, []);
+
+  async function addObstacle(kind: ObstacleKind) {
+    // Pillars are circles (one diameter); blocks are a bar-sized rectangle.
+    // Both start at the room centre; the couple moves and names them after.
+    const isPillar = kind === "pillar";
+    const payload = {
+      kind,
+      label: t(`seating.obstacle_kind_${kind}`),
+      x_mm: Math.round(roomWidthMm / 2),
+      y_mm: Math.round(roomHeightMm / 2),
+      width_mm: isPillar ? 600 : 800,
+      length_mm: isPillar ? 600 : 1600,
+    };
+    try {
+      const res = await runSaving(() => seatingApi.createObstacle(payload));
+      setObstacles((prev) => [...prev, res.obstacle]);
+      selectObstacle(res.obstacle.id);
+      publish("seating:changed");
+    } catch {
+      toast.error(t("seating.save_failed"));
+    }
+  }
+
+  // Optimistic: the map drops the obstacle where it was released, so the
+  // response never has to race a visual snap back to the old spot.
+  async function moveObstacle(id: number, x_mm: number, y_mm: number) {
+    setObstacles((prev) => prev.map((ob) => (ob.id === id ? { ...ob, x_mm, y_mm } : ob)));
+    try {
+      const res = await runSaving(() => seatingApi.updateObstacle(id, { x_mm, y_mm }));
+      applyObstacle(res.obstacle);
+      publish("seating:changed");
+    } catch {
+      toast.error(t("seating.save_failed"));
+      await refresh();
+    }
+  }
+
+  async function patchObstacle(o: SeatingObstacle, patch: Partial<SeatingObstacle>) {
+    // A pillar is one diameter; keep length in step so the stored row stays
+    // coherent whichever field the couple edited.
+    const next = { ...patch };
+    if ((patch.kind ?? o.kind) === "pillar" && patch.width_mm !== undefined) {
+      next.length_mm = patch.width_mm;
+    }
+    setObstacles((prev) => prev.map((ob) => (ob.id === o.id ? { ...ob, ...next } : ob)));
+    try {
+      const res = await runSaving(() => seatingApi.updateObstacle(o.id, next));
+      applyObstacle(res.obstacle);
+      publish("seating:changed");
+    } catch {
+      toast.error(t("seating.save_failed"));
+      await refresh();
+    }
+  }
+
+  async function deleteObstacle(o: SeatingObstacle) {
+    const ok = await confirm({
+      title: t("seating.obstacle_confirm_delete"),
+      body: o.label || t(`seating.obstacle_kind_${o.kind}`),
+      confirmLabel: t("common.confirm_delete"),
+      cancelLabel: t("common.cancel"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await runSaving(() => seatingApi.removeObstacle(o.id));
+    } catch {
+      toast.error(t("seating.save_failed"));
+      return;
+    }
+    setObstacles((prev) => prev.filter((ob) => ob.id !== o.id));
+    if (selectedObstacleId === o.id) setSelectedObstacleId(null);
+    publish("seating:changed");
+  }
+
   // Toast the server's seat-clamp diagnostic: the request asked for more
   // chairs than the footprint fits, and the row came back shrunk. Without
   // this the clamp is a silent no-op the user can only guess at.
@@ -1814,6 +1920,13 @@ export default function SeatingPage() {
             )}
             <button
               type="button"
+              className="btn-outline btn-sm shrink-0 self-stretch whitespace-nowrap"
+              onClick={() => void addObstacle("block")}
+            >
+              <Plus size={16} /> {t("seating.add_obstacle")}
+            </button>
+            <button
+              type="button"
               className="btn-primary shrink-0 self-stretch whitespace-nowrap py-0"
               onClick={() => (tables.length === 0 ? addFirstTable() : void addTable())}
             >
@@ -1936,7 +2049,7 @@ export default function SeatingPage() {
               tables={tables}
               assignments={assignments}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              onSelect={selectTable}
               onMove={moveTable}
               onResize={resizeTable}
               onRotate={(id, deg) => {
@@ -1949,6 +2062,14 @@ export default function SeatingPage() {
                 if (tbl) deleteTable(tbl);
               }}
               onAddTable={() => void addTable()}
+              obstacles={obstacles}
+              selectedObstacleId={selectedObstacleId}
+              onObstacleSelect={selectObstacle}
+              onObstacleMove={moveObstacle}
+              onObstacleDelete={(id) => {
+                const ob = obstacles.find((o) => o.id === id);
+                if (ob) void deleteObstacle(ob);
+              }}
               unassignedHighlight={false}
               roomWidthMm={roomWidthMm}
               roomHeightMm={roomHeightMm}
@@ -1961,21 +2082,30 @@ export default function SeatingPage() {
             />
           </div>
           <div className="w-full shrink-0 md:w-[280px]">
-            <TableEditor
-              table={selected}
-              onPatch={(patch) => selected && patchTable(selected, patch)}
-              onDelete={() => selected && deleteTable(selected)}
-              onDuplicate={() => selected && duplicateTable(selected)}
-              onRotate={() => selected && rotateTable(selected)}
-              onSeatsAtCap={() => toast.error(t("seating.seats_at_cap"))}
-              showFitPrompt={fitPrompt !== null && fitPrompt.tableId === selected?.id}
-              onDismissFit={() => setFitPrompt(null)}
-              onAcceptFit={async (nextSeats) => {
-                setFitPrompt(null);
-                if (selected) await patchTable(selected, { seats: nextSeats });
-              }}
-              t={t}
-            />
+            {selectedObstacle ? (
+              <ObstacleEditor
+                obstacle={selectedObstacle}
+                onPatch={(patch) => void patchObstacle(selectedObstacle, patch)}
+                onDelete={() => void deleteObstacle(selectedObstacle)}
+                t={t}
+              />
+            ) : (
+              <TableEditor
+                table={selected}
+                onPatch={(patch) => selected && patchTable(selected, patch)}
+                onDelete={() => selected && deleteTable(selected)}
+                onDuplicate={() => selected && duplicateTable(selected)}
+                onRotate={() => selected && rotateTable(selected)}
+                onSeatsAtCap={() => toast.error(t("seating.seats_at_cap"))}
+                showFitPrompt={fitPrompt !== null && fitPrompt.tableId === selected?.id}
+                onDismissFit={() => setFitPrompt(null)}
+                onAcceptFit={async (nextSeats) => {
+                  setFitPrompt(null);
+                  if (selected) await patchTable(selected, { seats: nextSeats });
+                }}
+                t={t}
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -1992,7 +2122,7 @@ export default function SeatingPage() {
                 tables={tables}
                 assignments={assignments}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={selectTable}
                 onMove={moveTable}
                 onResize={resizeTable}
                 onSeatsChange={changeSeats}
@@ -2001,6 +2131,9 @@ export default function SeatingPage() {
                   if (tbl) deleteTable(tbl);
                 }}
                 onAddTable={() => void addTable()}
+                obstacles={obstacles}
+                selectedObstacleId={selectedObstacleId}
+                onObstacleSelect={selectObstacle}
                 unassignedHighlight={draggingSeatedId !== null && unassignedHover}
                 roomWidthMm={roomWidthMm}
                 roomHeightMm={roomHeightMm}
@@ -3352,6 +3485,123 @@ const SHAPE_ICONS: Record<TableShape, ShapeIcon> = {
   square: ({ size, className }) => <Square size={size} className={className} aria-hidden />,
   head: HeadTableIcon,
 };
+
+/** Side panel for a selected floor obstacle. Kind, name, size, turn and remove.
+ *  Mirrors TableEditor's density: one glance from name to value. */
+function ObstacleEditor({
+  obstacle,
+  onPatch,
+  onDelete,
+  t,
+}: {
+  obstacle: SeatingObstacle;
+  onPatch: (patch: Partial<SeatingObstacle>) => void;
+  onDelete: () => void;
+  t: ReturnType<typeof useT>["t"];
+}) {
+  const isPillar = obstacle.kind === "pillar";
+  const kinds: ObstacleKind[] = ["pillar", "block"];
+  return (
+    <div className="card space-y-2.5 p-3">
+      <EditableHeading
+        value={obstacle.label}
+        onCommit={(label) => onPatch({ label })}
+        subtitle={t(`seating.obstacle_kind_${obstacle.kind}`)}
+        editAriaLabel={t("seating.obstacle_label_prompt")}
+        placeholder={t("seating.obstacle_label_placeholder")}
+      />
+      <div className="space-y-1">
+        <span className="text-[11px] text-ink-500 dark:text-umber-300">
+          {t("seating.obstacle_kind_label")}
+        </span>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-paper-100 p-0.5 dark:bg-umber-800">
+          {kinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={obstacle.kind === k}
+              onClick={() => {
+                if (obstacle.kind !== k) onPatch({ kind: k });
+              }}
+              className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                obstacle.kind === k
+                  ? "bg-paper-50 text-ink-800 shadow-sm dark:bg-umber-600 dark:text-paper-50"
+                  : "text-ink-500 hover:text-ink-800 dark:text-umber-300 dark:hover:text-paper-50"
+              }`}
+            >
+              {t(`seating.obstacle_kind_${k}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className={isPillar ? "" : "grid grid-cols-2 gap-2"}>
+        <div>
+          <span className="text-[11px] text-ink-500 dark:text-umber-300">
+            {isPillar ? t("seating.obstacle_diameter_label") : t("seating.obstacle_width_label")}
+          </span>
+          <SuffixedInput
+            suffix="cm"
+            min={10}
+            max={1000}
+            step={10}
+            ariaLabel={
+              isPillar ? t("seating.obstacle_diameter_label") : t("seating.obstacle_width_label")
+            }
+            defaultValue={Math.round(obstacle.width_mm / 10)}
+            inputKey={`${obstacle.id}-${obstacle.width_mm}-w`}
+            onCommit={(cm) => {
+              const mm = Math.round(cm * 10);
+              if (mm !== obstacle.width_mm) onPatch({ width_mm: mm });
+            }}
+          />
+        </div>
+        {!isPillar && (
+          <div>
+            <span className="text-[11px] text-ink-500 dark:text-umber-300">
+              {t("seating.obstacle_length_label")}
+            </span>
+            <SuffixedInput
+              suffix="cm"
+              min={10}
+              max={1000}
+              step={10}
+              ariaLabel={t("seating.obstacle_length_label")}
+              defaultValue={Math.round(obstacle.length_mm / 10)}
+              inputKey={`${obstacle.id}-${obstacle.length_mm}-l`}
+              onCommit={(cm) => {
+                const mm = Math.round(cm * 10);
+                if (mm !== obstacle.length_mm) onPatch({ length_mm: mm });
+              }}
+            />
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          className="grid h-9 w-9 place-items-center rounded-lg border border-paper-200 bg-paper-50 text-ink-700 transition-colors hover:bg-paper-100 md:h-7 md:w-7 dark:border-umber-700 dark:bg-umber-800 dark:text-paper-100 dark:hover:bg-umber-700"
+          onClick={() => onPatch({ rotation_deg: (obstacle.rotation_deg + 45) % 360 })}
+          aria-label={t("seating.obstacle_rotate")}
+          title={t("seating.obstacle_rotate")}
+        >
+          <RotateCw size={13} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="grid h-9 w-9 place-items-center rounded-lg text-blush-700 transition-colors hover:bg-blush-50 md:h-7 md:w-7 dark:text-blush-300 dark:hover:bg-blush-400/15"
+          onClick={onDelete}
+          aria-label={t("seating.obstacle_delete")}
+          title={t("seating.obstacle_delete")}
+        >
+          <Trash2 size={13} aria-hidden />
+        </button>
+      </div>
+      <p className="text-[11px] leading-snug text-ink-500 dark:text-umber-300">
+        {t("seating.obstacle_hint")}
+      </p>
+    </div>
+  );
+}
 
 function ShapePicker({
   value,

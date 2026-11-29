@@ -9,6 +9,7 @@ import { listByCoupleId as listCoupleSuppliers } from "../domain/couple_supplier
 import { parseMenuCard } from "@shared/menu_card";
 import { getUserById } from "../domain/users";
 import { renderPrintableCardPdf, renderSchedulePdf, renderSeatingChartPdf } from "../domain/pdf";
+import { listObstaclesForCouple } from "../domain/seating_obstacles";
 import { listScheduleEvents } from "../domain/schedule";
 import { listGuestsByCouple, toGuest } from "../domain/guests";
 import type { GuestRow } from "../domain/guests";
@@ -193,6 +194,7 @@ async function handleSeatingChart(ctx: Ctx, fmt: "a4" | "a3"): Promise<Response>
     tables,
     assignments,
     guests,
+    obstacles: listObstaclesForCouple(couple.id),
     room_width_mm,
     room_height_mm,
   });

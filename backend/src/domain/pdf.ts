@@ -27,7 +27,7 @@ import {
 } from "@shared/design";
 import type { ScheduleEvent } from "@shared/schedule";
 import { chairOffsets, tableHalfDims } from "@shared/seating";
-import type { Guest, MenuCard, SeatAssignment, SeatingTable } from "@shared/types";
+import type { Guest, MenuCard, SeatAssignment, SeatingObstacle, SeatingTable } from "@shared/types";
 import type { PrintableCardDocument } from "@shared/print_cards";
 import { CONFIG } from "../config";
 
@@ -162,6 +162,9 @@ interface SeatingChartInput {
   tables: SeatingTable[];
   assignments: SeatAssignment[];
   guests: Guest[];
+  /** Non-seating floor objects (pillars, bars, stages). Drawn under the tables
+   *  with the same room transform, so the print matches the editor. */
+  obstacles?: SeatingObstacle[];
   /** Floor-plan dimensions in mm. When provided, the renderer lays the page
    *  out against the actual room rectangle (preserving empty floor space)
    *  and auto-selects landscape vs portrait to maximise scale. Without
@@ -355,6 +358,76 @@ function tableBboxHalfDims(t: SeatingTable): { rx: number; ry: number } {
   const c = Math.abs(Math.cos(rad));
   const s = Math.abs(Math.sin(rad));
   return { rx: rx * c + ry * s, ry: rx * s + ry * c };
+}
+
+/** Draw floor obstacles (pillars, blocks) in the plan's mm → page transform.
+ *  Light grey fill with an ink outline and the label centred on top. Blocks use
+ *  the same local frame as long tables (length along x, width along y) and turn
+ *  clockwise on screen, so a block sits where the editor drew it. pdf-lib's
+ *  drawSvgPath flips y, so the polygon is emitted as (X, -Y) at origin (0, 0). */
+async function drawObstacles(
+  page: PDFPage,
+  obstacles: SeatingObstacle[],
+  transform: PlanTransform,
+  fontPair: FontPair,
+): Promise<void> {
+  const INK_700 = rgb(0.141, 0.192, 0.314);
+  const GREY_200 = rgb(0.89, 0.89, 0.87);
+  const s = transform.scale;
+  for (const o of obstacles) {
+    const cx = transform.offsetX + o.x_mm * s;
+    const cy = transform.offsetY - o.y_mm * s;
+    if (o.kind === "pillar") {
+      page.drawCircle({
+        x: mm(cx),
+        y: mm(cy),
+        size: mm((o.width_mm / 2) * s),
+        borderWidth: 0.8,
+        borderColor: INK_700,
+        color: GREY_200,
+      });
+    } else {
+      const hx = (o.length_mm / 2) * s;
+      const hy = (o.width_mm / 2) * s;
+      const rad = (((o.rotation_deg % 360) + 360) % 360) * (Math.PI / 180);
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const local: [number, number][] = [
+        [-hx, -hy],
+        [hx, -hy],
+        [hx, hy],
+        [-hx, hy],
+      ];
+      // Same rotation as tables (SVG frame), then Y-flip into PDF space. The
+      // path operator flips y again, so the emitted y is the negated PDF y.
+      const pts = local.map(([lx, ly]): [number, number] => {
+        const dx = lx * cos - ly * sin;
+        const dy = lx * sin + ly * cos;
+        return [mm(cx + dx), -mm(cy - dy)];
+      });
+      const path = `M ${pts.map(([x, y]) => `${x} ${y}`).join(" L ")} Z`;
+      page.drawSvgPath(path, {
+        x: 0,
+        y: 0,
+        color: GREY_200,
+        borderColor: INK_700,
+        borderWidth: 0.8,
+      });
+    }
+    if (o.label) {
+      const label = safe(o.label);
+      const font = await pickFontAsync(fontPair, label, "regular");
+      const size = Math.max(5, Math.min(9, mm(Math.min(o.width_mm, o.length_mm) * s) / 4));
+      const textW = font.widthOfTextAtSize(label, size);
+      page.drawText(label, {
+        x: mm(cx) - textW / 2,
+        y: mm(cy) - size / 3,
+        size,
+        font,
+        color: INK_700,
+      });
+    }
+  }
 }
 
 /** Lay tables out on the page. Layout strategy:
@@ -666,6 +739,9 @@ export async function renderSeatingChartPdf(input: SeatingChartInput): Promise<U
         color: frame,
       });
     }
+  }
+  if (transform && input.obstacles && input.obstacles.length > 0) {
+    await drawObstacles(page, input.obstacles, transform, fontPair);
   }
   const guestById = new Map(input.guests.map((g) => [g.id, g]));
   const seatsByTable = new Map<number, SeatAssignment[]>();
