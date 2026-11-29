@@ -3783,6 +3783,8 @@ export default function SuppliersPage() {
               {t("suppliers.pick_choice.body", {
                 current:
                   items.find((i) => i.id === selection[pickChoice.supplier.category])?.name ??
+                  coupleSuppliers.find((c) => c.id === selection[pickChoice.supplier.category])
+                    ?.name ??
                   selection[pickChoice.supplier.category] ??
                   "",
                 next: pickChoice.supplier.name,
@@ -4042,6 +4044,7 @@ export default function SuppliersPage() {
           setNewLineCategory(null);
         }}
         onSaved={(s) => {
+          const isNew = !coupleSuppliers.some((p) => p.id === s.id);
           setCoupleSuppliers((prev) => {
             const idx = prev.findIndex((p) => p.id === s.id);
             if (idx === -1) return [s, ...prev];
@@ -4050,10 +4053,20 @@ export default function SuppliersPage() {
             return next;
           });
           setHighlightId(s.id);
-          // DIY entries auto-claim the selection slot for their category —
+          // DIY entries claim the selection slot for their category —
           // recording a "mum is cooking" entry means catering is locked in.
+          // When the category already has a real pick, a NEW entry asks
+          // whether it replaces it or joins it (the same question a directory
+          // card asks). Editing an entry never moves the pick.
           if (coupleId !== null) {
-            setSelectionState(setSelection(coupleId, s.category, s.id));
+            const current = selection[s.category];
+            const held = current === s.id || (extras[s.category] ?? []).includes(s.id);
+            if (held) return;
+            if (isNew && current && s.category !== "venue" && !isSentinelPick(current)) {
+              setPickChoice({ supplier: s });
+            } else if (isNew || !current) {
+              setSelectionState(setSelection(coupleId, s.category, s.id));
+            }
           }
         }}
         onDeleted={(id) => {
