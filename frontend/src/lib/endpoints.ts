@@ -122,7 +122,12 @@ import type { BlogPost } from "@shared/blog_posts";
 import type { GuestPortalView } from "@shared/guest_portal";
 import type { PublicWeddingResponse } from "@shared/wedding_website";
 import type { ReceivedGift, UpsertReceivedGiftInput } from "@shared/received_gifts";
-import type { ScheduleEvent, UpsertScheduleEventInput } from "@shared/schedule";
+import type {
+  ScheduleCategory,
+  ScheduleEvent,
+  UpsertScheduleCategoryInput,
+  UpsertScheduleEventInput,
+} from "@shared/schedule";
 import type {
   UpsertWishlistItemInput,
   WishlistContributorsResult,
@@ -1269,7 +1274,8 @@ export const honeymoonApi = {
 /** Day-of run-of-show timeline. Times are minutes from midnight in wedding-
  *  day-local time so a date shift right up to D-1 doesn't rewrite every row. */
 export const scheduleApi = {
-  list: () => apiFetch<{ events: ScheduleEvent[] }>("GET", "/api/schedule"),
+  list: () =>
+    apiFetch<{ events: ScheduleEvent[]; categories: ScheduleCategory[] }>("GET", "/api/schedule"),
   create: (body: UpsertScheduleEventInput) =>
     apiFetch<{ event: ScheduleEvent }>("POST", "/api/schedule", body),
   /** Partial PATCH with optional optimistic-concurrency guard. Pass `ifMatch`
@@ -1284,6 +1290,14 @@ export const scheduleApi = {
       headers: opts.ifMatch !== undefined ? { "If-Match": String(opts.ifMatch) } : undefined,
     }),
   remove: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/schedule/${id}`),
+  /** Lanes of the run of show. The general timeline is not a row, so it is
+   *  never created, renamed or deleted here. */
+  createCategory: (body: UpsertScheduleCategoryInput) =>
+    apiFetch<{ category: ScheduleCategory }>("POST", "/api/schedule/categories", body),
+  updateCategory: (id: number, body: Partial<UpsertScheduleCategoryInput>) =>
+    apiFetch<{ category: ScheduleCategory }>("PATCH", `/api/schedule/categories/${id}`, body),
+  removeCategory: (id: number) =>
+    apiFetch<{ ok: true }>("DELETE", `/api/schedule/categories/${id}`),
 };
 
 /** Timeline -> Google Calendar push-sync. `status.configured` gates the whole

@@ -141,6 +141,7 @@ function makeEvent(overrides: Partial<ScheduleEvent> = {}): ScheduleEvent {
     notes: null,
     responsible: null,
     couple_supplier_id: null,
+    category_id: null,
     sort_order: 0,
     is_key_moment: false,
     created_at: 1,

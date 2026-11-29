@@ -32,6 +32,9 @@ export interface ScheduleEvent {
   /** Loose reference to `couple_suppliers.id`. Null = not tied to a supplier.
    *  Dangling ids (supplier later deleted) just render without a name. */
   couple_supplier_id: string | null;
+  /** Lane this beat sits in (`schedule_categories.id`). Null = the general
+   *  timeline, which is the couple's own lane and has no row of its own. */
+  category_id: number | null;
   /** Tiebreaker for events that share the same `starts_at_minutes`. Server
    *  returns rows ordered by (starts_at_minutes, sort_order, id). */
   sort_order: number;
@@ -54,9 +57,35 @@ export interface UpsertScheduleEventInput {
   notes?: string | null;
   responsible?: string | null;
   couple_supplier_id?: string | null;
+  category_id?: number | null;
   sort_order?: number;
   is_key_moment?: boolean;
 }
+
+/** A lane of the run of show. The general timeline is NOT a row: events with
+ *  no `category_id` are the couple's own beats, so the default lane needs no
+ *  seeding and no migration. A lane can be linked to one of the couple's
+ *  suppliers (the photographer's lane), which names it and is the vendor the
+ *  lane is about. Couple-scoped like every other schedule row. */
+export interface ScheduleCategory {
+  id: number;
+  couple_id: number;
+  name: string;
+  /** Loose reference to `couple_suppliers.id`. Null = a lane with no vendor. */
+  couple_supplier_id: string | null;
+  sort_order: number;
+  created_at: UnixMs;
+  updated_at: UnixMs;
+}
+
+export interface UpsertScheduleCategoryInput {
+  name: string;
+  couple_supplier_id?: string | null;
+  sort_order?: number;
+}
+
+export const SCHEDULE_MAX_CATEGORIES = 20;
+export const SCHEDULE_MAX_CATEGORY_NAME_LEN = 60;
 
 /** Time bounds — exported so the page agents validate identically. Two-day
  *  ceiling so weddings that run past midnight can store post-midnight rows

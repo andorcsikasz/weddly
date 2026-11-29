@@ -6,7 +6,7 @@
 import type { CoupleSupplier } from "@shared/couple_suppliers";
 import type { DirectorySupplier } from "@shared/suppliers";
 import { intlLocale } from "../lib/format";
-import type { ScheduleEvent, UpsertScheduleEventInput } from "@shared/schedule";
+import type { ScheduleCategory, ScheduleEvent, UpsertScheduleEventInput } from "@shared/schedule";
 import type { Couple } from "@shared/types";
 import {
   MAX_KEY_MOMENTS,
@@ -30,6 +30,7 @@ import {
   GanttChart,
   Gem,
   Infinity,
+  Layers,
   MapPin,
   Milestone,
   Moon,
@@ -50,10 +51,12 @@ import {
   type ComponentType,
   Fragment,
   type FormEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type SVGProps,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { Link } from "react-router-dom";
@@ -77,6 +80,13 @@ import {
 } from "../lib/schedule_templates";
 import { useDocumentMeta } from "../lib/seo";
 import { venueDetachedFromPick, venueVendorHref } from "../lib/venue_link";
+import { ScheduleLanesDialog } from "./schedule/ScheduleLanesDialog";
+import {
+  GANTT_DRAG_THRESHOLD_PX,
+  dragDeltaMinutes,
+  groupIntoLanes,
+  movedStart,
+} from "./schedule/ganttLanes";
 
 interface DrawerInit {
   /** Existing event being edited, or `null` for "create new". */
@@ -213,6 +223,8 @@ export default function SchedulePage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
+  const [categories, setCategories] = useState<ScheduleCategory[]>([]);
+  const [lanesOpen, setLanesOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<CoupleSupplier[]>([]);
   const [couple, setCouple] = useState<Couple | null>(null);
   // The directory vendor behind the couple's venue pick, or null when they
@@ -234,6 +246,7 @@ export default function SchedulePage() {
     try {
       const r = await scheduleApi.list();
       setEvents(r.events);
+      setCategories(r.categories ?? []);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
     } finally {
@@ -322,6 +335,41 @@ export default function SchedulePage() {
       setEvents((prev) => prev.map((e) => (e.id === event.id ? r.event : e)));
     } catch (e) {
       setEvents(snapshot);
+      toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
+    }
+  }
+
+  /** Drag-to-reschedule from the Gantt. Holds to the same rule as the editor's
+   *  time field: the new start may not land inside another beat's booked
+   *  window. Optimistic, rolled back on failure, and guarded by the row's own
+   *  updated_at like every other write. */
+  async function onMove(event: ScheduleEvent, startsAt: number) {
+    if (startsAt === event.starts_at_minutes) return;
+    const conflict = findConflictingEvent(startsAt, events, event.id);
+    if (conflict) {
+      toast.error(
+        t("schedule.time_conflict", { label: localizeKnownLabel(conflict.label, locale) }),
+      );
+      return;
+    }
+    const snapshot = events;
+    setEvents((prev) =>
+      prev.map((e) => (e.id === event.id ? { ...e, starts_at_minutes: startsAt } : e)),
+    );
+    try {
+      const r = await scheduleApi.update(
+        event.id,
+        { starts_at_minutes: startsAt },
+        { ifMatch: event.updated_at },
+      );
+      setEvents((prev) => prev.map((e) => (e.id === event.id ? r.event : e)));
+    } catch (e) {
+      setEvents(snapshot);
+      if (e instanceof ApiError && e.status === 409) {
+        toast.error(t("schedule.save_conflict"));
+        await refresh();
+        return;
+      }
       toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
     }
   }
@@ -481,8 +529,12 @@ export default function SchedulePage() {
       ) : viewMode === "gantt" ? (
         <ScheduleGanttView
           events={sortedEvents}
+          categories={categories}
           locale={locale}
+          supplierNameById={supplierNameById}
           onEdit={(event) => setEditing({ event })}
+          onMove={(event, startsAt) => void onMove(event, startsAt)}
+          onOpenLanes={() => setLanesOpen(true)}
         />
       ) : (
         <ul
@@ -656,11 +708,30 @@ export default function SchedulePage() {
         </ul>
       )}
 
+      {lanesOpen && (
+        <ScheduleLanesDialog
+          categories={categories}
+          suppliers={suppliers}
+          onClose={() => setLanesOpen(false)}
+          onCreated={(c) => setCategories((prev) => [...prev, c])}
+          onUpdated={(c) => setCategories((prev) => prev.map((x) => (x.id === c.id ? c : x)))}
+          onDeleted={(id) => {
+            // The server moves the lane's beats back to the general timeline;
+            // mirror that here so the chart does not wait for a refetch.
+            setCategories((prev) => prev.filter((x) => x.id !== id));
+            setEvents((prev) =>
+              prev.map((e) => (e.category_id === id ? { ...e, category_id: null } : e)),
+            );
+          }}
+        />
+      )}
+
       {editing && (
         <ScheduleEventDialog
           init={editing}
           events={events}
           suppliers={suppliers}
+          categories={categories}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
@@ -872,100 +943,253 @@ function ganttTicks(axis: { start: number; end: number }): number[] {
  *  shared clock. Where the list reads a sequence, this reads a span, so
  *  overlaps and dead air show up as shape rather than as arithmetic. Beats
  *  without a duration have no length to draw, so they render as a short
- *  marker at their start instead of disappearing. */
+ *  marker at their start instead of disappearing.
+ *
+ *  Beats are grouped into lanes (the general timeline, then one per lane the
+ *  couple made). A lane header only appears once there is at least one lane,
+ *  so a schedule that never used lanes looks exactly as it always did. Drag a
+ *  bar along the clock to move the beat; the move snaps to 5 minutes. */
 function ScheduleGanttView({
   events,
+  categories,
   locale,
+  supplierNameById,
   onEdit,
+  onMove,
+  onOpenLanes,
 }: {
   events: ScheduleEvent[];
+  categories: ScheduleCategory[];
   locale: Locale;
+  supplierNameById: Map<string, string>;
   onEdit: (event: ScheduleEvent) => void;
+  onMove: (event: ScheduleEvent, startsAt: number) => void;
+  onOpenLanes: () => void;
 }) {
   const { t } = useT();
   const axis = useMemo(() => ganttAxis(events), [events]);
   const ticks = useMemo(() => ganttTicks(axis), [axis]);
   const span = axis.end - axis.start;
   const pct = (minutes: number) => ((minutes - axis.start) / span) * 100;
+  const lanes = useMemo(() => groupIntoLanes(events, categories), [events, categories]);
+  const showLaneHeaders = categories.length > 0;
 
   return (
-    <div data-tour-target="schedule-events" className="card overflow-x-auto p-0">
-      <div className="min-w-[34rem]">
-        <div className="grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 dark:border-umber-700">
-          <span aria-hidden="true" />
-          <div className="relative h-8">
-            {ticks.map((m) => (
-              <span
-                key={m}
-                className="stat-num absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] tabular-nums text-ink-400 dark:text-umber-300"
-                style={{ left: `${pct(m)}%` }}
-              >
-                {formatHHMM(m)}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <ol>
-          {events.map((event) => {
-            const duration = event.duration_minutes ?? 0;
-            const timed = duration > 0;
-            const endMinutes = event.starts_at_minutes + duration;
-            const left = pct(event.starts_at_minutes);
-            const width = timed ? (duration / span) * 100 : 0;
-            return (
-              <li
-                key={event.id}
-                className="border-b border-paper-200 last:border-b-0 dark:border-umber-700"
-              >
-                <button
-                  type="button"
-                  onClick={() => onEdit(event)}
-                  aria-label={t("schedule.edit_event")}
-                  className="grid w-full grid-cols-[9rem_minmax(0,1fr)] text-left transition-colors hover:bg-paper-100/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-300 dark:hover:bg-umber-700"
-                >
-                  <span className="flex min-w-0 flex-col justify-center gap-0.5 px-4 py-2.5">
-                    <span className="truncate font-grotesk text-sm font-semibold leading-snug text-ink-900 dark:text-paper-50">
-                      {localizeKnownLabel(event.label, locale)}
-                    </span>
-                    <span className="stat-num text-[11px] tabular-nums text-ink-400 dark:text-umber-300">
-                      {formatHHMM(event.starts_at_minutes)}
-                      {isDayTwo(event.starts_at_minutes) && (
-                        <sup className="ml-0.5 text-[9px] font-semibold text-blush-600 dark:text-blush-300">
-                          +1
-                        </sup>
-                      )}
-                      {timed && `–${formatHHMM(endMinutes)}`}
-                    </span>
-                  </span>
-                  <span className="relative mr-3 h-12">
-                    {ticks.map((m) => (
-                      <span
-                        key={m}
-                        aria-hidden="true"
-                        className="absolute inset-y-0 w-px bg-paper-200 dark:bg-umber-700"
-                        style={{ left: `${pct(m)}%` }}
-                      />
-                    ))}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-y-2.5 rounded-md ${
-                        event.is_key_moment ? "bg-blush-500" : "bg-umber-600 dark:bg-umber-300"
-                      }`}
-                      style={{
-                        left: `${left}%`,
-                        width: `${width}%`,
-                        minWidth: "0.375rem",
-                      }}
-                    />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+    <>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-xs text-ink-500 dark:text-umber-300">{t("schedule.lane_drag_hint")}</p>
+        <ToolbarButton
+          icon={<Layers size={14} strokeWidth={1.5} aria-hidden="true" />}
+          label={t("schedule.lanes_button")}
+          onClick={onOpenLanes}
+        />
       </div>
-    </div>
+      <div data-tour-target="schedule-events" className="card overflow-x-auto p-0">
+        <div className="min-w-[34rem]">
+          <div className="grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 dark:border-umber-700">
+            <span aria-hidden="true" />
+            <div className="relative h-8">
+              {ticks.map((m) => (
+                <span
+                  key={m}
+                  className="stat-num absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] tabular-nums text-ink-400 dark:text-umber-300"
+                  style={{ left: `${pct(m)}%` }}
+                >
+                  {formatHHMM(m)}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {lanes.map((lane) => (
+            <Fragment key={lane.key}>
+              {showLaneHeaders && (
+                <div className="grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 bg-paper-100/60 dark:border-umber-700 dark:bg-umber-700/40">
+                  <div className="flex min-w-0 flex-col justify-center gap-0.5 px-4 py-2">
+                    <span className="truncate font-grotesk text-xs font-semibold text-ink-900 dark:text-paper-50">
+                      {lane.category ? lane.category.name : t("schedule.lane_general")}
+                    </span>
+                    <span className="truncate text-[11px] text-ink-500 dark:text-umber-300">
+                      {lane.category
+                        ? (lane.category.couple_supplier_id &&
+                            supplierNameById.get(lane.category.couple_supplier_id)) ||
+                          t("schedule.lane_no_vendor")
+                        : t("schedule.lane_general_hint")}
+                    </span>
+                  </div>
+                </div>
+              )}
+              <ol>
+                {lane.events.length === 0 ? (
+                  <li className="grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 last:border-b-0 dark:border-umber-700">
+                    <span aria-hidden="true" />
+                    <span className="px-3 py-3 text-xs text-ink-400 dark:text-umber-300">
+                      {t("schedule.lane_empty")}
+                    </span>
+                  </li>
+                ) : (
+                  lane.events.map((event) => (
+                    <GanttBeatRow
+                      key={event.id}
+                      event={event}
+                      locale={locale}
+                      span={span}
+                      ticks={ticks}
+                      pct={pct}
+                      onEdit={onEdit}
+                      onMove={onMove}
+                    />
+                  ))
+                )}
+              </ol>
+            </Fragment>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** One beat as a Gantt row. The track is the drag handle: press and move
+ *  horizontally to slide the bar along the clock, release to commit. A press
+ *  that never travels past the threshold is a click and opens the editor, as
+ *  the whole row always has. */
+function GanttBeatRow({
+  event,
+  locale,
+  span,
+  ticks,
+  pct,
+  onEdit,
+  onMove,
+}: {
+  event: ScheduleEvent;
+  locale: Locale;
+  span: number;
+  ticks: number[];
+  pct: (minutes: number) => number;
+  onEdit: (event: ScheduleEvent) => void;
+  onMove: (event: ScheduleEvent, startsAt: number) => void;
+}) {
+  const { t } = useT();
+  const trackRef = useRef<HTMLSpanElement>(null);
+  const press = useRef<{ pointerId: number; startX: number; width: number; moved: boolean } | null>(
+    null,
+  );
+  // Set when a drag ends so the click that follows the release does not also
+  // open the editor. Cleared on the next tick in case no click follows.
+  const swallowClick = useRef(false);
+  // Snapped minutes the bar is currently displaced by, plus the track width it
+  // was measured against. Null when not dragging.
+  const [preview, setPreview] = useState<{ minutes: number; width: number } | null>(null);
+
+  const duration = event.duration_minutes ?? 0;
+  const timed = duration > 0;
+  const shift = preview?.minutes ?? 0;
+  const displayStart = movedStart(event.starts_at_minutes, shift);
+  const endMinutes = displayStart + duration;
+  const left = pct(event.starts_at_minutes);
+  const width = timed ? (duration / span) * 100 : 0;
+  const shiftPx = preview ? (preview.minutes / span) * preview.width : 0;
+
+  function onPointerDown(e: ReactPointerEvent<HTMLSpanElement>) {
+    if (e.button !== 0) return;
+    const el = trackRef.current;
+    if (!el) return;
+    press.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      width: el.getBoundingClientRect().width,
+      moved: false,
+    };
+  }
+
+  function onPointerMove(e: ReactPointerEvent<HTMLSpanElement>) {
+    const p = press.current;
+    if (!p || p.pointerId !== e.pointerId) return;
+    const dx = e.clientX - p.startX;
+    if (!p.moved) {
+      if (Math.abs(dx) < GANTT_DRAG_THRESHOLD_PX) return;
+      p.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    setPreview({ minutes: dragDeltaMinutes(dx, p.width, span), width: p.width });
+  }
+
+  function endPress(e: ReactPointerEvent<HTMLSpanElement>, commit: boolean) {
+    const p = press.current;
+    if (!p || p.pointerId !== e.pointerId) return;
+    press.current = null;
+    if (!p.moved) return;
+    swallowClick.current = true;
+    window.setTimeout(() => {
+      swallowClick.current = false;
+    }, 0);
+    setPreview(null);
+    if (!commit) return;
+    const minutes = dragDeltaMinutes(e.clientX - p.startX, p.width, span);
+    if (minutes !== 0) onMove(event, movedStart(event.starts_at_minutes, minutes));
+  }
+
+  return (
+    <li className="border-b border-paper-200 last:border-b-0 dark:border-umber-700">
+      <button
+        type="button"
+        onClick={() => {
+          if (swallowClick.current) {
+            swallowClick.current = false;
+            return;
+          }
+          onEdit(event);
+        }}
+        aria-label={t("schedule.edit_event")}
+        className="grid w-full grid-cols-[9rem_minmax(0,1fr)] text-left transition-colors hover:bg-paper-100/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-300 dark:hover:bg-umber-700"
+      >
+        <span className="flex min-w-0 flex-col justify-center gap-0.5 px-4 py-2.5">
+          <span className="truncate font-grotesk text-sm font-semibold leading-snug text-ink-900 dark:text-paper-50">
+            {localizeKnownLabel(event.label, locale)}
+          </span>
+          <span className="stat-num text-[11px] tabular-nums text-ink-400 dark:text-umber-300">
+            {formatHHMM(displayStart)}
+            {isDayTwo(displayStart) && (
+              <sup className="ml-0.5 text-[9px] font-semibold text-blush-600 dark:text-blush-300">
+                +1
+              </sup>
+            )}
+            {timed && `–${formatHHMM(endMinutes)}`}
+          </span>
+        </span>
+        <span
+          ref={trackRef}
+          className="relative mr-3 h-12 touch-pan-y"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => endPress(e, true)}
+          onPointerCancel={(e) => endPress(e, false)}
+        >
+          {ticks.map((m) => (
+            <span
+              key={m}
+              aria-hidden="true"
+              className="absolute inset-y-0 w-px bg-paper-200 dark:bg-umber-700"
+              style={{ left: `${pct(m)}%` }}
+            />
+          ))}
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-2.5 cursor-grab rounded-md ${
+              event.is_key_moment ? "bg-blush-500" : "bg-umber-600 dark:bg-umber-300"
+            } ${preview ? "opacity-90 shadow-pop" : ""}`}
+            style={{
+              left: `${left}%`,
+              width: `${width}%`,
+              minWidth: "0.375rem",
+              transform: shiftPx ? `translateX(${shiftPx}px)` : undefined,
+            }}
+          />
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -1189,6 +1413,7 @@ function ScheduleEventDialog({
   init,
   events,
   suppliers,
+  categories,
   onClose,
   onSaved,
   onConflict,
@@ -1199,6 +1424,8 @@ function ScheduleEventDialog({
   events: ScheduleEvent[];
   /** The couple's booked suppliers — offered in the run-sheet "supplier" select. */
   suppliers: CoupleSupplier[];
+  /** Lanes the beat can be filed under. The general timeline is the empty choice. */
+  categories: ScheduleCategory[];
   onClose: () => void;
   onSaved: (event: ScheduleEvent) => void;
   onConflict: () => Promise<void>;
@@ -1225,6 +1452,9 @@ function ScheduleEventDialog({
   const [responsible, setResponsible] = useState(existing?.responsible ?? "");
   const [coupleSupplierId, setCoupleSupplierId] = useState<string>(
     existing?.couple_supplier_id ?? "",
+  );
+  const [categoryId, setCategoryId] = useState<string>(
+    existing?.category_id != null ? String(existing.category_id) : "",
   );
   const [submitting, setSubmitting] = useState(false);
   const [labelError, setLabelError] = useState<string | null>(null);
@@ -1271,6 +1501,7 @@ function ScheduleEventDialog({
         ? responsible.trim().slice(0, SCHEDULE_MAX_RESPONSIBLE_LEN)
         : null,
       couple_supplier_id: coupleSupplierId || null,
+      category_id: categoryId ? Number(categoryId) : null,
     };
     setSubmitting(true);
     try {
@@ -1400,6 +1631,31 @@ function ScheduleEventDialog({
               onChange={(e) => setNotes(e.target.value)}
               placeholder={t("schedule.field_notes_placeholder")}
             />
+          </FormRow>
+
+          {/* Lane: which track of the Gantt this beat sits on. Picking a lane
+              that is linked to a vendor pre-fills the supplier, unless one is
+              already chosen, so a photographer's beat is one tap, not two. */}
+          <FormRow label={t("schedule.lane_field")}>
+            <select
+              className="input"
+              value={categoryId}
+              onChange={(e) => {
+                const next = e.target.value;
+                setCategoryId(next);
+                const lane = categories.find((c) => String(c.id) === next);
+                if (lane?.couple_supplier_id && !coupleSupplierId) {
+                  setCoupleSupplierId(lane.couple_supplier_id);
+                }
+              }}
+            >
+              <option value="">{t("schedule.lane_general")}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </FormRow>
 
           {/* Run-sheet fields: who runs this beat + which booked supplier. */}

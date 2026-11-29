@@ -5880,6 +5880,26 @@ export interface LocaleMessages {
     /** Timeline-row badge on key-moment beats — these surface on the public
      *  wedding site, so the badge tells the couple "guests can see this". */
     guest_visible_badge: string;
+    lanes_button: string;
+    lanes_title: string;
+    /** Lanes: tracks of the run of show. The general timeline has no row. */
+    lanes_intro: string;
+    lane_general: string;
+    lane_general_hint: string;
+    lane_no_vendor: string;
+    lane_name_label: string;
+    lane_name_placeholder: string;
+    lane_supplier_label: string;
+    lane_supplier_none: string;
+    lane_add: string;
+    lane_name_required: string;
+    lane_max: string;
+    lane_delete_label: string;
+    lane_delete_confirm_title: string;
+    lane_delete_confirm_body: string;
+    lane_empty: string;
+    lane_field: string;
+    lane_drag_hint: string;
   };
   guests: {
     title: string;

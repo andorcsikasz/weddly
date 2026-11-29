@@ -5168,6 +5168,28 @@ const de: LocaleMessages = {
     summary_guests: "~{count} Gäste",
     summary_venue_link: "Location öffnen",
     guest_visible_badge: "Für Gäste sichtbar",
+    lanes_button: "Spuren",
+    lanes_title: "Spuren",
+    lanes_intro:
+      "Gliedere den Ablauf in Spuren. Deine eigenen Programmpunkte bleiben auf der allgemeinen Zeitleiste; gib jedem Dienstleister, den du am Tag verfolgen möchtest, eine eigene Spur.",
+    lane_general: "Allgemeine Zeitleiste",
+    lane_general_hint: "Eigene Programmpunkte, ohne Dienstleister",
+    lane_no_vendor: "Kein Dienstleister verknüpft",
+    lane_name_label: "Spurname",
+    lane_name_placeholder: "z. B. Fotograf",
+    lane_supplier_label: "Verknüpfter Dienstleister",
+    lane_supplier_none: "Kein Dienstleister",
+    lane_add: "Spur hinzufügen",
+    lane_name_required: "Gib der Spur einen Namen.",
+    lane_max: "Du kannst bis zu {n} Spuren haben.",
+    lane_delete_label: "Spur löschen",
+    lane_delete_confirm_title: "Diese Spur löschen?",
+    lane_delete_confirm_body:
+      "Ihre Programmpunkte wandern auf die allgemeine Zeitleiste. Nichts wird gelöscht.",
+    lane_empty: "In dieser Spur ist noch nichts.",
+    lane_field: "Spur",
+    lane_drag_hint:
+      "Ziehe einen Balken entlang der Uhr, um ihn zu verschieben. Verschiebungen rasten auf 5 Minuten ein.",
   },
   guests: {
     title: "Gästeliste",

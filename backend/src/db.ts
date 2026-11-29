@@ -417,6 +417,10 @@ addColumnIfMissing("schedule_events", "couple_supplier_id", "couple_supplier_id 
 // MAX_KEY_MOMENTS) as a single headline row, falling back to a heuristic when
 // none are set. Boolean stored as 0/1.
 addColumnIfMissing("schedule_events", "is_key_moment", "is_key_moment INTEGER NOT NULL DEFAULT 0");
+// Lane (schedule_categories.id). NULL = the general timeline, so every existing
+// beat lands there without a backfill. Loose reference like couple_supplier_id:
+// deleting a lane clears this column in the same transaction.
+addColumnIfMissing("schedule_events", "category_id", "category_id INTEGER");
 
 // Global slug uniqueness — couples.slug paired with the 8-character household
 // code is the public RSVP credential, so two weddings must never share a

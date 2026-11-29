@@ -742,6 +742,21 @@ CREATE TABLE IF NOT EXISTS schedule_events (
 );
 CREATE INDEX IF NOT EXISTS idx_schedule_events_couple ON schedule_events(couple_id, starts_at_minutes);
 
+-- Lanes of the run of show. The general timeline has no row (see
+-- schedule_events.category_id). couple_supplier_id is a loose reference, same
+-- as schedule_events, so a deleted supplier leaves the lane unnamed rather than
+-- breaking it.
+CREATE TABLE IF NOT EXISTS schedule_categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  couple_id INTEGER NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  couple_supplier_id TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_schedule_categories_couple ON schedule_categories(couple_id, sort_order);
+
 -- DIY / "Csinálom magam" supplier entries — private to a couple. Never shown
 -- in the public directory, never seen by other couples or admins. Created
 -- when the couple chooses to handle a category in-house (e.g. mum is doing
