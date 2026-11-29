@@ -5500,6 +5500,8 @@ const hr: LocaleMessages = {
     cost_planning_count_lock_aria: "Fiksirajte broj gostiju",
     cost_planning_guest_list_aria: "{count} na popisu gostiju",
     cost_planning_count_edit_aria: "Uredite broj gostiju",
+    move_line_aria: "Povuci za premještanje u drugu kategoriju",
+    line_moved: "Premješteno u {category}",
     declare_planning_over: "Proglasi planiranje završenim",
     reopen_planning: "Ponovno otvori planiranje",
     hide_planning: "Sakrij planiranje",

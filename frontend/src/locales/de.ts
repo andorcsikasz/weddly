@@ -5613,6 +5613,8 @@ const de: LocaleMessages = {
     cost_planning_count_lock_aria: "Gästezahl fixieren",
     cost_planning_guest_list_aria: "{count} auf der Gästeliste",
     cost_planning_count_edit_aria: "Gästezahl bearbeiten",
+    move_line_aria: "Ziehen, um in eine andere Kategorie zu verschieben",
+    line_moved: "Verschoben nach {category}",
     declare_planning_over: "Planung abschließen",
     reopen_planning: "Planung wieder öffnen",
     hide_planning: "Planung ausblenden",

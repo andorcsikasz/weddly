@@ -299,22 +299,62 @@ async function handleUpdateLine(ctx: Ctx): Promise<Response> {
       }
     }
   }
+  // Moving a line to another category (drag on /app/budget). Its planned cost
+  // leaves one category's total and joins another's, so both sides must be
+  // unfrozen, the same pin the planned check above protects. Honeymoon keeps its
+  // own breakdown page and is never a home for a generic line, either way.
+  let nextCategory = existing.category as BudgetCategory;
+  if (body.category !== undefined) {
+    const requested = typeof body.category === "string" ? body.category : "";
+    if (!VALID_CATEGORIES.has(requested as BudgetCategory)) {
+      throw new HttpError(400, "Valid category required");
+    }
+    if (requested !== existing.category) {
+      if (requested === "honeymoon" || existing.category === "honeymoon") {
+        throw new HttpError(400, "Honeymoon lines cannot be moved");
+      }
+      const frozenSet = parseFrozenCategoriesJson(couple.frozen_categories_json);
+      if (
+        frozenSet.has(existing.category as BudgetCategory) ||
+        frozenSet.has(requested as BudgetCategory)
+      ) {
+        throw new HttpError(409, "This category is frozen", { code: "frozen" });
+      }
+      nextCategory = requested as BudgetCategory;
+    }
+  }
+  const moved = nextCategory !== existing.category;
   const parsed = parsePartialLine(body, existing);
   const ts = now();
+  // A preset key names a subcategory of the OLD category; carrying it into a new
+  // one would tag the line with a subcategory it does not belong to.
+  const presetKey = moved ? null : parsed.preset_key;
   db.prepare(
-    `UPDATE budget_lines SET label = ?, planned_huf = ?, actual_huf = ?, paid_huf = ?, notes = ?, preset_key = ?, updated_at = ?
+    `UPDATE budget_lines SET category = ?, label = ?, planned_huf = ?, actual_huf = ?, paid_huf = ?, notes = ?, preset_key = ?, updated_at = ?
      WHERE id = ? AND couple_id = ?`,
   ).run(
+    nextCategory,
     parsed.label,
     parsed.planned_huf,
     parsed.actual_huf,
     parsed.paid_huf,
     parsed.notes,
-    parsed.preset_key,
+    presetKey,
     ts,
     id,
     couple.id,
   );
+  if (moved) {
+    addAuditLog({
+      actor_user_id: userId,
+      couple_id: couple.id,
+      action: "budget.line_move",
+      target_kind: "budget_line",
+      target_id: id,
+      before: { category: existing.category },
+      after: { category: nextCategory },
+    });
+  }
 
   addAuditLog({
     actor_user_id: userId,

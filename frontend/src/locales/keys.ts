@@ -6376,6 +6376,10 @@ export interface LocaleMessages {
     hide_planning: string;
     /** Declared-over only: brings the planned rails and figures back. */
     show_planning: string;
+    /** Accessible name of the grip that drags a budget sub-line to another category. */
+    move_line_aria: string;
+    /** Toast after a sub-line moved. `{category}` is the new category's name. */
+    line_moved: string;
     /** "Payments due" roll-up band above the budget table. */
     payments_due_title: string;
     payments_due_sub: string;

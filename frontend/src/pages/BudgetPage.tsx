@@ -32,6 +32,7 @@ import {
   TriangleAlert,
   Upload,
   X,
+  GripVertical,
 } from "lucide-react";
 import {
   type ChangeEvent,
@@ -87,6 +88,7 @@ import {
   writeCostPlanningCount,
 } from "../lib/cost_planning";
 import { fireConfetti } from "../lib/confetti";
+import { useSubLineDrag } from "../lib/sub_line_drag";
 import {
   budgetApi,
   budgetDocApi,
@@ -891,6 +893,39 @@ export default function BudgetPage() {
     [factor],
   );
 
+  /** Moves a sub-line to another category. The line's planned cost moves
+   *  with it, so the totals above update through `lines` immediately. A
+   *  refusal (frozen category, a stale copy) puts the line back, and success
+   *  offers a one-tap undo for a drop that landed on the wrong category. */
+  async function moveSubLine(lineId: number, fromCategory: string, toCategory: string) {
+    const line = linesRef.current.find((l) => l.id === lineId);
+    if (!line) return;
+    const place = (category: string) =>
+      setLines((prev) =>
+        prev.map((l) => (l.id === lineId ? { ...l, category: category as BudgetCategory } : l)),
+      );
+    place(toCategory);
+    try {
+      const { result, latest } = await writes.run(`line:${lineId}`, () =>
+        budgetApi.updateLine(
+          lineId,
+          { category: toCategory as BudgetCategory },
+          { ifMatch: ifMatchFor(line) },
+        ),
+      );
+      adoptRows([result.line], latest);
+      publish("budget:changed");
+      toast.undo(t("budget.line_moved", { category: t(`budget.cat.${toCategory}`) }), () => {
+        void moveSubLine(lineId, toCategory, fromCategory);
+      });
+    } catch (e) {
+      place(fromCategory);
+      handleSaveError(e, () => moveSubLine(lineId, fromCategory, toCategory));
+    }
+  }
+
+  const subLineDrag = useSubLineDrag(moveSubLine);
+
   async function removeLine(id: number) {
     const ok = await confirm({
       title: t("common.confirm_delete_title"),
@@ -1231,6 +1266,21 @@ export default function BudgetPage() {
           stays for screen readers and heading structure. */}
       <h1 className="sr-only font-grotesk">{t("budget.title")}</h1>
 
+      {/* The line being dragged, following the pointer. transform, not
+       *  top/left, so it moves on the compositor. pointer-events-none keeps it
+       *  from catching the drop target underneath. */}
+      {subLineDrag.drag && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed left-0 top-0 z-50 max-w-[16rem] truncate rounded-md border border-paper-300 bg-white px-2.5 py-1 text-xs font-medium text-ink-800 shadow-md dark:border-umber-600 dark:bg-umber-800 dark:text-paper-100"
+          style={{
+            transform: `translate(${subLineDrag.drag.x + 14}px, ${subLineDrag.drag.y + 14}px)`,
+          }}
+        >
+          {subLineDrag.drag.label}
+        </div>
+      )}
+
       <PaymentsDuePanel
         suppliers={coupleSuppliers}
         currency={currency}
@@ -1517,9 +1567,10 @@ export default function BudgetPage() {
                     <tr
                       id={`cat-${cat}`}
                       data-category={cat}
+                      data-drop-category={cat}
                       aria-selected={selectedRows.has(`cat:${cat}`)}
                       onClick={(e) => handleRowClick(e, `cat:${cat}`)}
-                      className={`scroll-mt-24 cursor-pointer border-t border-paper-200 transition dark:border-umber-700 ${rowSurface(selectedRows.has(`cat:${cat}`))}`}
+                      className={`scroll-mt-24 cursor-pointer border-t border-paper-200 transition dark:border-umber-700 ${rowSurface(selectedRows.has(`cat:${cat}`))} ${subLineDrag.drag?.over === cat ? "bg-paper-100 shadow-[inset_0_0_0_2px_theme(colors.ink.300)]" : ""}`}
                     >
                       <td className="px-4 py-2 align-middle">
                         <div className="flex items-start gap-1.5">
@@ -1628,6 +1679,13 @@ export default function BudgetPage() {
                           onDocsChanged={reloadDocuments}
                           onPaymentsChanged={reloadPayments}
                           onDelete={removeLine}
+                          grip={subLineDrag.gripFor(line)}
+                          dragging={subLineDrag.drag?.lineId === line.id}
+                          dropTarget={
+                            subLineDrag.drag !== null &&
+                            subLineDrag.drag.over === line.category &&
+                            subLineDrag.drag.lineId !== line.id
+                          }
                         />
                       ))}
                     {isExpanded && subcategorySuggestions.length > 0 && subLines.length === 0 && (
@@ -1880,9 +1938,17 @@ function BudgetSubLineTr({
   onDocsChanged,
   onPaymentsChanged,
   onDelete,
+  grip,
+  dragging,
+  dropTarget,
 }: {
   /** Last sub-item of its category: the tree connector ends here (└). */
   last: boolean;
+  /** Pointer handlers for the drag grip (see lib/sub_line_drag). */
+  grip: ReturnType<ReturnType<typeof useSubLineDrag>["gripFor"]>;
+  dragging: boolean;
+  /** The drag is hovering this line's category. */
+  dropTarget: boolean;
   line: BudgetLine;
   scaledPlanned: number;
   unscalePlanned: (displayValue: number) => number;
@@ -1909,12 +1975,26 @@ function BudgetSubLineTr({
     <tr
       data-budget-line-id={line.id}
       data-category="sub-item"
-      className="bg-paper-50/60 transition hover:bg-paper-100 dark:bg-umber-800/30 dark:hover:bg-umber-700/60"
+      data-drop-category={line.category}
+      className={`bg-paper-50/60 transition hover:bg-paper-100 dark:bg-umber-800/30 dark:hover:bg-umber-700/60 ${dragging ? "opacity-50" : ""} ${dropTarget ? "bg-paper-100 shadow-[inset_0_0_0_2px_theme(colors.ink.300)]" : ""}`}
     >
       {/* Tree connector out of the parent row's chevron (td px-4, chevron
        *  pulled -4 px, 20 px wide: centre at 22 px). No row border, so the
        *  trunk runs unbroken from one sub-item to the next. */}
       <td className="relative py-1.5 pl-[38px] pr-4 align-middle">
+        {/* Grip: drag this line onto another category. Sits in the left gutter,
+         *  clear of the tree connector at 22px. touch-action none so a touch
+         *  drag on the grip does not scroll the page. */}
+        <button
+          type="button"
+          aria-label={t("budget.move_line_aria")}
+          title={t("budget.move_line_aria")}
+          {...grip}
+          style={{ touchAction: "none" }}
+          className="absolute left-0 top-1/2 flex h-6 w-5 -translate-y-1/2 cursor-grab select-none items-center justify-center rounded text-ink-300 hover:text-ink-600 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-500 dark:hover:text-umber-200"
+        >
+          <GripVertical size={14} strokeWidth={1.5} aria-hidden />
+        </button>
         <span
           aria-hidden
           className={`pointer-events-none absolute left-[22px] top-0 w-px bg-paper-300 dark:bg-umber-600 ${last ? "h-1/2" : "bottom-0"}`}

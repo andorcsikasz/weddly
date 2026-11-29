@@ -5466,6 +5466,8 @@ const en: LocaleMessages = {
     cost_planning_count_lock_aria: "Pin the headcount",
     cost_planning_guest_list_aria: "{count} on the guest list",
     cost_planning_count_edit_aria: "Edit the headcount",
+    move_line_aria: "Drag to move to another category",
+    line_moved: "Moved to {category}",
     declare_planning_over: "Declare planning over",
     reopen_planning: "Reopen planning",
     hide_planning: "Hide planning",

@@ -5508,6 +5508,8 @@ const hu: LocaleMessages = {
     cost_planning_count_lock_aria: "Vendégszám rögzítése",
     cost_planning_guest_list_aria: "{count} vendég a vendéglistán",
     cost_planning_count_edit_aria: "Vendégszám szerkesztése",
+    move_line_aria: "Húzd át másik kategóriába",
+    line_moved: "Áthelyezve ide: {category}",
     declare_planning_over: "Tervezés lezárása",
     reopen_planning: "Tervezés újranyitása",
     hide_planning: "Tervezés elrejtése",
