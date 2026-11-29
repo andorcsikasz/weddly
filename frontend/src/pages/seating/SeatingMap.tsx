@@ -256,6 +256,36 @@ export function SeatingMap({
     new Map(),
   );
   const [drag, setDrag] = useState<DragState | null>(null);
+  // Smart-guide lines shown while a table or obstacle is snapped to one. Cleared
+  // the moment the drag ends, however it ends (drop, Escape, lost pointer).
+  const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({
+    x: null,
+    y: null,
+  });
+  useEffect(() => {
+    if (drag) return;
+    setSnapGuides((prev) => (prev.x === null && prev.y === null ? prev : { x: null, y: null }));
+  }, [drag]);
+  // Snap distance is a screen distance, so it stays the same size at any zoom:
+  // 8 px expressed in mm for the current scale.
+  function snapThresholdMm(): number {
+    const pxPerMmNow = svgRef.current?.getScreenCTM()?.a ?? 1;
+    return Math.max(1, 8 / pxPerMmNow);
+  }
+  function tableFootprint(tb: SeatingTable): Footprint {
+    const pos = localPos.get(tb.id) ?? { x: tb.x_mm, y: tb.y_mm };
+    const dims = localDims.get(tb.id) ?? { width_mm: tb.width_mm, length_mm: tb.length_mm };
+    const rot = localRot.get(tb.id) ?? tb.rotation_deg;
+    const { rx, ry } = tableHalfDims({ shape: tb.shape, ...dims });
+    return { cx: pos.x, cy: pos.y, ...aabbHalf(rx, ry, rot) };
+  }
+  function obstacleFootprint(o: SeatingObstacle): Footprint {
+    const pos = localObstaclePos.get(o.id) ?? { x: o.x_mm, y: o.y_mm };
+    if (o.kind === "pillar") {
+      return { cx: pos.x, cy: pos.y, hx: o.width_mm / 2, hy: o.width_mm / 2 };
+    }
+    return { cx: pos.x, cy: pos.y, ...aabbHalf(o.length_mm / 2, o.width_mm / 2, o.rotation_deg) };
+  }
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
   // Zoom multiplier on top of the fit-to-contain baseline. Lives in a ref
@@ -639,8 +669,28 @@ export function SeatingMap({
       const id = drag.obstacleId;
       const o = obstacles?.find((ob) => ob.id === id);
       const last = localObstaclePos.get(id) ?? { x: o?.x_mm ?? 0, y: o?.y_mm ?? 0 };
-      const nextX = clamp(Math.round(p.x - drag.grabOffsetX), 0, ROOM_W_MM);
-      const nextY = clamp(Math.round(p.y - drag.grabOffsetY), 0, ROOM_H_MM);
+      const rawX = Math.round(p.x - drag.grabOffsetX);
+      const rawY = Math.round(p.y - drag.grabOffsetY);
+      const self = o ? obstacleFootprint(o) : null;
+      const snapped = self
+        ? snapFootprint(
+            { cx: rawX, cy: rawY, hx: self.hx, hy: self.hy },
+            [
+              ...tables.map(tableFootprint),
+              ...(obstacles ?? []).filter((ob) => ob.id !== id).map(obstacleFootprint),
+            ],
+            ROOM_W_MM,
+            ROOM_H_MM,
+            snapThresholdMm(),
+          )
+        : null;
+      const nextX = clamp(Math.round(snapped?.x ?? rawX), 0, ROOM_W_MM);
+      const nextY = clamp(Math.round(snapped?.y ?? rawY), 0, ROOM_H_MM);
+      const guideX = snapped?.guideX ?? null;
+      const guideY = snapped?.guideY ?? null;
+      setSnapGuides((prev) =>
+        prev.x === guideX && prev.y === guideY ? prev : { x: guideX, y: guideY },
+      );
       moveHud(e);
       setHud(`${(nextX / 1000).toFixed(2)} · ${(nextY / 1000).toFixed(2)} m`);
       if (nextX === last.x && nextY === last.y) return;
@@ -675,8 +725,28 @@ export function SeatingMap({
       const moving = tables.find((tb) => tb.id === tableId);
       const fallback = moving ? { x: moving.x_mm, y: moving.y_mm } : { x: 0, y: 0 };
       const last = localPos.get(tableId) ?? fallback;
-      const nextX = clamp(Math.round(p.x - drag.grabOffsetX), 0, ROOM_W_MM);
-      const nextY = clamp(Math.round(p.y - drag.grabOffsetY), 0, ROOM_H_MM);
+      const rawX = Math.round(p.x - drag.grabOffsetX);
+      const rawY = Math.round(p.y - drag.grabOffsetY);
+      const self = moving ? tableFootprint(moving) : null;
+      const snapped = self
+        ? snapFootprint(
+            { cx: rawX, cy: rawY, hx: self.hx, hy: self.hy },
+            [
+              ...tables.filter((tb) => tb.id !== tableId).map(tableFootprint),
+              ...(obstacles ?? []).map(obstacleFootprint),
+            ],
+            ROOM_W_MM,
+            ROOM_H_MM,
+            snapThresholdMm(),
+          )
+        : null;
+      const nextX = clamp(Math.round(snapped?.x ?? rawX), 0, ROOM_W_MM);
+      const nextY = clamp(Math.round(snapped?.y ?? rawY), 0, ROOM_H_MM);
+      const guideX = snapped?.guideX ?? null;
+      const guideY = snapped?.guideY ?? null;
+      setSnapGuides((prev) =>
+        prev.x === guideX && prev.y === guideY ? prev : { x: guideX, y: guideY },
+      );
       moveHud(e);
       setHud(`${(nextX / 1000).toFixed(2)} · ${(nextY / 1000).toFixed(2)} m`);
       if (nextX === last.x && nextY === last.y) return;
@@ -1198,6 +1268,30 @@ export function SeatingMap({
                   />
                 );
               })}
+              {/* Smart guides: the line a dragged table or obstacle just snapped
+               *  to, drawn over everything so the alignment is visible. */}
+              {snapGuides.x !== null && (
+                <line
+                  x1={snapGuides.x}
+                  y1={0}
+                  x2={snapGuides.x}
+                  y2={ROOM_H_MM}
+                  className="pointer-events-none stroke-blush-600 dark:stroke-blush-300"
+                  strokeWidth={6}
+                  strokeDasharray="90 45"
+                />
+              )}
+              {snapGuides.y !== null && (
+                <line
+                  x1={0}
+                  y1={snapGuides.y}
+                  x2={ROOM_W_MM}
+                  y2={snapGuides.y}
+                  className="pointer-events-none stroke-blush-600 dark:stroke-blush-300"
+                  strokeWidth={6}
+                  strokeDasharray="90 45"
+                />
+              )}
             </svg>
           </div>
         </div>
@@ -1420,6 +1514,70 @@ function RoomDimsInput({
       <span>m</span>
     </span>
   );
+}
+
+/** A footprint for snapping: the axis-aligned box of a table or obstacle, with
+ *  its rotation already folded in. `cx`/`cy` is the centre in mm. */
+interface Footprint {
+  cx: number;
+  cy: number;
+  hx: number;
+  hy: number;
+}
+
+/** Half-extents of a rotated rectangle-ish shape measured on the page axes. */
+export function aabbHalf(rx: number, ry: number, rotDeg: number): { hx: number; hy: number } {
+  const a = (rotDeg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a));
+  const s = Math.abs(Math.sin(a));
+  return { hx: rx * c + ry * s, hy: rx * s + ry * c };
+}
+
+/** Snap one axis: the moving box's near edge, centre or far edge moves onto the
+ *  nearest candidate line if it is within `thresholdMm`. */
+function snapAxis(
+  centre: number,
+  half: number,
+  lines: readonly number[],
+  thresholdMm: number,
+): { centre: number; line: number | null } {
+  let bestShift = 0;
+  let bestLine: number | null = null;
+  let bestAbs = Number.POSITIVE_INFINITY;
+  for (const edge of [centre - half, centre, centre + half]) {
+    for (const line of lines) {
+      const shift = line - edge;
+      const abs = Math.abs(shift);
+      if (abs <= thresholdMm && abs < bestAbs) {
+        bestAbs = abs;
+        bestShift = shift;
+        bestLine = line;
+      }
+    }
+  }
+  return { centre: centre + bestShift, line: bestLine };
+}
+
+/** Canva-style smart guides, shared by tables and obstacles. The candidate
+ *  lines are every other footprint's left / centre / right (and top / middle /
+ *  bottom), plus the room's centre and edges. Placement is never blocked, only
+ *  nudged: a snap moves the object by at most `thresholdMm`. */
+export function snapFootprint(
+  moving: Footprint,
+  others: readonly Footprint[],
+  roomW: number,
+  roomH: number,
+  thresholdMm: number,
+): { x: number; y: number; guideX: number | null; guideY: number | null } {
+  const xs: number[] = [0, roomW / 2, roomW];
+  const ys: number[] = [0, roomH / 2, roomH];
+  for (const o of others) {
+    xs.push(o.cx - o.hx, o.cx, o.cx + o.hx);
+    ys.push(o.cy - o.hy, o.cy, o.cy + o.hy);
+  }
+  const sx = snapAxis(moving.cx, moving.hx, xs, thresholdMm);
+  const sy = snapAxis(moving.cy, moving.hy, ys, thresholdMm);
+  return { x: sx.centre, y: sy.centre, guideX: sx.line, guideY: sy.line };
 }
 
 function clampRoom(mm: number): number {

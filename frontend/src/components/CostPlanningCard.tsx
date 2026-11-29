@@ -284,6 +284,7 @@ export function CostPlanningCard({
   boundsMax,
   cap,
   count,
+  guestListCount = null,
   countLocked = false,
   onCountLockToggle,
   currency = "HUF",
@@ -318,6 +319,10 @@ export function CostPlanningCard({
   boundsMax: number;
   cap: number | null;
   count: number;
+  /** Invitees on the guest list (partner rows excluded). Shown as a small
+   *  index beside the planning count only when the two differ, so a couple
+   *  planning for 92 with 120 on the list sees both without a second page. */
+  guestListCount?: number | null;
   /** When true, the headcount slider collapses out of view and clicking
    *  the big number unlocks it instead of entering edit mode. Defaults
    *  to false for legacy callers (Dashboard) that don't surface the
@@ -732,6 +737,19 @@ export function CostPlanningCard({
           <span className="font-grotesk text-5xl leading-none text-ink-900 sm:text-5xl dark:text-paper-50">
             {formatNumber(count, locale)}
           </span>
+          {guestListCount !== null && guestListCount !== count && (
+            <span
+              className="self-start text-xs font-medium tabular-nums text-ink-400 dark:text-umber-400"
+              title={t("budget.cost_planning_guest_list_aria", {
+                count: formatNumber(guestListCount, locale),
+              })}
+              aria-label={t("budget.cost_planning_guest_list_aria", {
+                count: formatNumber(guestListCount, locale),
+              })}
+            >
+              {formatNumber(guestListCount, locale)}
+            </span>
+          )}
           {onCountLockToggle && (
             <button
               type="button"

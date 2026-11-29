@@ -547,3 +547,43 @@ describe("<CostPlanningCard> sub-item drawer", () => {
     expect(screen.queryByText("Quick add:")).not.toBeInTheDocument();
   });
 });
+
+describe("<CostPlanningCard> guest-list index", () => {
+  // The planning headcount can drift from the guest list (a couple plans for
+  // 92 while 120 are invited). The small index beside the big number names
+  // the list total, and only when it actually differs from the planning count.
+  function renderWithList(guestListCount: number | null, count = 92) {
+    return render(
+      <MemoryRouter>
+        <I18nProvider>
+          <CostPlanningCard
+            lines={[line(1, "venue", 300_000)]}
+            baseline={100}
+            boundsMin={50}
+            boundsMax={200}
+            cap={null}
+            count={count}
+            guestListCount={guestListCount}
+            onCountChange={mock(() => {})}
+            onEditPlanned={mock(async () => {})}
+          />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows the guest-list total when it differs from the planning count", () => {
+    renderWithList(120);
+    expect(screen.getByLabelText(/120 on the guest list/i)).toBeTruthy();
+  });
+
+  it("shows nothing extra when the two counts match", () => {
+    renderWithList(92);
+    expect(screen.queryByLabelText(/on the guest list/i)).toBeNull();
+  });
+
+  it("shows nothing when the guest list has not loaded", () => {
+    renderWithList(null);
+    expect(screen.queryByLabelText(/on the guest list/i)).toBeNull();
+  });
+});

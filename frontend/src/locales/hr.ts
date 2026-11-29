@@ -5498,6 +5498,7 @@ const hr: LocaleMessages = {
     cost_planning_saved: "Spremljeno",
     cost_planning_save_error: "Nije moguće spremiti",
     cost_planning_count_lock_aria: "Fiksirajte broj gostiju",
+    cost_planning_guest_list_aria: "{count} na popisu gostiju",
     cost_planning_count_unlock_aria: "Otpustite broj gostiju",
     payments_due_title: "Dospjela plaćanja",
     payments_due_sub:

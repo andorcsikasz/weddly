@@ -93,6 +93,7 @@ import {
   budgetPaymentApi,
   coupleApi,
   coupleSupplierApi,
+  guestApi,
 } from "../lib/endpoints";
 import {
   currencySymbol,
@@ -193,6 +194,10 @@ export default function BudgetPage() {
   // without a per-row fetch.
   const [budgetPayments, setBudgetPayments] = useState<BudgetPayment[]>([]);
   const [couple, setCouple] = useState<Couple | null>(null);
+  // Invitee count from the guest list (partner rows excluded, same rule as
+  // /app/guests). Null until loaded or if the fetch fails — the budget page
+  // must not depend on it.
+  const [guestListCount, setGuestListCount] = useState<number | null>(null);
   // DIY/booked suppliers — only their payment schedules matter here, for the
   // "Payments due" roll-up band above the budget table.
   const [coupleSuppliers, setCoupleSuppliers] = useState<CoupleSupplier[]>([]);
@@ -266,14 +271,18 @@ export default function BudgetPage() {
 
   async function refresh() {
     try {
-      const [linesR, snapsR, coupleR, suppliersR, docsR, paymentsR] = await Promise.all([
+      const [linesR, snapsR, coupleR, suppliersR, docsR, paymentsR, guestsR] = await Promise.all([
         budgetApi.listLines(),
         budgetApi.listSnapshots(),
         coupleApi.current(),
         coupleSupplierApi.list(),
         budgetDocApi.list(),
         budgetPaymentApi.list(),
+        guestApi.list().catch(() => null),
       ]);
+      setGuestListCount(
+        guestsR ? (guestsR.guests ?? []).filter((g) => !g.partner_role).length : null,
+      );
       // Every list is coerced to an array before it reaches state. These are
       // rendered with `for…of` / `.map`, so one malformed body (or a response
       // that 200s with the wrong shape) doesn't misrender a section — it throws
@@ -1222,6 +1231,7 @@ export default function BudgetPage() {
         boundsMax={bounds.max}
         cap={cap}
         count={effectiveCount}
+        guestListCount={guestListCount}
         countLocked={couple?.planning_count_locked ?? false}
         onCountLockToggle={toggleCountLock}
         currency={currency}

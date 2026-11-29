@@ -6362,6 +6362,10 @@ export interface LocaleMessages {
     /** Aria-label + tooltip on the same tile when the headcount is already
      *  pinned. Clicking unlocks and re-expands the slider. */
     cost_planning_count_unlock_aria: string;
+    /** Aria-label + tooltip on the small index beside the headcount, shown
+     *  only when the guest list has a different invitee count. `{count}` is
+     *  the guest-list total. */
+    cost_planning_guest_list_aria: string;
     /** "Payments due" roll-up band above the budget table. */
     payments_due_title: string;
     payments_due_sub: string;
