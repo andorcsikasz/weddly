@@ -876,7 +876,8 @@ describe("<GuestsPage>", () => {
       });
       renderAt("/app/guests?view=table");
       await waitFor(() => expect(screen.getByDisplayValue("Alice")).toBeInTheDocument());
-      const selects = () => screen.getAllByLabelText(/^age$/i) as HTMLSelectElement[];
+      // The select's label is "Age: <current value>", so match the prefix.
+      const selects = () => screen.getAllByLabelText(/^age:/i) as HTMLSelectElement[];
       expect(selects().map((s) => s.value)).toEqual(["adult", "baby"]);
       expect(screen.getAllByRole("option", { name: "Baby (under 2)" })).toHaveLength(2);
       expect(screen.getByText(/1 kids/)).toBeInTheDocument();
