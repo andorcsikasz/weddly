@@ -5003,7 +5003,6 @@ const hr: LocaleMessages = {
   },
   schedule: {
     title: "Raspored dana",
-    sub: "Raspored dana vjenčanja, dolazak, obred, večera, prvi ples. Ispisuje se na jednoj A4 stranici koju možete dati dobavljačima.",
     add_event: "Nova točka",
     edit_event: "Uredite točku",
     delete_event: "Izbrišite točku",

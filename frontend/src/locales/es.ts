@@ -5061,7 +5061,6 @@ const es: LocaleMessages = {
   },
   schedule: {
     title: "Programa del día",
-    sub: "El cronograma del día de tu boda: llegada, ceremonia, cena, primer baile. Se imprime en una sola página A4 para entregar a tus proveedores.",
     add_event: "Nuevo evento",
     edit_event: "Editar evento",
     delete_event: "Eliminar evento",

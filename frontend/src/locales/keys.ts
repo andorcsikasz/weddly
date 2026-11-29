@@ -5794,7 +5794,6 @@ export interface LocaleMessages {
   /** Day-of run-of-show — CRUD over the schedule_events table. */
   schedule: {
     title: string;
-    sub: string;
     add_event: string;
     edit_event: string;
     delete_event: string;

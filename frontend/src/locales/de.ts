@@ -5105,7 +5105,6 @@ const de: LocaleMessages = {
   },
   schedule: {
     title: "Tagesablauf",
-    sub: "Der Ablauf Ihres Hochzeitstags, Ankunft, Trauung, Abendessen, erster Tanz. Druckt auf einer A4-Seite, die Sie Ihren Dienstleistern geben können.",
     add_event: "Neuer Programmpunkt",
     edit_event: "Programmpunkt bearbeiten",
     delete_event: "Programmpunkt löschen",

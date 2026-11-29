@@ -1071,10 +1071,6 @@ function ScheduleHero({
         <h1 className="mt-1 font-grotesk text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl dark:text-paper-50">
           {t("schedule.title")}
         </h1>
-        <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-600 dark:text-umber-200">
-          {t("schedule.sub")}
-        </p>
-
         {(dateLabel || venue) && (
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-600 dark:text-umber-200">
             {dateLabel && (

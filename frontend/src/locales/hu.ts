@@ -5007,7 +5007,6 @@ const hu: LocaleMessages = {
   },
   schedule: {
     title: "Programterv",
-    sub: "Az esküvő napjának menetrendje, érkezés, szertartás, vacsora, tánc. Egy A4-es oldalra nyomtatható, kiosztható a szolgáltatóknak.",
     add_event: "Új programpont",
     edit_event: "Programpont szerkesztése",
     delete_event: "Programpont törlése",

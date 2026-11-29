@@ -4971,7 +4971,6 @@ const en: LocaleMessages = {
   },
   schedule: {
     title: "Run of show",
-    sub: "Your wedding-day timeline, arrival, ceremony, dinner, first dance. Prints on one A4 page to hand to your suppliers.",
     add_event: "New event",
     edit_event: "Edit event",
     delete_event: "Delete event",
