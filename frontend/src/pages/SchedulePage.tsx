@@ -1265,9 +1265,6 @@ function ScheduleHero({
   const first = events[0];
   if (!first) return null;
 
-  const lastEnd = events.reduce((max, e) => Math.max(max, eventEndMinutes(e)), 0);
-  const windowLabel = `${formatHHMM(first.starts_at_minutes)} – ${formatHHMM(lastEnd)}`;
-
   const date = parseISODate(couple?.wedding_date ?? null);
   const dateLabel = date
     ? new Intl.DateTimeFormat(intlLocale(locale), {
@@ -1342,23 +1339,7 @@ function ScheduleHero({
           </p>
         )}
 
-        <div className="mt-5 flex flex-col gap-3 border-t border-paper-300 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:border-umber-700">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-50 px-3 py-1 text-xs font-medium text-ink-700 dark:bg-umber-700 dark:text-paper-100">
-              <Milestone size={13} aria-hidden="true" />
-              {t("schedule.summary_events", { count: events.length })}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-50 px-3 py-1 text-xs font-medium tabular-nums text-ink-700 dark:bg-umber-700 dark:text-paper-100">
-              <Clock size={13} aria-hidden="true" />
-              {windowLabel}
-            </span>
-            {guests !== null && guests > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-50 px-3 py-1 text-xs font-medium text-ink-700 dark:bg-umber-700 dark:text-paper-100">
-                <Users size={13} aria-hidden="true" />
-                {t("schedule.summary_guests", { count: guests })}
-              </span>
-            )}
-          </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <SegmentedControl
             ariaLabel={t("schedule.view_mode")}
             value={viewMode}
@@ -1387,6 +1368,12 @@ function ScheduleHero({
               },
             ]}
           />
+          {guests !== null && guests > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-paper-50 px-3 py-1 text-xs font-medium text-ink-700 dark:bg-umber-700 dark:text-paper-100">
+              <Users size={13} aria-hidden="true" />
+              {t("schedule.summary_guests", { count: guests })}
+            </span>
+          )}
         </div>
       </div>
     </section>
