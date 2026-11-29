@@ -1672,7 +1672,15 @@ export default function SuppliersPage() {
       mine = mine.filter((s) => pickedIds.has(s.listing_id ?? s.id));
     }
     if (q) {
-      mine = mine.filter((s) => normalize(`${s.name} ${s.notes ?? ""}`).includes(q));
+      // Match the fields the couple's own card actually shows: name, the
+      // category as its translated label, city, address and notes. Name +
+      // notes alone meant "Szentendre" or "fotós" found nothing even while
+      // the card with that city or category sat on the page.
+      mine = mine.filter((s) =>
+        normalize(
+          `${s.name} ${t(`suppliers.cat.${s.category}`)} ${s.city ?? ""} ${s.address ?? ""} ${s.notes ?? ""}`,
+        ).includes(q),
+      );
     }
     return [...mine, ...dir];
   }, [
@@ -1691,6 +1699,7 @@ export default function SuppliersPage() {
     seatsMaxFilter,
     unavailableIds,
     query,
+    t,
     gazetteerReady,
     geoResolved,
   ]);

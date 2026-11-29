@@ -5066,6 +5066,7 @@ function GuestDrawer({
       open
       role="dialog"
       title={guest ? t("guests.edit") : t("guests.add")}
+      titleHidden={!guest}
       size="lg"
       onClose={() => void autoSaveAndClose()}
       closeOnBackdrop={!submitting}
@@ -5124,7 +5125,7 @@ function GuestDrawer({
               onChange={(e) => setForm({ ...form, full_name: e.target.value })}
               placeholder={t("guests.full_name")}
               aria-label={t("guests.full_name")}
-              className="w-full border-0 border-b border-transparent bg-transparent px-0 pb-1 pt-0 font-grotesk text-3xl font-medium text-ink-900 placeholder:text-ink-300 focus:border-ink-300 focus:outline-none focus:ring-0 dark:text-paper-50 dark:placeholder:text-umber-500 dark:focus:border-umber-500"
+              className="w-full border-0 border-b border-transparent bg-transparent px-0 pb-1 pt-0 font-grotesk text-4xl font-medium sm:text-5xl text-ink-900 placeholder:text-ink-300 focus:border-ink-300 focus:outline-none focus:ring-0 dark:text-paper-50 dark:placeholder:text-umber-500 dark:focus:border-umber-500"
             />
             {duplicateGuest && (
               <p className="mt-1 flex items-center gap-1.5 text-xs font-normal normal-case tracking-normal text-amber-700 dark:text-amber-400">

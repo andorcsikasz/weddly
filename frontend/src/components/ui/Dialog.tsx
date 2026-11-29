@@ -27,6 +27,10 @@ type DialogProps = {
    *  the `text-xl` label that suits a form dialog. Replaces the size class
    *  only; the h2's family/colour still come from the global heading rules. */
   titleClassName?: string;
+  /** Hide the heading visually when the body already names the thing (a
+   *  "new guest" form whose big Name field is the headline). The title stays
+   *  in the accessible name, so screen readers still announce the dialog. */
+  titleHidden?: boolean;
 };
 
 /** Portal-mounted accessible dialog. Manages ESC, focus restore, and scroll
@@ -42,6 +46,7 @@ export function Dialog({
   closeOnBackdrop = false,
   size = "sm",
   titleClassName = "text-xl",
+  titleHidden = false,
 }: DialogProps) {
   const { t } = useT();
   const titleId = useId();
@@ -78,7 +83,7 @@ export function Dialog({
         style={{ animation: "dialogIn 230ms cubic-bezier(0.22, 1, 0.36, 1)" }}
       >
         <div className="flex shrink-0 items-start gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
-          <h2 id={titleId} className={`flex-1 pt-1 ${titleClassName}`}>
+          <h2 id={titleId} className={titleHidden ? "sr-only" : `flex-1 pt-1 ${titleClassName}`}>
             {title}
           </h2>
           <button
