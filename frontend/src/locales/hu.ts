@@ -5061,6 +5061,7 @@ const hu: LocaleMessages = {
     wand_item_conflict: "Ütközik egy már létező programmal",
     view_mode: "Nézet",
     view_proportional: "Időarányos",
+    view_gantt: "Gantt",
     view_timeline: "Idővonal",
     view_list: "Lista",
     gap_label: "{n} perc szünet",

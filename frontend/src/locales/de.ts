@@ -5161,6 +5161,7 @@ const de: LocaleMessages = {
     wand_item_conflict: "Überschneidet sich mit einem vorhandenen Programmpunkt",
     view_mode: "Ansicht",
     view_proportional: "Proportional",
+    view_gantt: "Gantt",
     view_timeline: "Zeitstrahl",
     view_list: "Liste",
     gap_label: "{n} Min. Lücke",

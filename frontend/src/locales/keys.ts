@@ -5864,6 +5864,8 @@ export interface LocaleMessages {
     open_ended: string;
     view_mode: string;
     view_proportional: string;
+    /** Gantt view of the run of show: one bar per beat on a shared clock axis. */
+    view_gantt: string;
     view_timeline: string;
     view_list: string;
     /** Receives `{n}` — gap in minutes between two consecutive events. */

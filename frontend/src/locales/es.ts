@@ -5115,6 +5115,7 @@ const es: LocaleMessages = {
     wand_item_conflict: "Coincide con un evento existente",
     view_mode: "Vista",
     view_proportional: "Proporcional",
+    view_gantt: "Gantt",
     view_timeline: "Cronograma",
     view_list: "Lista",
     gap_label: "{n} min de margen",

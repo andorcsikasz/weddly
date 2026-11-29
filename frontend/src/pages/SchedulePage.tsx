@@ -27,6 +27,7 @@ import {
   Clock,
   DoorOpen,
   Download,
+  GanttChart,
   Gem,
   Infinity,
   MapPin,
@@ -202,9 +203,9 @@ function eventRowPx(minutes: number): number {
   return Math.max(48, Math.round(minutes * 1.5));
 }
 
-/** The three ways a run of show can be read. Named once so the view switcher
+/** The four ways a run of show can be read. Named once so the view switcher
  *  and the page's own state cannot drift apart on the string values. */
-type ViewMode = "timeline" | "list" | "proportional";
+type ViewMode = "timeline" | "list" | "proportional" | "gantt";
 
 export default function SchedulePage() {
   const { t, locale } = useT();
@@ -475,6 +476,12 @@ export default function SchedulePage() {
           events={sortedEvents}
           locale={locale}
           supplierNameById={supplierNameById}
+          onEdit={(event) => setEditing({ event })}
+        />
+      ) : viewMode === "gantt" ? (
+        <ScheduleGanttView
+          events={sortedEvents}
+          locale={locale}
           onEdit={(event) => setEditing({ event })}
         />
       ) : (
@@ -831,6 +838,137 @@ function ScheduleTimelineView({
   );
 }
 
+/** Axis for the Gantt view: the run's span, snapped outward to the hour so the
+ *  tick labels land on the grid. A one-hour floor keeps a single short beat
+ *  from stretching across the whole track. */
+function ganttAxis(events: ScheduleEvent[]): { start: number; end: number } {
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  for (const e of events) {
+    const end =
+      e.duration_minutes !== null && e.duration_minutes > 0
+        ? e.starts_at_minutes + e.duration_minutes
+        : e.starts_at_minutes;
+    lo = Math.min(lo, e.starts_at_minutes);
+    hi = Math.max(hi, end);
+  }
+  const start = Math.floor(lo / 60) * 60;
+  let end = Math.ceil(hi / 60) * 60;
+  if (end - start < 60) end = start + 60;
+  return { start, end };
+}
+
+/** Tick spacing scales with the span so the labels never crowd: hourly for a
+ *  working afternoon, two- and three-hourly for a full wedding day. */
+function ganttTicks(axis: { start: number; end: number }): number[] {
+  const span = axis.end - axis.start;
+  const step = span <= 360 ? 60 : span <= 840 ? 120 : 180;
+  const ticks: number[] = [];
+  for (let m = axis.start; m <= axis.end; m += step) ticks.push(m);
+  return ticks;
+}
+
+/** Gantt view of the run of show: one row per beat, each beat a bar on a
+ *  shared clock. Where the list reads a sequence, this reads a span, so
+ *  overlaps and dead air show up as shape rather than as arithmetic. Beats
+ *  without a duration have no length to draw, so they render as a short
+ *  marker at their start instead of disappearing. */
+function ScheduleGanttView({
+  events,
+  locale,
+  onEdit,
+}: {
+  events: ScheduleEvent[];
+  locale: Locale;
+  onEdit: (event: ScheduleEvent) => void;
+}) {
+  const { t } = useT();
+  const axis = useMemo(() => ganttAxis(events), [events]);
+  const ticks = useMemo(() => ganttTicks(axis), [axis]);
+  const span = axis.end - axis.start;
+  const pct = (minutes: number) => ((minutes - axis.start) / span) * 100;
+
+  return (
+    <div data-tour-target="schedule-events" className="card overflow-x-auto p-0">
+      <div className="min-w-[34rem]">
+        <div className="grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 dark:border-umber-700">
+          <span aria-hidden="true" />
+          <div className="relative h-8">
+            {ticks.map((m) => (
+              <span
+                key={m}
+                className="stat-num absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] tabular-nums text-ink-400 dark:text-umber-300"
+                style={{ left: `${pct(m)}%` }}
+              >
+                {formatHHMM(m)}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <ol>
+          {events.map((event) => {
+            const duration = event.duration_minutes ?? 0;
+            const timed = duration > 0;
+            const endMinutes = event.starts_at_minutes + duration;
+            const left = pct(event.starts_at_minutes);
+            const width = timed ? (duration / span) * 100 : 0;
+            return (
+              <li
+                key={event.id}
+                className="border-b border-paper-200 last:border-b-0 dark:border-umber-700"
+              >
+                <button
+                  type="button"
+                  onClick={() => onEdit(event)}
+                  aria-label={t("schedule.edit_event")}
+                  className="grid w-full grid-cols-[9rem_minmax(0,1fr)] text-left transition-colors hover:bg-paper-100/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-300 dark:hover:bg-umber-700"
+                >
+                  <span className="flex min-w-0 flex-col justify-center gap-0.5 px-4 py-2.5">
+                    <span className="truncate font-grotesk text-sm font-semibold leading-snug text-ink-900 dark:text-paper-50">
+                      {localizeKnownLabel(event.label, locale)}
+                    </span>
+                    <span className="stat-num text-[11px] tabular-nums text-ink-400 dark:text-umber-300">
+                      {formatHHMM(event.starts_at_minutes)}
+                      {isDayTwo(event.starts_at_minutes) && (
+                        <sup className="ml-0.5 text-[9px] font-semibold text-blush-600 dark:text-blush-300">
+                          +1
+                        </sup>
+                      )}
+                      {timed && `–${formatHHMM(endMinutes)}`}
+                    </span>
+                  </span>
+                  <span className="relative mr-3 h-12">
+                    {ticks.map((m) => (
+                      <span
+                        key={m}
+                        aria-hidden="true"
+                        className="absolute inset-y-0 w-px bg-paper-200 dark:bg-umber-700"
+                        style={{ left: `${pct(m)}%` }}
+                      />
+                    ))}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-y-2.5 rounded-md ${
+                        event.is_key_moment ? "bg-blush-500" : "bg-umber-600 dark:bg-umber-300"
+                      }`}
+                      style={{
+                        left: `${left}%`,
+                        width: `${width}%`,
+                        minWidth: "0.375rem",
+                      }}
+                    />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
 /** Toolbar action: an icon plus its label from sm up, icon-only below. The label
  *  is always the accessible name, so the collapsed form is never a mystery
  *  button. */
@@ -1006,6 +1144,11 @@ function ScheduleHero({
                 value: "proportional",
                 label: t("schedule.view_proportional"),
                 icon: <Clock size={14} aria-hidden="true" />,
+              },
+              {
+                value: "gantt",
+                label: t("schedule.view_gantt"),
+                icon: <GanttChart size={14} aria-hidden="true" />,
               },
             ]}
           />

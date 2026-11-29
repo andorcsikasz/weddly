@@ -3480,16 +3480,32 @@ function GuestTableRow({
                 {t(g.is_supplier ? "guests.kind_supplier" : "guests.kind_plus_one")}
               </span>
             ) : (
-              <CellSelect
-                value={g.kind}
-                ariaLabel={t("guests.table_col_kind")}
-                onChange={(v) => void onUpdateGuest(g, { kind: v as GuestKind })}
-                className="[&>select]:text-center"
+              // The age reads as an icon, not a word: the column is narrow
+              // and "Felnőtt" clipped to a lone "F". The native select sits
+              // invisibly on top, so the picker (with full labels) is intact.
+              <span
+                className="relative inline-flex h-8 w-11 items-center justify-center rounded text-ink-700 transition-colors focus-within:ring-1 focus-within:ring-inset focus-within:ring-umber-500 active:bg-paper-100 dark:text-paper-50 dark:active:bg-umber-800 [@media(hover:hover)]:hover:bg-paper-100/70 dark:[@media(hover:hover)]:hover:bg-umber-800/50"
+                title={t(`guests.kind_${g.kind}`)}
               >
-                <option value="adult">{t("guests.kind_adult")}</option>
-                <option value="child">{t("guests.table_kind_child")}</option>
-                <option value="baby">{t("guests.table_kind_baby")}</option>
-              </CellSelect>
+                {g.kind === "adult" ? (
+                  <User size={16} strokeWidth={1.75} aria-hidden />
+                ) : g.kind === "baby" ? (
+                  <Baby size={16} strokeWidth={1.75} aria-hidden />
+                ) : (
+                  <Cookie size={16} strokeWidth={1.75} aria-hidden />
+                )}
+                <select
+                  className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+                  style={{ fontSize: 16 }}
+                  value={g.kind}
+                  aria-label={`${t("guests.table_col_kind")}: ${t(`guests.kind_${g.kind}`)}`}
+                  onChange={(e) => void onUpdateGuest(g, { kind: e.target.value as GuestKind })}
+                >
+                  <option value="adult">{t("guests.kind_adult")}</option>
+                  <option value="child">{t("guests.table_kind_child")}</option>
+                  <option value="baby">{t("guests.table_kind_baby")}</option>
+                </select>
+              </span>
             )}
           </td>
         );

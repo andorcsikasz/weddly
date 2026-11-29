@@ -5025,6 +5025,7 @@ const en: LocaleMessages = {
     wand_item_conflict: "Conflicts with existing event",
     view_mode: "View",
     view_proportional: "Proportional",
+    view_gantt: "Gantt",
     view_timeline: "Timeline",
     view_list: "List",
     gap_label: "{n} min gap",

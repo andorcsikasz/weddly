@@ -5056,6 +5056,7 @@ const hr: LocaleMessages = {
     wand_item_conflict: "Preklapa se s postojećim događajem",
     view_mode: "Prikaz",
     view_proportional: "Razmjerno",
+    view_gantt: "Gantt",
     view_timeline: "Vremenska crta",
     view_list: "Popis",
     gap_label: "{n} min pauze",
