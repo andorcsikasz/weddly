@@ -860,6 +860,7 @@ export const coupleApi = {
     planning_count?: number | null;
     /** Pin/unpin the cost-planning headcount slider on /app/budget. */
     planning_count_locked?: boolean;
+    planning_closed?: boolean;
     frozen_categories?: BudgetCategory[];
     currency?: Currency;
     /** ISO 3166-1 alpha-2 country code. Drives supplier region filtering. */

@@ -197,6 +197,8 @@ interface OnboardBody {
    *  slider to the current `planning_count` and collapses the rail out
    *  of view. Per-row planned amounts still drag freely. */
   planning_count_locked?: unknown;
+  /** Declares planning over (actual spend becomes the main figure). */
+  planning_closed?: unknown;
   /** Categories the couple has frozen on the cost-planning panel. */
   frozen_categories?: unknown;
   /** Seating canvas room size in millimetres. Integer 3000..50000, or null to
@@ -2079,6 +2081,22 @@ async function handleUpdateCurrentCouple(ctx: Ctx): Promise<Response> {
         action: "couple.planning_count_locked_update",
         before: { planning_count_locked: prev },
         after: { planning_count_locked: next },
+      });
+    }
+  }
+
+  if (body.planning_closed !== undefined) {
+    if (typeof body.planning_closed !== "boolean") {
+      throw new HttpError(400, "planning_closed must be a boolean");
+    }
+    const next = body.planning_closed;
+    const prev = Boolean(couple.planning_closed);
+    if (next !== prev) {
+      updates.push({ col: "planning_closed", val: next ? 1 : 0 });
+      auditEntries.push({
+        action: "couple.planning_closed_update",
+        before: { planning_closed: prev },
+        after: { planning_closed: next },
       });
     }
   }

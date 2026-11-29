@@ -240,6 +240,7 @@ function makeCouple(over: Partial<Couple> = {}): Couple {
     updated_at: 1,
     names_last_changed_at: null,
     planning_count_locked: false,
+    planning_closed: false,
     billing: {
       subscription_status: "founding",
       trial_ends_at: null,

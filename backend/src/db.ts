@@ -1365,6 +1365,10 @@ addColumnIfMissing(
   "planning_count_locked",
   "planning_count_locked INTEGER NOT NULL DEFAULT 0",
 );
+// 1 = the couple has declared planning over: actual spend becomes the main
+// figure on /app/budget and the planned figures are muted. Read-time only, no
+// effect on any stored amount, so turning it back off restores the plan view.
+addColumnIfMissing("couples", "planning_closed", "planning_closed INTEGER NOT NULL DEFAULT 0");
 
 // Stamp set when an admin clicks the "remind partner invite" mail icon on
 // the admin workspace list. One-shot: subsequent admin clicks are refused

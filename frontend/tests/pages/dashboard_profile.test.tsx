@@ -124,6 +124,7 @@ function makeCouple(overrides: Partial<Couple> = {}): Couple {
     updated_at: Date.now(),
     names_last_changed_at: null,
     planning_count_locked: false,
+    planning_closed: false,
     billing: {
       subscription_status: "founding",
       trial_ends_at: null,

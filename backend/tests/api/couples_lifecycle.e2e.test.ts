@@ -2160,6 +2160,56 @@ describe("couples_lifecycle: bride/groom rename", () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
+//   COUPLES — planning_closed (couple declared planning over on /app/budget)
+// ════════════════════════════════════════════════════════════════════════════
+
+describe("couples_lifecycle: planning_closed", () => {
+  test("defaults to false and round-trips via PATCH", async () => {
+    wipeAll();
+    const { token } = await bootstrapCouple("plan-closed-default@weddly.test");
+
+    const me = await req<{ couple: { planning_closed: boolean } }>(
+      "GET",
+      "/api/couples/current",
+      undefined,
+      { token },
+    );
+    expect(me.data.couple.planning_closed).toBe(false);
+
+    const on = await req<{ couple: { planning_closed: boolean } }>(
+      "PATCH",
+      "/api/couples/current",
+      { planning_closed: true },
+      { token },
+    );
+    expect(on.status).toBe(200);
+    expect(on.data.couple.planning_closed).toBe(true);
+
+    const fresh = await req<{ couple: { planning_closed: boolean } }>(
+      "GET",
+      "/api/couples/current",
+      undefined,
+      { token },
+    );
+    expect(fresh.data.couple.planning_closed).toBe(true);
+
+    const off = await req<{ couple: { planning_closed: boolean } }>(
+      "PATCH",
+      "/api/couples/current",
+      { planning_closed: false },
+      { token },
+    );
+    expect(off.data.couple.planning_closed).toBe(false);
+  });
+
+  test("rejects a non-boolean payload", async () => {
+    const { token } = await bootstrapCouple("plan-closed-type@weddly.test");
+    const r = await req("PATCH", "/api/couples/current", { planning_closed: 1 }, { token });
+    expect(r.status).toBe(400);
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
 //   COUPLES — planning_count_locked (cost-planning headcount slider lock)
 // ════════════════════════════════════════════════════════════════════════════
 

@@ -745,6 +745,18 @@ export default function BudgetPage() {
    *  user left it. We also pin the active drag-display count into
    *  `planning_count` on lock so a partner opening the page on a fresh
    *  device sees the same number rather than the legacy baseline. */
+  /** Declares planning over (or reopens it). Persists on the couple so the
+   *  partner sees the same state. Read-time only: no amount is changed. */
+  const togglePlanningClosed = useCallback(async (next: boolean) => {
+    try {
+      const r = await coupleApi.update({ planning_closed: next });
+      setCouple(r.couple);
+      publish("budget:changed");
+    } catch (e) {
+      handleSaveError(e, () => togglePlanningClosed(next));
+    }
+  }, []);
+
   const toggleCountLock = useCallback(async () => {
     const c = coupleRef.current;
     if (!c) return;
@@ -1234,6 +1246,8 @@ export default function BudgetPage() {
         cap={cap}
         count={effectiveCount}
         guestListCount={guestListCount}
+        planningClosed={couple?.planning_closed ?? false}
+        onPlanningClosedChange={togglePlanningClosed}
         countLocked={couple?.planning_count_locked ?? false}
         onCountLockToggle={toggleCountLock}
         currency={currency}

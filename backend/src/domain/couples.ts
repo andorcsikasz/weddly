@@ -391,6 +391,8 @@ export interface CoupleRow {
    *  /app/budget is pinned to the current `planning_count` and the slider
    *  collapses out of view. Per-row planned amounts still drag freely. */
   planning_count_locked: number;
+  /** 0 = planning open (default), 1 = the couple declared planning over. */
+  planning_closed: number;
   /** Timestamp the admin last clicked the "remind partner invite" mail
    *  icon on the admin workspace list. NULL = never reminded. Used to
    *  enforce a one-shot send so the lone partner isn't pestered. */
@@ -673,6 +675,7 @@ export function toCouple(row: CoupleRow): Couple {
     updated_at: row.updated_at,
     names_last_changed_at: row.names_last_changed_at,
     planning_count_locked: Boolean(row.planning_count_locked),
+    planning_closed: Boolean(row.planning_closed),
     billing: toCoupleBilling(row),
   };
 }

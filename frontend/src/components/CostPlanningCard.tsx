@@ -285,6 +285,8 @@ export function CostPlanningCard({
   cap,
   count,
   guestListCount = null,
+  planningClosed = false,
+  onPlanningClosedChange,
   countLocked = false,
   onCountLockToggle,
   currency = "HUF",
@@ -323,6 +325,12 @@ export function CostPlanningCard({
    *  index beside the planning count only when the two differ, so a couple
    *  planning for 92 with 120 on the list sees both without a second page. */
   guestListCount?: number | null;
+  /** The couple declared planning over. Actual spend becomes the main figure,
+   *  the planned figures are muted, and the cap is measured against actuals.
+   *  Stored on the couple, so a partner opening the page sees the same state. */
+  planningClosed?: boolean;
+  /** Flips the declared-over state. Omitted means the control is not offered. */
+  onPlanningClosedChange?: (next: boolean) => void | Promise<void>;
   /** When true, the headcount slider collapses out of view and clicking
    *  the big number unlocks it instead of entering edit mode. Defaults
    *  to false for legacy callers (Dashboard) that don't surface the
@@ -410,6 +418,8 @@ export function CostPlanningCard({
   // only renders once some row HAS an actual, so it never sits there dead.
   // Local state, no persistence: it costs one tap to restore.
   const [showActualOverlay, setShowActualOverlay] = useState(true);
+  // Declared-over only: hides the planned rails and figures, leaving actuals.
+  const [planningHidden, setPlanningHidden] = useState(false);
   const factor = baseline > 0 ? count / baseline : 1;
 
   // In-progress drags, ONE ENTRY PER ROW. Lifted out of the row components
@@ -576,11 +586,15 @@ export function CostPlanningCard({
     customDisplays.reduce((s, c) => s + c.planned, 0);
   const totalActual =
     buckets.reduce((s, b) => s + b.actual, 0) + customDisplays.reduce((s, c) => s + c.actual, 0);
-  const overCap = cap !== null && totalPlanned > cap;
-  const overage = overCap && cap !== null ? totalPlanned - cap : 0;
+  // Once planning is declared over, the cap is measured against what has
+  // actually been spent: the headline, the status pill and the escalation tier
+  // all follow the actual figure. Open planning keeps measuring the plan.
+  const headlineTotal = planningClosed ? totalActual : totalPlanned;
+  const overCap = cap !== null && headlineTotal > cap;
+  const overage = overCap && cap !== null ? headlineTotal - cap : 0;
   // Escalation tier replaces the binary blush pill. `safe` keeps the
   // "under by" copy; everything else flips the eyebrow stat to over-cap.
-  const tier = overCapTier(totalPlanned, cap);
+  const tier = overCapTier(headlineTotal, cap);
 
   // Slider bounds — sourced from the couple's guest_count_goal via parent
   // props so /app and /app/budget show identical numbers. The two small
@@ -640,7 +654,7 @@ export function CostPlanningCard({
 
   // Single-line status: under/over budget by HUF amount. Coloured red when
   // over so the cap state is readable at a glance from the headline alone.
-  const underAmount = cap !== null && !overCap ? cap - totalPlanned : 0;
+  const underAmount = cap !== null && !overCap ? cap - headlineTotal : 0;
 
   // Arithmetic midpoint of the editable bounds, rounded to nearest 5 — the
   // "where 75 vendég sits" tick under the slider, distinct from the live
@@ -651,11 +665,57 @@ export function CostPlanningCard({
   // toggle clickable so the user understands the feature exists, but skip the
   // empty red bars on every row.
   const hasAnyActual = totalActual > 0;
+  // Offered once actual spend has reached the share of the plan that makes the
+  // plan stale. Below it, the plan is still doing its job.
+  const canDeclarePlanningOver =
+    !planningClosed &&
+    !!onPlanningClosedChange &&
+    totalPlanned > 0 &&
+    totalActual >= totalPlanned * PLANNING_OVER_SHARE;
+  // Declared over, actuals are always drawn; the toggle then controls planning.
+  const actualShown = planningClosed || showActualOverlay;
 
   return (
-    <section className="card p-4" aria-label={t("budget.cost_planning_headline")}>
+    <section
+      className={`card p-4 ${planningClosed ? "planning-closed" : ""} ${planningClosed && planningHidden ? "planning-hidden" : ""}`}
+      aria-label={t("budget.cost_planning_headline")}
+    >
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {showActualToggle && hasAnyActual && (
+        {canDeclarePlanningOver && (
+          <button
+            type="button"
+            onClick={() => void onPlanningClosedChange?.(true)}
+            className="inline-flex min-h-9 items-center rounded-full border border-ink-300 px-3 text-xs font-medium text-ink-800 transition hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-600 dark:text-paper-100 dark:hover:bg-umber-700 dark:focus-visible:ring-paper-50"
+            style={{ touchAction: "manipulation" }}
+          >
+            {t("budget.declare_planning_over")}
+          </button>
+        )}
+        {planningClosed && onPlanningClosedChange && (
+          <button
+            type="button"
+            onClick={() => {
+              setPlanningHidden(false);
+              void onPlanningClosedChange(false);
+            }}
+            className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:text-paper-100"
+            style={{ touchAction: "manipulation" }}
+          >
+            {t("budget.reopen_planning")}
+          </button>
+        )}
+        {showActualToggle && planningClosed && totalPlanned > 0 && (
+          <button
+            type="button"
+            onClick={() => setPlanningHidden((v) => !v)}
+            aria-pressed={planningHidden}
+            className="inline-flex min-h-9 items-center rounded-full border border-paper-300 px-3 text-xs font-medium text-ink-600 transition hover:border-paper-400 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-700 dark:text-umber-200 dark:hover:border-umber-600 dark:hover:text-paper-100"
+            style={{ touchAction: "manipulation" }}
+          >
+            {t(planningHidden ? "budget.show_planning" : "budget.hide_planning")}
+          </button>
+        )}
+        {showActualToggle && !planningClosed && hasAnyActual && (
           // Icon-only toggle for the actual-overlay. The receipt glyph signals
           // "actual paid spend"; the red ring when active picks up the overlay's
           // red stroke colour so they read as a single affordance. Title +
@@ -926,7 +986,7 @@ export function CostPlanningCard({
                 onDrag={handleCategoryDrag}
                 onSettle={settleCategoryDrag}
                 amountLinkTo={amountLinkTo}
-                showActualOverlay={showActualOverlay && hasAnyActual}
+                showActualOverlay={actualShown && hasAnyActual}
                 highlighted={headcountChanged && b.scales}
                 linkTo={isHoneymoon ? "/app/honeymoon" : undefined}
                 // Honeymoon routes straight to its own sub-page — nothing to
@@ -966,7 +1026,7 @@ export function CostPlanningCard({
                         onRemove={onRemoveCustomRow}
                         onDrag={handleCustomDrag}
                         onSettle={settleCustomDrag}
-                        showActualOverlay={showActualOverlay && hasAnyActual}
+                        showActualOverlay={actualShown && hasAnyActual}
                       />
                     );
                   })}
@@ -1020,7 +1080,7 @@ export function CostPlanningCard({
             onRemove={onRemoveCustomRow}
             onDrag={handleCustomDrag}
             onSettle={settleCustomDrag}
-            showActualOverlay={showActualOverlay && hasAnyActual}
+            showActualOverlay={actualShown && hasAnyActual}
             highlighted={headcountChanged && c.scales}
           />
         ))}
@@ -1033,13 +1093,13 @@ export function CostPlanningCard({
             {/* The headline figure is ALWAYS totalPlanned, so the label names
                 planned. It used to flip to "Total actual" once any actual spend
                 existed, which mislabelled the planned figure as actual. */}
-            {t("budget.total_planned")}
+            {planningClosed ? t("budget.total_actual") : t("budget.total_planned")}
           </span>
           <span
             data-testid="cost-planning-total"
             className={`stat-num font-grotesk text-xl font-semibold tracking-tight ${overCap ? "text-red-600 dark:text-red-400" : "text-ink-900 dark:text-paper-50"}`}
           >
-            {formatMoney(totalPlanned, currency, locale)}
+            {formatMoney(headlineTotal, currency, locale)}
           </span>
         </div>
         {/* Actual spend used to ride the headline as an unlabelled "{actual} /"
@@ -1047,11 +1107,22 @@ export function CostPlanningCard({
             the label above named only the second half of it). It now takes the
             same shape as the cap row below: its own name, its own number, at
             every width. */}
-        {totalActual > 0 && (
+        {totalActual > 0 && !planningClosed && (
           <div className="mt-1 flex items-baseline justify-between text-[11px]">
             <span className="text-ink-400 dark:text-umber-300">{t("budget.total_actual")}</span>
             <span className="stat-num text-ink-500 dark:text-umber-200">
               {formatMoney(totalActual, currency, locale)}
+            </span>
+          </div>
+        )}
+        {planningClosed && (
+          <div
+            data-planned-total="true"
+            className="mt-1 flex items-baseline justify-between text-[11px]"
+          >
+            <span className="text-ink-400 dark:text-umber-300">{t("budget.total_planned")}</span>
+            <span data-planned-figure="true" className="stat-num text-ink-400 dark:text-umber-300">
+              {formatMoney(totalPlanned, currency, locale)}
             </span>
           </div>
         )}
@@ -1427,7 +1498,9 @@ function CategoryRowInner({
             {formatMoney(actual, currency, locale)} /{" "}
           </span>
         )}
-        <span className="font-medium">{formatMoney(liveDisplay, currency, locale)}</span>
+        <span data-planned-figure="true" className="font-medium">
+          {formatMoney(liveDisplay, currency, locale)}
+        </span>
       </span>
       {perGuest !== null && (
         <span className="whitespace-nowrap text-[10px] text-ink-400 dark:text-umber-300">
@@ -1467,7 +1540,12 @@ function CategoryRowInner({
     // Lookalike static bar — same height/radius/gradient as the real slider,
     // but no thumb and no input affordance. The whole row is the click
     // target (Link wrapper below), so the bar reads as a chart entry.
-    <div className="range-fill range-fill-thin block" style={trackStyle} aria-hidden="true" />
+    <div
+      data-planned-rail="true"
+      className="range-fill range-fill-thin block"
+      style={trackStyle}
+      aria-hidden="true"
+    />
   ) : (
     <input
       type="range"
@@ -1490,6 +1568,7 @@ function CategoryRowInner({
       onTouchEnd={flushCommit}
       onKeyUp={flushCommit}
       onBlur={flushCommit}
+      data-planned-rail="true"
       className={`range-fill range-fill-thin block ${frozen ? "range-fill-frozen" : ""}`}
       style={trackStyle}
       aria-label={t("budget.edit_planned_aria", { category: categoryLabel })}
@@ -1764,6 +1843,7 @@ function CustomRowInner({
           onTouchEnd={flushCommit}
           onKeyUp={flushCommit}
           onBlur={flushCommit}
+          data-planned-rail="true"
           className="range-fill range-fill-thin block"
           style={trackStyle}
           aria-label={t("budget.custom_row_edit_aria", { label: line.label })}
@@ -1807,7 +1887,7 @@ function CustomRowInner({
                 {formatMoney(line.actual_huf, currency, locale)} /{" "}
               </span>
             )}
-            <span className={nested ? "" : "font-medium"}>
+            <span data-planned-figure="true" className={nested ? "" : "font-medium"}>
               {formatMoney(liveDisplay, currency, locale)}
             </span>
           </span>
@@ -2065,6 +2145,10 @@ function AddCustomRow({
 /** Editable numeric label (used for the slider's min/max). Snaps to nearest 5
  *  on commit, clamps to the supplied bounds. Underline appears on hover so
  *  the affordance is discoverable without dominating the layout. */
+/** Share of the plan that actual spend must reach before the couple is offered
+ *  "declare planning over". */
+const PLANNING_OVER_SHARE = 0.8;
+
 /** Upper limit for a typed headcount, same ceiling the bounds inputs use. */
 const HEADCOUNT_MAX = 2000;
 

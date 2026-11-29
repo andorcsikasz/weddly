@@ -6368,6 +6368,14 @@ export interface LocaleMessages {
     cost_planning_guest_list_aria: string;
     /** Accessible name of the tappable headcount figure. */
     cost_planning_count_edit_aria: string;
+    /** Shown once actual spend reaches 80% of the plan. Declares planning over. */
+    declare_planning_over: string;
+    /** Undoes a declared-over planning state. */
+    reopen_planning: string;
+    /** Declared-over only: hides the planned rails and figures. */
+    hide_planning: string;
+    /** Declared-over only: brings the planned rails and figures back. */
+    show_planning: string;
     /** "Payments due" roll-up band above the budget table. */
     payments_due_title: string;
     payments_due_sub: string;

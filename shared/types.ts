@@ -1106,6 +1106,9 @@ export interface Couple {
    *  and the slider rail collapses out of view. Per-row planned amounts
    *  still drag freely; only the global per-guest rescale factor is pinned. */
   planning_count_locked: boolean;
+  /** True once the couple has declared planning over (see /app/budget). Actual
+   *  spend is then the main figure and the planned figures are muted. */
+  planning_closed: boolean;
   /** Subscription / billing snapshot incl. computed edit entitlement.
    *  See shared/billing.ts. */
   billing: CoupleBilling;

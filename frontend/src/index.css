@@ -3479,3 +3479,20 @@ html.page-vt::view-transition-new(root) {
     animation: none !important;
   }
 }
+
+/* Declared-over planning on /app/budget. The planned rails go grey, so actual
+   spend is the figure the eye lands on; the actual overlay keeps its red and
+   its green settled head untouched. "Hide planning" drops the planned rails and
+   planned figures. Presentation only, nothing stored changes. */
+.planning-closed [data-planned-rail] {
+  --range-fill-amount: theme("colors.paper.300");
+}
+html.dark .planning-closed [data-planned-rail] {
+  --range-fill-amount: theme("colors.umber.500");
+}
+.planning-hidden [data-planned-rail] {
+  background-image: none !important;
+}
+.planning-hidden [data-planned-figure] {
+  visibility: hidden;
+}

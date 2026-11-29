@@ -681,3 +681,95 @@ describe("<CostPlanningCard> typed headcount", () => {
     expect(input.readOnly).toBe(true);
   });
 });
+
+describe("<CostPlanningCard> declared-over planning", () => {
+  // Once actual spend reaches 80% of the plan the couple may declare planning
+  // over. Then the actuals are the main figure and the planned figures step
+  // back. Nothing stored changes, and reopening restores the plan view.
+  function renderPlan(opts: {
+    planned: number;
+    actual: number;
+    planningClosed?: boolean;
+    onPlanningClosedChange?: (next: boolean) => void;
+    showActualToggle?: boolean;
+  }) {
+    const onPlanningClosedChange = opts.onPlanningClosedChange ?? mock((_n: boolean) => {});
+    const result = render(
+      <MemoryRouter>
+        <I18nProvider>
+          <CostPlanningCard
+            lines={[line(1, "venue", opts.planned, opts.actual)]}
+            baseline={100}
+            boundsMin={50}
+            boundsMax={200}
+            cap={null}
+            count={100}
+            onCountChange={mock(() => {})}
+            onEditPlanned={mock(async () => {})}
+            showActualToggle={opts.showActualToggle ?? false}
+            planningClosed={opts.planningClosed ?? false}
+            onPlanningClosedChange={onPlanningClosedChange}
+          />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    return { ...result, onPlanningClosedChange };
+  }
+
+  it("offers the declare button once actuals reach 80% of the plan", () => {
+    renderPlan({ planned: 100_000, actual: 80_000 });
+    expect(screen.getByRole("button", { name: /declare planning over/i })).toBeTruthy();
+  });
+
+  it("does not offer it below 80%", () => {
+    renderPlan({ planned: 100_000, actual: 79_000 });
+    expect(screen.queryByRole("button", { name: /declare planning over/i })).toBeNull();
+  });
+
+  it("declares planning over when the button is pressed", () => {
+    const { onPlanningClosedChange } = renderPlan({ planned: 100_000, actual: 90_000 });
+    fireEvent.click(screen.getByRole("button", { name: /declare planning over/i }));
+    expect(onPlanningClosedChange).toHaveBeenCalledWith(true);
+  });
+
+  it("mutes the planned rails and keeps actuals drawn once declared over", () => {
+    const { container } = renderPlan({
+      planned: 100_000,
+      actual: 90_000,
+      planningClosed: true,
+      showActualToggle: true,
+    });
+    const section = container.querySelector("section");
+    expect(section?.className).toContain("planning-closed");
+    expect(section?.className).not.toContain("planning-hidden");
+    // Actuals stay on even though the card never offers the receipt toggle now.
+    expect(container.querySelectorAll("[data-actual-overlay]").length).toBe(1);
+    expect(screen.getByText(/total actual/i)).toBeTruthy();
+  });
+
+  it("hides the planned rails and figures from the hide-planning button", () => {
+    const { container } = renderPlan({
+      planned: 100_000,
+      actual: 90_000,
+      planningClosed: true,
+      showActualToggle: true,
+    });
+    const hide = screen.getByRole("button", { name: /hide planning/i });
+    expect(hide.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(hide);
+    expect(container.querySelector("section")?.className).toContain("planning-hidden");
+    expect(
+      screen.getByRole("button", { name: /show planning/i }).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("reopens planning from the reopen button", () => {
+    const { onPlanningClosedChange } = renderPlan({
+      planned: 100_000,
+      actual: 90_000,
+      planningClosed: true,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /reopen planning/i }));
+    expect(onPlanningClosedChange).toHaveBeenCalledWith(false);
+  });
+});
