@@ -1896,6 +1896,7 @@ export default function SeatingPage() {
                   )
                 }
                 grouped
+                iconOnly
               />
               <button
                 type="button"
