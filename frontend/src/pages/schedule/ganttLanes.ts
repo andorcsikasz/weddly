@@ -58,3 +58,18 @@ export function dragDeltaMinutes(dxPx: number, trackWidthPx: number, spanMinutes
 export function movedStart(originMinutes: number, deltaMinutes: number): number {
   return Math.min(SCHEDULE_MAX_MINUTES, Math.max(0, originMinutes + deltaMinutes));
 }
+
+/** Merge rows the server sent back (the saved beat plus any beats a tie moved)
+ *  into the local list: replace by id, append what is new. */
+export function mergeScheduleEvents(
+  current: ScheduleEvent[],
+  incoming: ScheduleEvent[],
+): ScheduleEvent[] {
+  if (incoming.length === 0) return current;
+  const byId = new Map(incoming.map((e) => [e.id, e]));
+  const next = current.map((e) => byId.get(e.id) ?? e);
+  for (const e of incoming) {
+    if (!current.some((c) => c.id === e.id)) next.push(e);
+  }
+  return next;
+}

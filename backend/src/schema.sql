@@ -757,6 +757,20 @@ CREATE TABLE IF NOT EXISTS schedule_categories (
 );
 CREATE INDEX IF NOT EXISTS idx_schedule_categories_couple ON schedule_categories(couple_id, sort_order);
 
+-- Ties between two run-of-show beats (see shared/schedule.ts ScheduleLink).
+-- A cascade on both ends means deleting a beat drops its ties; the domain also
+-- deletes them explicitly so the cleanup does not depend on FK enforcement.
+CREATE TABLE IF NOT EXISTS schedule_event_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  couple_id INTEGER NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+  a_event_id INTEGER NOT NULL REFERENCES schedule_events(id) ON DELETE CASCADE,
+  a_point TEXT NOT NULL,
+  b_event_id INTEGER NOT NULL REFERENCES schedule_events(id) ON DELETE CASCADE,
+  b_point TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_schedule_event_links_couple ON schedule_event_links(couple_id);
+
 -- DIY / "Csinálom magam" supplier entries — private to a couple. Never shown
 -- in the public directory, never seen by other couples or admins. Created
 -- when the couple chooses to handle a category in-house (e.g. mum is doing

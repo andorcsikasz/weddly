@@ -5900,6 +5900,14 @@ export interface LocaleMessages {
     lane_empty: string;
     lane_field: string;
     lane_drag_hint: string;
+    link_section: string;
+    link_help: string;
+    link_none: string;
+    link_point_start: string;
+    link_point_end: string;
+    link_pick: string;
+    link_add: string;
+    link_remove: string;
   };
   guests: {
     title: string;

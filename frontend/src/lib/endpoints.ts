@@ -125,8 +125,10 @@ import type { ReceivedGift, UpsertReceivedGiftInput } from "@shared/received_gif
 import type {
   ScheduleCategory,
   ScheduleEvent,
+  ScheduleLink,
   UpsertScheduleCategoryInput,
   UpsertScheduleEventInput,
+  UpsertScheduleLinkInput,
 } from "@shared/schedule";
 import type {
   UpsertWishlistItemInput,
@@ -1275,20 +1277,30 @@ export const honeymoonApi = {
  *  day-local time so a date shift right up to D-1 doesn't rewrite every row. */
 export const scheduleApi = {
   list: () =>
-    apiFetch<{ events: ScheduleEvent[]; categories: ScheduleCategory[] }>("GET", "/api/schedule"),
+    apiFetch<{ events: ScheduleEvent[]; categories: ScheduleCategory[]; links: ScheduleLink[] }>(
+      "GET",
+      "/api/schedule",
+    ),
   create: (body: UpsertScheduleEventInput) =>
     apiFetch<{ event: ScheduleEvent }>("POST", "/api/schedule", body),
   /** Partial PATCH with optional optimistic-concurrency guard. Pass `ifMatch`
    *  with the row's last `updated_at` to make the server return 409 if a
    *  concurrent editor has touched the same event in the meantime. */
+  /** `moved` lists the OTHER beats a tie re-fitted as a side effect; merge them
+   *  into local state, they carry fresh updated_at values. */
   update: (
     id: number,
     body: Partial<UpsertScheduleEventInput>,
     opts: { ifMatch?: number | string } = {},
   ) =>
-    apiFetch<{ event: ScheduleEvent }>("PATCH", `/api/schedule/${id}`, body, {
-      headers: opts.ifMatch !== undefined ? { "If-Match": String(opts.ifMatch) } : undefined,
-    }),
+    apiFetch<{ event: ScheduleEvent; moved: ScheduleEvent[] }>(
+      "PATCH",
+      `/api/schedule/${id}`,
+      body,
+      {
+        headers: opts.ifMatch !== undefined ? { "If-Match": String(opts.ifMatch) } : undefined,
+      },
+    ),
   remove: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/schedule/${id}`),
   /** Lanes of the run of show. The general timeline is not a row, so it is
    *  never created, renamed or deleted here. */
@@ -1298,6 +1310,12 @@ export const scheduleApi = {
     apiFetch<{ category: ScheduleCategory }>("PATCH", `/api/schedule/categories/${id}`, body),
   removeCategory: (id: number) =>
     apiFetch<{ ok: true }>("DELETE", `/api/schedule/categories/${id}`),
+  /** Tie a point of one beat to a point of another (see ScheduleLink). The
+   *  second beat is moved to meet the first; `moved` lists everything that
+   *  shifted. */
+  createLink: (body: UpsertScheduleLinkInput) =>
+    apiFetch<{ link: ScheduleLink; moved: ScheduleEvent[] }>("POST", "/api/schedule/links", body),
+  removeLink: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/schedule/links/${id}`),
 };
 
 /** Timeline -> Google Calendar push-sync. `status.configured` gates the whole

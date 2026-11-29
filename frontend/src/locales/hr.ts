@@ -5084,6 +5084,15 @@ const hr: LocaleMessages = {
     lane_empty: "U ovoj traci još nema ničega.",
     lane_field: "Traka",
     lane_drag_hint: "Povucite traku po satu za pomak. Pomaci se poravnavaju na 5 minuta.",
+    link_section: "Povezani događaji",
+    link_help:
+      "Poveži točku ovog događaja s točkom drugog. Kad se jedan pomakne, drugi se pomiče s njim.",
+    link_none: "Još ništa nije povezano.",
+    link_point_start: "početak",
+    link_point_end: "kraj",
+    link_pick: "Odaberite događaj",
+    link_add: "Dodaj vezu",
+    link_remove: "Ukloni vezu",
   },
   guests: {
     title: "Popis gostiju",

@@ -5190,6 +5190,15 @@ const de: LocaleMessages = {
     lane_field: "Spur",
     lane_drag_hint:
       "Ziehe einen Balken entlang der Uhr, um ihn zu verschieben. Verschiebungen rasten auf 5 Minuten ein.",
+    link_section: "Verknüpfte Programmpunkte",
+    link_help:
+      "Verbinde einen Zeitpunkt dieses Programmpunkts mit einem Zeitpunkt eines anderen. Wenn einer verschoben wird, wandert der andere mit.",
+    link_none: "Noch nichts verknüpft.",
+    link_point_start: "Beginn",
+    link_point_end: "Ende",
+    link_pick: "Programmpunkt wählen",
+    link_add: "Verknüpfung hinzufügen",
+    link_remove: "Verknüpfung entfernen",
   },
   guests: {
     title: "Gästeliste",

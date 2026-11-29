@@ -5052,6 +5052,15 @@ const en: LocaleMessages = {
     lane_empty: "Nothing in this lane yet.",
     lane_field: "Lane",
     lane_drag_hint: "Drag a bar along the clock to move it. Moves snap to 5 minutes.",
+    link_section: "Linked events",
+    link_help:
+      "Tie a point of this event to a point of another. When one moves, the other moves with it.",
+    link_none: "Nothing is tied yet.",
+    link_point_start: "start",
+    link_point_end: "end",
+    link_pick: "Choose an event",
+    link_add: "Add link",
+    link_remove: "Remove link",
   },
   guests: {
     title: "Guest list",

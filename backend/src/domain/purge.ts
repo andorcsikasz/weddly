@@ -198,6 +198,7 @@ export function purgeOneCouple(
     db.prepare("DELETE FROM supplier_bookings WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM planning_items WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM schedule_events WHERE couple_id = ?").run(coupleId);
+    db.prepare("DELETE FROM schedule_event_links WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM schedule_categories WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM budget_lines WHERE couple_id = ?").run(coupleId);
     db.prepare("DELETE FROM budget_snapshots WHERE couple_id = ?").run(coupleId);

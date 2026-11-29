@@ -5,7 +5,7 @@
 import "./setup";
 
 import { describe, expect, test } from "bun:test";
-import { aabbHalf, snapFootprint } from "../src/pages/seating/SeatingMap";
+import { aabbHalf, clampCentreInRoom, snapFootprint } from "../src/pages/seating/SeatingMap";
 
 const ROOM_W = 12_000;
 const ROOM_H = 9_000;
@@ -64,5 +64,45 @@ describe("snapFootprint", () => {
     const r = snapFootprint(pillar, [table], ROOM_W, ROOM_H, 50);
     expect(r.x).toBe(4000);
     expect(r.guideX).toBe(4000);
+  });
+});
+
+describe("walls", () => {
+  test("a block within the wall magnet lands flush against the wall", () => {
+    // Left edge 15 mm off the wall at x=0: inside a 20 mm wall magnet, outside
+    // the 8 mm object threshold, so only the wall magnet can catch it.
+    const block = { cx: 615, cy: 4000, hx: 600, hy: 200 };
+    const r = snapFootprint(block, [], ROOM_W, ROOM_H, 8, 20);
+    expect(r.guideX).toBe(0);
+    expect(r.x).toBe(600);
+  });
+
+  test("the wall threshold does not widen the pull toward other objects", () => {
+    const table = { cx: 3000, cy: 4000, hx: 500, hy: 500 }; // left edge 2500
+    const block = { cx: 2500 - 600 - 15, cy: 7000, hx: 600, hy: 200 };
+    const r = snapFootprint(block, [table], ROOM_W, ROOM_H, 8, 20);
+    expect(r.guideX).toBeNull();
+    expect(r.x).toBe(block.cx);
+  });
+
+  test("the wall magnet is wider than the object magnet, not the other way", () => {
+    const block = { cx: 630, cy: 4000, hx: 600, hy: 200 }; // 30 mm off the wall
+    const r = snapFootprint(block, [], ROOM_W, ROOM_H, 8, 20);
+    expect(r.guideX).toBeNull();
+  });
+});
+
+describe("clampCentreInRoom", () => {
+  test("a block cannot hang off the wall by its half-length", () => {
+    expect(clampCentreInRoom(-500, 600, ROOM_W)).toBe(600);
+    expect(clampCentreInRoom(ROOM_W + 900, 600, ROOM_W)).toBe(ROOM_W - 600);
+  });
+
+  test("a box already inside the room is untouched", () => {
+    expect(clampCentreInRoom(4000, 600, ROOM_W)).toBe(4000);
+  });
+
+  test("a box wider than the room is centred, not pinned to one wall", () => {
+    expect(clampCentreInRoom(0, 8000, ROOM_W)).toBe(ROOM_W / 2);
   });
 });

@@ -6,7 +6,12 @@
 import type { CoupleSupplier } from "@shared/couple_suppliers";
 import type { DirectorySupplier } from "@shared/suppliers";
 import { intlLocale } from "../lib/format";
-import type { ScheduleCategory, ScheduleEvent, UpsertScheduleEventInput } from "@shared/schedule";
+import type {
+  ScheduleCategory,
+  ScheduleEvent,
+  ScheduleLink,
+  UpsertScheduleEventInput,
+} from "@shared/schedule";
 import type { Couple } from "@shared/types";
 import {
   MAX_KEY_MOMENTS,
@@ -80,11 +85,13 @@ import {
 } from "../lib/schedule_templates";
 import { useDocumentMeta } from "../lib/seo";
 import { venueDetachedFromPick, venueVendorHref } from "../lib/venue_link";
+import { EventLinks } from "./schedule/EventLinks";
 import { ScheduleLanesDialog } from "./schedule/ScheduleLanesDialog";
 import {
   GANTT_DRAG_THRESHOLD_PX,
   dragDeltaMinutes,
   groupIntoLanes,
+  mergeScheduleEvents,
   movedStart,
 } from "./schedule/ganttLanes";
 
@@ -224,6 +231,7 @@ export default function SchedulePage() {
   const confirm = useConfirm();
   const [events, setEvents] = useState<ScheduleEvent[]>([]);
   const [categories, setCategories] = useState<ScheduleCategory[]>([]);
+  const [links, setLinks] = useState<ScheduleLink[]>([]);
   const [lanesOpen, setLanesOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<CoupleSupplier[]>([]);
   const [couple, setCouple] = useState<Couple | null>(null);
@@ -247,6 +255,7 @@ export default function SchedulePage() {
       const r = await scheduleApi.list();
       setEvents(r.events);
       setCategories(r.categories ?? []);
+      setLinks(r.links ?? []);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
     } finally {
@@ -305,6 +314,7 @@ export default function SchedulePage() {
     if (!ok) return;
     const snapshot = events;
     setEvents((prev) => prev.filter((e) => e.id !== event.id));
+    setLinks((prev) => prev.filter((l) => l.a_event_id !== event.id && l.b_event_id !== event.id));
     try {
       await scheduleApi.remove(event.id);
     } catch (e) {
@@ -362,7 +372,8 @@ export default function SchedulePage() {
         { starts_at_minutes: startsAt },
         { ifMatch: event.updated_at },
       );
-      setEvents((prev) => prev.map((e) => (e.id === event.id ? r.event : e)));
+      // Beats tied to this one moved with it; take their new positions too.
+      setEvents((prev) => mergeScheduleEvents(prev, [r.event, ...r.moved]));
     } catch (e) {
       setEvents(snapshot);
       if (e instanceof ApiError && e.status === 409) {
@@ -733,16 +744,16 @@ export default function SchedulePage() {
           suppliers={suppliers}
           categories={categories}
           onClose={() => setEditing(null)}
-          onSaved={(saved) => {
+          links={links}
+          onSaved={(saved, moved) => {
             setEditing(null);
-            setEvents((prev) => {
-              const idx = prev.findIndex((e) => e.id === saved.id);
-              if (idx === -1) return [...prev, saved];
-              const next = prev.slice();
-              next[idx] = saved;
-              return next;
-            });
+            setEvents((prev) => mergeScheduleEvents(prev, [saved, ...moved]));
           }}
+          onLinkCreated={(link, moved) => {
+            setLinks((prev) => [...prev, link]);
+            setEvents((prev) => mergeScheduleEvents(prev, moved));
+          }}
+          onLinkRemoved={(id) => setLinks((prev) => prev.filter((l) => l.id !== id))}
           onConflict={async () => {
             // Server-detected concurrent edit — refetch so the form reopens
             // against the freshest copy.
@@ -1418,11 +1429,18 @@ function ScheduleEventDialog({
   events,
   suppliers,
   categories,
+  links,
   onClose,
   onSaved,
   onConflict,
+  onLinkCreated,
+  onLinkRemoved,
 }: {
   init: DrawerInit;
+  /** Ties in this couple's schedule; the editor shows the ones touching this beat. */
+  links: ScheduleLink[];
+  onLinkCreated: (link: ScheduleLink, moved: ScheduleEvent[]) => void;
+  onLinkRemoved: (id: number) => void;
   /** All current rows, used to reject a new start time that lands inside
    *  another event's booked window. Excludes the row being edited via its id. */
   events: ScheduleEvent[];
@@ -1431,7 +1449,8 @@ function ScheduleEventDialog({
   /** Lanes the beat can be filed under. The general timeline is the empty choice. */
   categories: ScheduleCategory[];
   onClose: () => void;
-  onSaved: (event: ScheduleEvent) => void;
+  /** `moved` is the other beats a tie re-fitted as part of this save. */
+  onSaved: (event: ScheduleEvent, moved: ScheduleEvent[]) => void;
   onConflict: () => Promise<void>;
 }) {
   const { t, locale } = useT();
@@ -1511,10 +1530,10 @@ function ScheduleEventDialog({
     try {
       if (existing) {
         const r = await scheduleApi.update(existing.id, body, { ifMatch: existing.updated_at });
-        onSaved(r.event);
+        onSaved(r.event, r.moved);
       } else {
         const r = await scheduleApi.create(body);
-        onSaved(r.event);
+        onSaved(r.event, []);
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -1689,6 +1708,15 @@ function ScheduleEventDialog({
               </select>
             </FormRow>
           </div>
+          {existing && (
+            <EventLinks
+              event={existing}
+              events={events}
+              links={links}
+              onCreated={onLinkCreated}
+              onRemoved={onLinkRemoved}
+            />
+          )}
         </div>
         <div className="flex gap-2 border-t border-paper-200 px-6 py-4 dark:border-umber-700">
           <button type="button" className="btn-ghost flex-1" onClick={onClose}>

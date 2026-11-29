@@ -84,6 +84,31 @@ export interface UpsertScheduleCategoryInput {
   sort_order?: number;
 }
 
+/** Which end of a beat a link ties. `end` needs a duration: an open-ended beat
+ *  has no end to tie to. */
+export type ScheduleLinkPoint = "start" | "end";
+
+/** A tie between one point of event `a` and one point of event `b`. The two
+ *  points are kept equal: when either event moves, or changes length, the
+ *  other is re-fitted so the tie holds (a "run the party for 8 hours" chain
+ *  moves as one). Ties form a forest, so two events are never tied twice. */
+export interface ScheduleLink {
+  id: number;
+  couple_id: number;
+  a_event_id: number;
+  a_point: ScheduleLinkPoint;
+  b_event_id: number;
+  b_point: ScheduleLinkPoint;
+  created_at: UnixMs;
+}
+
+export interface UpsertScheduleLinkInput {
+  a_event_id: number;
+  a_point: ScheduleLinkPoint;
+  b_event_id: number;
+  b_point: ScheduleLinkPoint;
+}
+
 export const SCHEDULE_MAX_CATEGORIES = 20;
 export const SCHEDULE_MAX_CATEGORY_NAME_LEN = 60;
 

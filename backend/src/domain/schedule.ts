@@ -4,6 +4,8 @@
 import type {
   ScheduleCategory,
   ScheduleEvent,
+  ScheduleLink,
+  ScheduleLinkPoint,
   UpsertScheduleCategoryInput,
   UpsertScheduleEventInput,
 } from "@shared/schedule";
@@ -318,10 +320,210 @@ export function countKeyMoments(coupleId: number, exceptId?: number): number {
 }
 
 export function deleteScheduleEvent(id: number, coupleId: number): boolean {
+  let removed = false;
+  db.transaction(() => {
+    db.prepare(
+      "DELETE FROM schedule_event_links WHERE couple_id = ? AND (a_event_id = ? OR b_event_id = ?)",
+    ).run(coupleId, id, id);
+    const result = db
+      .prepare("DELETE FROM schedule_events WHERE id = ? AND couple_id = ?")
+      .run(id, coupleId);
+    removed = result.changes > 0;
+  })();
+  return removed;
+}
+
+// ── Ties between beats ───────────────────────────────────────────────────────
+
+export interface ScheduleLinkRow {
+  id: number;
+  couple_id: number;
+  a_event_id: number;
+  a_point: string;
+  b_event_id: number;
+  b_point: string;
+  created_at: number;
+}
+
+export function toScheduleLink(row: ScheduleLinkRow): ScheduleLink {
+  return {
+    id: row.id,
+    couple_id: row.couple_id,
+    a_event_id: row.a_event_id,
+    a_point: row.a_point === "end" ? "end" : "start",
+    b_event_id: row.b_event_id,
+    b_point: row.b_point === "end" ? "end" : "start",
+    created_at: row.created_at,
+  };
+}
+
+export function parseLinkPoint(raw: unknown): ScheduleLinkPoint {
+  if (raw === "start" || raw === "end") return raw;
+  throw new HttpError(400, "point must be start or end", { code: "link_bad_point" });
+}
+
+/** Minute the given point of a beat sits at, or null when that point does not
+ *  exist (an end on an open-ended beat). */
+export function eventPointMinutes(
+  row: { starts_at_minutes: number; duration_minutes: number | null },
+  point: ScheduleLinkPoint,
+): number | null {
+  if (point === "start") return row.starts_at_minutes;
+  if (row.duration_minutes === null || row.duration_minutes <= 0) return null;
+  return row.starts_at_minutes + row.duration_minutes;
+}
+
+/** The start a beat must have for `point` to land on `target`. */
+export function startForPoint(
+  target: number,
+  point: ScheduleLinkPoint,
+  duration: number | null,
+): number | null {
+  if (point === "start") return target;
+  if (duration === null || duration <= 0) return null;
+  return target - duration;
+}
+
+export function listScheduleLinks(coupleId: number): ScheduleLink[] {
+  return linkRows(coupleId).map(toScheduleLink);
+}
+
+function linkRows(coupleId: number): ScheduleLinkRow[] {
+  return db
+    .prepare("SELECT * FROM schedule_event_links WHERE couple_id = ? ORDER BY id ASC")
+    .all(coupleId) as ScheduleLinkRow[];
+}
+
+interface TieEdge {
+  self: ScheduleLinkPoint;
+  other: number;
+  otherPoint: ScheduleLinkPoint;
+}
+
+function tieAdjacency(coupleId: number): Map<number, TieEdge[]> {
+  const adj = new Map<number, TieEdge[]>();
+  const push = (id: number, edge: TieEdge) => {
+    const list = adj.get(id);
+    if (list) list.push(edge);
+    else adj.set(id, [edge]);
+  };
+  for (const row of linkRows(coupleId)) {
+    const l = toScheduleLink(row);
+    push(l.a_event_id, { self: l.a_point, other: l.b_event_id, otherPoint: l.b_point });
+    push(l.b_event_id, { self: l.b_point, other: l.a_event_id, otherPoint: l.a_point });
+  }
+  return adj;
+}
+
+/** True when `a` and `b` already sit in one tied group. A second tie between
+ *  them (or any tie that closes a loop) could contradict the first, so the
+ *  route refuses it. */
+export function eventsAreTied(coupleId: number, a: number, b: number): boolean {
+  const adj = tieAdjacency(coupleId);
+  const seen = new Set<number>([a]);
+  const queue = [a];
+  while (queue.length > 0) {
+    const cur = queue.shift() as number;
+    if (cur === b) return true;
+    for (const edge of adj.get(cur) ?? []) {
+      if (!seen.has(edge.other)) {
+        seen.add(edge.other);
+        queue.push(edge.other);
+      }
+    }
+  }
+  return false;
+}
+
+export function getScheduleLinkScoped(id: number, coupleId: number): ScheduleLinkRow | null {
+  return (
+    (db
+      .prepare("SELECT * FROM schedule_event_links WHERE id = ? AND couple_id = ?")
+      .get(id, coupleId) as ScheduleLinkRow | undefined) ?? null
+  );
+}
+
+export function insertScheduleLink(
+  coupleId: number,
+  input: {
+    a_event_id: number;
+    a_point: ScheduleLinkPoint;
+    b_event_id: number;
+    b_point: ScheduleLinkPoint;
+  },
+): ScheduleLinkRow {
   const result = db
-    .prepare("DELETE FROM schedule_events WHERE id = ? AND couple_id = ?")
+    .prepare(
+      `INSERT INTO schedule_event_links
+         (couple_id, a_event_id, a_point, b_event_id, b_point, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(coupleId, input.a_event_id, input.a_point, input.b_event_id, input.b_point, now());
+  return db
+    .prepare("SELECT * FROM schedule_event_links WHERE id = ?")
+    .get(Number(result.lastInsertRowid)) as ScheduleLinkRow;
+}
+
+export function deleteScheduleLink(id: number, coupleId: number): boolean {
+  const result = db
+    .prepare("DELETE FROM schedule_event_links WHERE id = ? AND couple_id = ?")
     .run(id, coupleId);
   return result.changes > 0;
+}
+
+export function readEvent(id: number, coupleId: number): ScheduleEventRow | null {
+  return (
+    (db.prepare("SELECT * FROM schedule_events WHERE id = ? AND couple_id = ?").get(id, coupleId) as
+      | ScheduleEventRow
+      | undefined) ?? null
+  );
+}
+
+/** Re-fit every beat tied (directly or through a chain) to `sourceId` so each
+ *  tie holds again after the source moved or changed length. `fixed` are beats
+ *  that must not move: the anchor of a tie being created, whose place is what
+ *  the new beat is fitted to. Returns the rows that changed, with fresh
+ *  updated_at, for the client to merge. Must run inside a transaction: a tie
+ *  that would fall outside the day throws and the whole write rolls back. */
+export function propagateLinkedMoves(
+  coupleId: number,
+  sourceId: number,
+  fixed: number[] = [],
+): ScheduleEventRow[] {
+  const adj = tieAdjacency(coupleId);
+  const visited = new Set<number>([sourceId, ...fixed]);
+  const queue = [sourceId];
+  const moved: ScheduleEventRow[] = [];
+  while (queue.length > 0) {
+    const curId = queue.shift() as number;
+    const cur = readEvent(curId, coupleId);
+    if (!cur) continue;
+    for (const edge of adj.get(curId) ?? []) {
+      if (visited.has(edge.other)) continue;
+      visited.add(edge.other);
+      const target = eventPointMinutes(cur, edge.self);
+      if (target === null) continue;
+      const other = readEvent(edge.other, coupleId);
+      if (!other) continue;
+      const next = startForPoint(target, edge.otherPoint, other.duration_minutes);
+      if (next === null) {
+        throw new HttpError(400, "A tied end needs a duration", { code: "link_needs_duration" });
+      }
+      if (next < 0 || next > SCHEDULE_MAX_MINUTES) {
+        throw new HttpError(400, "A tied beat would fall outside the wedding day", {
+          code: "link_out_of_range",
+        });
+      }
+      if (next === other.starts_at_minutes) continue;
+      db.prepare(
+        "UPDATE schedule_events SET starts_at_minutes = ?, updated_at = ? WHERE id = ? AND couple_id = ?",
+      ).run(next, now(), edge.other, coupleId);
+      const fresh = readEvent(edge.other, coupleId);
+      if (fresh) moved.push(fresh);
+      queue.push(edge.other);
+    }
+  }
+  return moved;
 }
 
 // ── Lanes ────────────────────────────────────────────────────────────────────

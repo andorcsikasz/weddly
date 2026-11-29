@@ -272,6 +272,12 @@ export function SeatingMap({
     const pxPerMmNow = svgRef.current?.getScreenCTM()?.a ?? 1;
     return Math.max(1, 8 / pxPerMmNow);
   }
+  // Walls pull harder than furniture: 20 px, so a block dragged roughly toward
+  // a wall lands flush against it without needing a pixel-precise drop.
+  function wallSnapThresholdMm(): number {
+    const pxPerMmNow = svgRef.current?.getScreenCTM()?.a ?? 1;
+    return Math.max(1, 20 / pxPerMmNow);
+  }
   function tableFootprint(tb: SeatingTable): Footprint {
     const pos = localPos.get(tb.id) ?? { x: tb.x_mm, y: tb.y_mm };
     const dims = localDims.get(tb.id) ?? { width_mm: tb.width_mm, length_mm: tb.length_mm };
@@ -682,10 +688,14 @@ export function SeatingMap({
             ROOM_W_MM,
             ROOM_H_MM,
             snapThresholdMm(),
+            wallSnapThresholdMm(),
           )
         : null;
-      const nextX = clamp(Math.round(snapped?.x ?? rawX), 0, ROOM_W_MM);
-      const nextY = clamp(Math.round(snapped?.y ?? rawY), 0, ROOM_H_MM);
+      // Clamp the box's EDGES inside the room, not its centre: a centre clamp let
+      // a block hang off the wall by half its length, which is why it never sat
+      // flush. Snapping has already pulled a near edge onto the wall when close.
+      const nextX = Math.round(clampCentreInRoom(snapped?.x ?? rawX, self?.hx ?? 0, ROOM_W_MM));
+      const nextY = Math.round(clampCentreInRoom(snapped?.y ?? rawY, self?.hy ?? 0, ROOM_H_MM));
       const guideX = snapped?.guideX ?? null;
       const guideY = snapped?.guideY ?? null;
       setSnapGuides((prev) =>
@@ -1540,22 +1550,36 @@ function snapAxis(
   half: number,
   lines: readonly number[],
   thresholdMm: number,
+  walls: readonly number[] = [],
+  wallThresholdMm: number = thresholdMm,
 ): { centre: number; line: number | null } {
   let bestShift = 0;
   let bestLine: number | null = null;
   let bestAbs = Number.POSITIVE_INFINITY;
-  for (const edge of [centre - half, centre, centre + half]) {
-    for (const line of lines) {
-      const shift = line - edge;
-      const abs = Math.abs(shift);
-      if (abs <= thresholdMm && abs < bestAbs) {
-        bestAbs = abs;
-        bestShift = shift;
-        bestLine = line;
+  const consider = (candidates: readonly number[], limit: number) => {
+    for (const edge of [centre - half, centre, centre + half]) {
+      for (const line of candidates) {
+        const shift = line - edge;
+        const abs = Math.abs(shift);
+        if (abs <= limit && abs < bestAbs) {
+          bestAbs = abs;
+          bestShift = shift;
+          bestLine = line;
+        }
       }
     }
-  }
+  };
+  consider(lines, thresholdMm);
+  consider(walls, wallThresholdMm);
   return { centre: centre + bestShift, line: bestLine };
+}
+
+/** Keep a box's centre so its whole footprint stays inside [0, room]. A box
+ *  wider than the room is centred rather than pinned to one wall. */
+export function clampCentreInRoom(centre: number, half: number, room: number): number {
+  const lo = Math.min(half, room / 2);
+  const hi = Math.max(room - half, room / 2);
+  return Math.max(lo, Math.min(hi, centre));
 }
 
 /** Canva-style smart guides, shared by tables and obstacles. The candidate
@@ -1568,15 +1592,18 @@ export function snapFootprint(
   roomW: number,
   roomH: number,
   thresholdMm: number,
+  /** Walls get their own, usually wider, magnet so an obstacle meets a wall
+   *  flush without a pixel-perfect drop. Defaults to the object threshold. */
+  wallThresholdMm: number = thresholdMm,
 ): { x: number; y: number; guideX: number | null; guideY: number | null } {
-  const xs: number[] = [0, roomW / 2, roomW];
-  const ys: number[] = [0, roomH / 2, roomH];
+  const xs: number[] = [roomW / 2];
+  const ys: number[] = [roomH / 2];
   for (const o of others) {
     xs.push(o.cx - o.hx, o.cx, o.cx + o.hx);
     ys.push(o.cy - o.hy, o.cy, o.cy + o.hy);
   }
-  const sx = snapAxis(moving.cx, moving.hx, xs, thresholdMm);
-  const sy = snapAxis(moving.cy, moving.hy, ys, thresholdMm);
+  const sx = snapAxis(moving.cx, moving.hx, xs, thresholdMm, [0, roomW], wallThresholdMm);
+  const sy = snapAxis(moving.cy, moving.hy, ys, thresholdMm, [0, roomH], wallThresholdMm);
   return { x: sx.centre, y: sy.centre, guideX: sx.line, guideY: sy.line };
 }
 
@@ -2434,7 +2461,8 @@ function ObstacleShape({
   const isPillar = obstacle.kind === "pillar";
   const hx = obstacle.length_mm / 2;
   const hy = obstacle.width_mm / 2;
-  const labelSize = clamp(Math.min(obstacle.width_mm, obstacle.length_mm) * 0.22, 220, 600);
+  // Texture only: the label stays on the element for screen readers (aria-label)
+  // but is not drawn on the floor plan.
   return (
     <g
       data-seating-obstacle={obstacle.id}
@@ -2464,19 +2492,6 @@ function ObstacleShape({
           />
         )}
       </g>
-      {obstacle.label && (
-        <text
-          x={cx}
-          y={cy}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize={labelSize}
-          className="fill-umber-800 font-semibold"
-          style={{ pointerEvents: "none" }}
-        >
-          {obstacle.label}
-        </text>
-      )}
     </g>
   );
 }

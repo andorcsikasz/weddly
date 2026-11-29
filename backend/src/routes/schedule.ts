@@ -5,9 +5,13 @@
 import {
   MAX_KEY_MOMENTS,
   SCHEDULE_MAX_CATEGORIES,
+  SCHEDULE_MAX_MINUTES,
   type UpsertScheduleCategoryInput,
   type UpsertScheduleEventInput,
+  type UpsertScheduleLinkInput,
 } from "@shared/schedule";
+import { db, now } from "../db";
+import type { ScheduleEventRow } from "../domain/schedule";
 import { addAuditLog } from "../lib/audit";
 import { getCoupleForUser } from "../domain/couples";
 import { markCoupleCalendarDirty } from "../domain/google_calendar";
@@ -16,6 +20,17 @@ import {
   countScheduleCategories,
   coupleOwnsCategory,
   coupleOwnsSupplier,
+  deleteScheduleLink,
+  eventPointMinutes,
+  eventsAreTied,
+  getScheduleLinkScoped,
+  insertScheduleLink,
+  listScheduleLinks,
+  parseLinkPoint,
+  propagateLinkedMoves,
+  readEvent as readScheduleEvent,
+  startForPoint,
+  toScheduleLink,
   deleteScheduleCategory,
   deleteScheduleEvent,
   getScheduleCategoryScoped,
@@ -43,6 +58,7 @@ function handleList(ctx: Ctx): Response {
   return json({
     events: listScheduleEvents(couple.id),
     categories: listScheduleCategories(couple.id),
+    links: listScheduleLinks(couple.id),
   });
 }
 
@@ -122,7 +138,18 @@ async function handleUpdate(ctx: Ctx): Promise<Response> {
   ) {
     throw new HttpError(400, `At most ${MAX_KEY_MOMENTS} key moments`, { code: "key_moment_max" });
   }
-  const row = updateScheduleEvent(id, couple.id, parsed);
+  // A change of start or length re-fits every beat tied to this one, in the
+  // same transaction: a tie that cannot hold rolls the whole save back.
+  const { row, moved } = db.transaction(() => {
+    const updated = updateScheduleEvent(id, couple.id, parsed);
+    const timeChanged =
+      parsed.starts_at_minutes !== existing.starts_at_minutes ||
+      parsed.duration_minutes !== existing.duration_minutes;
+    return {
+      row: updated,
+      moved: timeChanged ? propagateLinkedMoves(couple.id, id) : [],
+    };
+  })();
 
   addAuditLog({
     actor_user_id: userId,
@@ -141,7 +168,105 @@ async function handleUpdate(ctx: Ctx): Promise<Response> {
   });
 
   markCoupleCalendarDirty(couple.id);
-  return json({ event: toScheduleEvent(row) });
+  return json({ event: toScheduleEvent(row), moved: moved.map(toScheduleEvent) });
+}
+
+/** Tie a point of one beat to a point of another. The second beat is moved to
+ *  meet the first, which stays where it is; moves then carry through its own
+ *  ties. A tie that would close a loop, or a beat that is tied to itself, is
+ *  refused before anything is written. */
+async function handleLinkCreate(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const couple = getCoupleForUser(userId);
+  if (!couple) throw new HttpError(400, "No couple workspace yet");
+  const body = await readJson<Partial<UpsertScheduleLinkInput>>(ctx.req);
+  const aId = Number(body.a_event_id);
+  const bId = Number(body.b_event_id);
+  if (!Number.isInteger(aId) || !Number.isInteger(bId)) {
+    throw new HttpError(400, "a_event_id and b_event_id are required");
+  }
+  const aPoint = parseLinkPoint(body.a_point);
+  const bPoint = parseLinkPoint(body.b_point);
+  if (aId === bId) {
+    throw new HttpError(400, "A beat cannot be tied to itself", { code: "link_self" });
+  }
+  const a = getScheduleEventScoped(aId, couple.id);
+  const b = getScheduleEventScoped(bId, couple.id);
+  if (!a || !b) throw new HttpError(400, "Event not found", { code: "link_event_not_found" });
+  if (eventsAreTied(couple.id, aId, bId)) {
+    throw new HttpError(400, "These events are already tied together", { code: "link_cycle" });
+  }
+
+  const result = db.transaction(() => {
+    const target = eventPointMinutes(a, aPoint);
+    if (target === null) {
+      throw new HttpError(400, "A tied end needs a duration", { code: "link_needs_duration" });
+    }
+    const next = startForPoint(target, bPoint, b.duration_minutes);
+    if (next === null) {
+      throw new HttpError(400, "A tied end needs a duration", { code: "link_needs_duration" });
+    }
+    if (next < 0 || next > SCHEDULE_MAX_MINUTES) {
+      throw new HttpError(400, "A tied beat would fall outside the wedding day", {
+        code: "link_out_of_range",
+      });
+    }
+    const link = insertScheduleLink(couple.id, {
+      a_event_id: aId,
+      a_point: aPoint,
+      b_event_id: bId,
+      b_point: bPoint,
+    });
+    const moved: ScheduleEventRow[] = [];
+    if (next !== b.starts_at_minutes) {
+      db.prepare(
+        "UPDATE schedule_events SET starts_at_minutes = ?, updated_at = ? WHERE id = ? AND couple_id = ?",
+      ).run(next, now(), bId, couple.id);
+      const fresh = readScheduleEvent(bId, couple.id);
+      if (fresh) moved.push(fresh);
+      moved.push(...propagateLinkedMoves(couple.id, bId, [aId]));
+    }
+    return { link, moved };
+  })();
+
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: couple.id,
+    action: "schedule.link_create",
+    target_kind: "schedule_link",
+    target_id: result.link.id,
+    after: { a_event_id: aId, a_point: aPoint, b_event_id: bId, b_point: bPoint },
+  });
+
+  markCoupleCalendarDirty(couple.id);
+  return json(
+    { link: toScheduleLink(result.link), moved: result.moved.map(toScheduleEvent) },
+    { status: 201 },
+  );
+}
+
+/** Remove a tie. Nothing moves: the beats stay where they are now. */
+function handleLinkDelete(ctx: Ctx): Response {
+  const userId = requireAuth(ctx);
+  const couple = getCoupleForUser(userId);
+  if (!couple) throw new HttpError(400, "No couple workspace yet");
+  const id = Number(ctx.params.id);
+  if (!Number.isFinite(id)) throw new HttpError(400, "Invalid id");
+  const existing = getScheduleLinkScoped(id, couple.id);
+  if (!existing) throw new HttpError(404, "Link not found");
+  deleteScheduleLink(id, couple.id);
+
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: couple.id,
+    action: "schedule.link_delete",
+    target_kind: "schedule_link",
+    target_id: id,
+    before: { a_event_id: existing.a_event_id, b_event_id: existing.b_event_id },
+  });
+
+  markCoupleCalendarDirty(couple.id);
+  return json({ ok: true });
 }
 
 /** Clone an existing event with a " (copy)" label suffix, leaving every
@@ -312,6 +437,8 @@ export function registerScheduleRoutes(router: Router) {
   router.post("/api/schedule/:id/duplicate", handleDuplicate, true);
   router.patch("/api/schedule/:id", handleUpdate, true);
   router.delete("/api/schedule/:id", handleDelete, true);
+  router.post("/api/schedule/links", handleLinkCreate, true);
+  router.delete("/api/schedule/links/:id", handleLinkDelete, true);
   router.post("/api/schedule/categories", handleCategoryCreate, true);
   router.patch("/api/schedule/categories/:id", handleCategoryUpdate, true);
   router.delete("/api/schedule/categories/:id", handleCategoryDelete, true);

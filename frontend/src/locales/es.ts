@@ -5143,6 +5143,15 @@ const es: LocaleMessages = {
     lane_field: "Carril",
     lane_drag_hint:
       "Arrastra una barra por el reloj para moverla. Los movimientos se ajustan a 5 minutos.",
+    link_section: "Eventos vinculados",
+    link_help:
+      "Une un punto de este evento con un punto de otro. Cuando uno se mueve, el otro se mueve con él.",
+    link_none: "Todavía no hay nada vinculado.",
+    link_point_start: "inicio",
+    link_point_end: "fin",
+    link_pick: "Elige un evento",
+    link_add: "Añadir vínculo",
+    link_remove: "Quitar vínculo",
   },
   guests: {
     title: "Lista de invitados",

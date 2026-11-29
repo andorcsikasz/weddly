@@ -9,6 +9,7 @@ import {
   GANTT_SNAP_MINUTES,
   dragDeltaMinutes,
   groupIntoLanes,
+  mergeScheduleEvents,
   movedStart,
 } from "@/pages/schedule/ganttLanes";
 
@@ -107,5 +108,23 @@ describe("movedStart", () => {
 
   it("never goes past the end of the two-day clock", () => {
     expect(movedStart(2870, 500)).toBe(2879);
+  });
+});
+
+describe("mergeScheduleEvents", () => {
+  it("replaces rows by id so beats a tie moved take their new positions", () => {
+    const current = [ev(1, 600), ev(2, 700), ev(3, 800)];
+    const merged = mergeScheduleEvents(current, [{ ...ev(2, 760) }, { ...ev(3, 860) }]);
+    expect(merged.map((e) => e.starts_at_minutes)).toEqual([600, 760, 860]);
+  });
+
+  it("appends a row it has not seen", () => {
+    const merged = mergeScheduleEvents([ev(1, 600)], [ev(9, 900)]);
+    expect(merged.map((e) => e.id)).toEqual([1, 9]);
+  });
+
+  it("returns the same list when nothing moved", () => {
+    const current = [ev(1, 600)];
+    expect(mergeScheduleEvents(current, [])).toBe(current);
   });
 });

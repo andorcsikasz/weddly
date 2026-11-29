@@ -5088,6 +5088,15 @@ const hu: LocaleMessages = {
     lane_empty: "Ebben a sávban még nincs esemény.",
     lane_field: "Sáv",
     lane_drag_hint: "Húzd az eseménysávot az idősávon az áthelyezéshez. A mozgatás 5 percre ugrik.",
+    link_section: "Összekapcsolt események",
+    link_help:
+      "Kösd össze az esemény egy pontját egy másik eseményével. Ha az egyik mozog, a másik vele együtt mozog.",
+    link_none: "Még nincs összekapcsolva semmi.",
+    link_point_start: "kezdés",
+    link_point_end: "vége",
+    link_pick: "Válassz eseményt",
+    link_add: "Összekapcsolás",
+    link_remove: "Kapcsolat törlése",
   },
   guests: {
     title: "Vendéglista",
