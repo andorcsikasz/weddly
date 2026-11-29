@@ -5322,6 +5322,7 @@ const hr: LocaleMessages = {
     filters_clear_all: "Očisti sve",
     filter_group_rsvp: "RSVP",
     filter_group_side: "Strana i skupina",
+    filter_group_certainty: "Sigurnost",
     filter_group_more: "Ostalo",
     filter_invited_chip: "Pozvani",
     filter_accommodation_chip: "Treba smještaj",

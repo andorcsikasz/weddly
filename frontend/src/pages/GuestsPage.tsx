@@ -434,6 +434,15 @@ export default function GuestsPage() {
     const raw = params.get("rsvp");
     return new Set((raw ? raw.split(",") : []).filter((v): v is RsvpStatus => valid.includes(v)));
   }, [params]);
+  // How sure the couple is about each guest (`?certainty=unsure,likely`). Same
+  // comma-set shape as `rsvp`, so several answers stack as OR within the axis.
+  const certaintySet = useMemo(() => {
+    const valid: readonly string[] = ["definite", "likely", "unsure", "unlikely"];
+    const raw = params.get("certainty");
+    return new Set(
+      (raw ? raw.split(",") : []).filter((v): v is GuestCertainty => valid.includes(v)),
+    );
+  }, [params]);
   const groupSet = useMemo(() => {
     const valid: readonly string[] = GROUPS;
     const raw = params.get("group");
@@ -1119,6 +1128,11 @@ export default function GuestsPage() {
     for (const g of listableGuests) counts.set(g.rsvp_status, (counts.get(g.rsvp_status) ?? 0) + 1);
     return counts;
   }, [listableGuests]);
+  const guestCountByCertainty = useMemo(() => {
+    const counts = new Map<GuestCertainty, number>();
+    for (const g of listableGuests) counts.set(g.certainty, (counts.get(g.certainty) ?? 0) + 1);
+    return counts;
+  }, [listableGuests]);
 
   // Closed households = multi-member households (explicitly grouped units).
   // Declared up here because the flat-list predicate below needs the id set:
@@ -1141,14 +1155,16 @@ export default function GuestsPage() {
   const matchesGuestPredicates = useCallback(
     (g: Guest) => {
       if (rsvpSet.size > 0 && !rsvpSet.has(g.rsvp_status)) return false;
+      if (certaintySet.size > 0 && !certaintySet.has(g.certainty)) return false;
       if (invitedFilter && g.invited_at == null) return false;
       if (kidsFilter && g.kind === "adult") return false;
       if (accommodationFilter && !g.accommodation_needed) return false;
       return true;
     },
-    [rsvpSet, invitedFilter, kidsFilter, accommodationFilter],
+    [rsvpSet, certaintySet, invitedFilter, kidsFilter, accommodationFilter],
   );
-  const predicateActive = rsvpSet.size > 0 || invitedFilter || kidsFilter || accommodationFilter;
+  const predicateActive =
+    rsvpSet.size > 0 || certaintySet.size > 0 || invitedFilter || kidsFilter || accommodationFilter;
 
   // Results for the query currently in the box, or null while the answer is
   // still in flight. Both `searching` and the flat list read this one value, so
@@ -1236,7 +1252,7 @@ export default function GuestsPage() {
       { replace: true },
     );
   }
-  function toggleSetParam(key: "rsvp" | "group", value: string) {
+  function toggleSetParam(key: "rsvp" | "group" | "certainty", value: string) {
     patchParams((p) => {
       const cur = new Set((p.get(key) ?? "").split(",").filter(Boolean));
       if (cur.has(value)) cur.delete(value);
@@ -1247,6 +1263,7 @@ export default function GuestsPage() {
   }
   const toggleRsvp = (s: RsvpStatus) => toggleSetParam("rsvp", s);
   const toggleGroup = (g: GuestGroupTag) => toggleSetParam("group", g);
+  const toggleCertainty = (c: GuestCertainty) => toggleSetParam("certainty", c);
   // The invitations center (formerly /app/invites) lives under this exact
   // lens: grouped households, invited only. Every "send invites" affordance
   // opens it in place rather than leaving the page.
@@ -1289,7 +1306,8 @@ export default function GuestsPage() {
   // Clear every filter axis (and the search box) in one shot.
   function clearAllFilters() {
     patchParams((p) => {
-      for (const k of ["rsvp", "group", "invited", "kids", "accom", "household", "q"]) p.delete(k);
+      for (const k of ["rsvp", "certainty", "group", "invited", "kids", "accom", "household", "q"])
+        p.delete(k);
     });
     setQuery("");
     setDebouncedQuery("");
@@ -1339,6 +1357,7 @@ export default function GuestsPage() {
   const flatView = !!debouncedQuery || ((predicateActive || groupSet.size > 0) && !householdFilter);
   const activeFilterCount =
     rsvpSet.size +
+    certaintySet.size +
     groupSet.size +
     (invitedFilter ? 1 : 0) +
     (kidsFilter ? 1 : 0) +
@@ -1550,9 +1569,11 @@ export default function GuestsPage() {
           query={query}
           onQueryChange={setQuery}
           rsvpSet={rsvpSet}
+          certaintySet={certaintySet}
           groupSet={groupSet}
           guestCountByGroup={guestCountByGroup}
           guestCountByRsvp={guestCountByRsvp}
+          guestCountByCertainty={guestCountByCertainty}
           invited={invitedFilter}
           accommodation={accommodationFilter}
           householdView={householdFilter}
@@ -1561,6 +1582,7 @@ export default function GuestsPage() {
           activeFilterCount={activeFilterCount}
           onSetTableView={setTableView}
           onToggleRsvp={toggleRsvp}
+          onToggleCertainty={toggleCertainty}
           onToggleGroup={toggleGroup}
           onToggleInvited={toggleInvited}
           onToggleAccommodation={toggleAccommodation}
@@ -6947,13 +6969,18 @@ function CopyFallbackDialog({ url, onClose }: { url: string; onClose: () => void
 // / grouped-households lens), and an active-filter summary row with per-chip ×
 // and a single "Clear all". All state is owned by the page (URL-backed); this
 // component is purely presentational.
+/** Certainty levels in the order the couple thinks of them: sure first. */
+const CERTAINTY_OPTIONS: readonly GuestCertainty[] = ["definite", "likely", "unsure", "unlikely"];
+
 function GuestFilterBar({
   query,
   onQueryChange,
   rsvpSet,
+  certaintySet,
   groupSet,
   guestCountByGroup,
   guestCountByRsvp,
+  guestCountByCertainty,
   invited,
   accommodation,
   householdView,
@@ -6962,6 +6989,7 @@ function GuestFilterBar({
   activeFilterCount,
   onSetTableView,
   onToggleRsvp,
+  onToggleCertainty,
   onToggleGroup,
   onToggleInvited,
   onToggleAccommodation,
@@ -6973,6 +7001,9 @@ function GuestFilterBar({
   query: string;
   onQueryChange: (v: string) => void;
   rsvpSet: Set<RsvpStatus>;
+  certaintySet: Set<GuestCertainty>;
+  /** Per certainty level, same convention as the RSVP counts below. */
+  guestCountByCertainty: Map<GuestCertainty, number>;
   groupSet: Set<GuestGroupTag>;
   /** Guest count per side/group tag, shown on each chip so a couple can see
    *  e.g. "His family (12)" before ever opening the grouped view. */
@@ -6989,6 +7020,7 @@ function GuestFilterBar({
   activeFilterCount: number;
   onSetTableView: (on: boolean) => void;
   onToggleRsvp: (s: RsvpStatus) => void;
+  onToggleCertainty: (c: GuestCertainty) => void;
   onToggleGroup: (g: GuestGroupTag) => void;
   onToggleInvited: () => void;
   onToggleAccommodation: () => void;
@@ -7137,6 +7169,22 @@ function GuestFilterBar({
                 </button>
               ))}
           </FilterGroup>
+          <FilterGroup label={t("guests.filter_group_certainty")}>
+            {CERTAINTY_OPTIONS.filter(
+              (c) => certaintySet.has(c) || (guestCountByCertainty.get(c) ?? 0) > 0,
+            ).map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={chip(certaintySet.has(c))}
+                aria-pressed={certaintySet.has(c)}
+                onClick={() => onToggleCertainty(c)}
+              >
+                {t(`guests.certainty_${c}`)}
+                <span className="opacity-70">({guestCountByCertainty.get(c) ?? 0})</span>
+              </button>
+            ))}
+          </FilterGroup>
           <FilterGroup label={t("guests.filter_group_side")}>
             {GROUPS.filter((g) => groupSet.has(g) || (guestCountByGroup.get(g) ?? 0) > 0).map(
               (g) => (
@@ -7190,6 +7238,13 @@ function GuestFilterBar({
               key={`r-${s}`}
               label={t(`guests.rsvp_${s}`)}
               onRemove={() => onToggleRsvp(s)}
+            />
+          ))}
+          {[...certaintySet].map((c) => (
+            <ActiveChip
+              key={`c-${c}`}
+              label={t(`guests.certainty_${c}`)}
+              onRemove={() => onToggleCertainty(c)}
             />
           ))}
           {[...groupSet].map((g) => (

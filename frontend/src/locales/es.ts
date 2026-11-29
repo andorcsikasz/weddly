@@ -5384,6 +5384,7 @@ const es: LocaleMessages = {
     filters_clear_all: "Limpiar todo",
     filter_group_rsvp: "Confirmación",
     filter_group_side: "Lado y grupo",
+    filter_group_certainty: "Certeza",
     filter_group_more: "Más",
     filter_invited_chip: "Invitados",
     filter_accommodation_chip: "Necesita alojamiento",

@@ -5329,6 +5329,7 @@ const hu: LocaleMessages = {
     filters_clear_all: "Összes törlése",
     filter_group_rsvp: "Visszajelzés",
     filter_group_side: "Oldal és csoport",
+    filter_group_certainty: "Bizonyosság",
     filter_group_more: "Egyéb",
     filter_invited_chip: "Meghívva",
     filter_accommodation_chip: "Szállás kell",

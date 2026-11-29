@@ -5289,6 +5289,7 @@ const en: LocaleMessages = {
     filters_clear_all: "Clear all",
     filter_group_rsvp: "RSVP",
     filter_group_side: "Side & group",
+    filter_group_certainty: "Certainty",
     filter_group_more: "More",
     filter_invited_chip: "Invited",
     filter_accommodation_chip: "Needs room",

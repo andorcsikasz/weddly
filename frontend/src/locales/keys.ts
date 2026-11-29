@@ -6015,6 +6015,7 @@ export interface LocaleMessages {
     filters_clear_all: string;
     filter_group_rsvp: string;
     filter_group_side: string;
+    filter_group_certainty: string;
     filter_group_more: string;
     filter_invited_chip: string;
     filter_accommodation_chip: string;

@@ -892,6 +892,18 @@ describe("<GuestsPage>", () => {
       expect(screen.getByText("1 baby")).toBeInTheDocument();
     });
 
+    it("the certainty filter keeps only guests at the chosen level", async () => {
+      installDefaultEndpoints({
+        guests: [
+          makeGuest({ id: 20, full_name: "Carl Unsure", certainty: "unsure" }),
+          makeGuest({ id: 21, full_name: "Dora Sure", certainty: "definite" }),
+        ],
+      });
+      renderAt("/app/guests?certainty=unsure");
+      await waitFor(() => expect(screen.getByText("Carl Unsure")).toBeInTheDocument());
+      expect(screen.queryByText("Dora Sure")).toBeNull();
+    });
+
     it("the kids filter splits the summary into child and baby counts", async () => {
       const hh = makeHousehold({ id: 1, label: "Smith", member_ids: [10, 11, 12, 13] });
       installDefaultEndpoints({

@@ -5431,6 +5431,7 @@ const de: LocaleMessages = {
     filters_clear_all: "Alle löschen",
     filter_group_rsvp: "RSVP",
     filter_group_side: "Seite & Gruppe",
+    filter_group_certainty: "Sicherheit",
     filter_group_more: "Mehr",
     filter_invited_chip: "Eingeladen",
     filter_accommodation_chip: "Braucht Zimmer",
