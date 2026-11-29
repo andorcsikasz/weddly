@@ -5320,6 +5320,7 @@ const hu: LocaleMessages = {
     stat_planned_action: "Létszámcél módosítása",
     stat_total_action: "Összes vendég megjelenítése",
     stat_households_action: "Ugrás a háztartásokhoz",
+    stat_kids_action: "Csak a gyerekek és babák",
     stat_invited_action: "Csak a meghívott vendégek",
     invited_filter_label: "Meghívva",
     household_filter_label: "Csoportos háztartások",

@@ -6005,6 +6005,7 @@ export interface LocaleMessages {
     stat_planned_action: string;
     stat_total_action: string;
     stat_households_action: string;
+    stat_kids_action: string;
     stat_invited_action: string;
     invited_filter_label: string;
     household_filter_label: string;

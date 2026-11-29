@@ -442,6 +442,7 @@ export default function GuestsPage() {
     );
   }, [params]);
   const invitedFilter = params.get("invited") === "1";
+  const kidsFilter = params.get("kids") === "1";
   const invitesRef = useRef<HTMLDivElement>(null);
   const accommodationFilter = params.get("accom") === "1";
   const householdFilter = params.get("household") === "closed";
@@ -1141,12 +1142,13 @@ export default function GuestsPage() {
     (g: Guest) => {
       if (rsvpSet.size > 0 && !rsvpSet.has(g.rsvp_status)) return false;
       if (invitedFilter && g.invited_at == null) return false;
+      if (kidsFilter && g.kind === "adult") return false;
       if (accommodationFilter && !g.accommodation_needed) return false;
       return true;
     },
-    [rsvpSet, invitedFilter, accommodationFilter],
+    [rsvpSet, invitedFilter, kidsFilter, accommodationFilter],
   );
-  const predicateActive = rsvpSet.size > 0 || invitedFilter || accommodationFilter;
+  const predicateActive = rsvpSet.size > 0 || invitedFilter || kidsFilter || accommodationFilter;
 
   // Results for the query currently in the box, or null while the answer is
   // still in flight. Both `searching` and the flat list read this one value, so
@@ -1287,7 +1289,7 @@ export default function GuestsPage() {
   // Clear every filter axis (and the search box) in one shot.
   function clearAllFilters() {
     patchParams((p) => {
-      for (const k of ["rsvp", "group", "invited", "accom", "household", "q"]) p.delete(k);
+      for (const k of ["rsvp", "group", "invited", "kids", "accom", "household", "q"]) p.delete(k);
     });
     setQuery("");
     setDebouncedQuery("");
@@ -1299,6 +1301,12 @@ export default function GuestsPage() {
   }
   function showInvitedOnly() {
     toggleInvited();
+  }
+  function showKidsOnly() {
+    patchParams((p) => {
+      if (kidsFilter) p.delete("kids");
+      else p.set("kids", "1");
+    });
   }
   function toggleHouseholdView() {
     const turningOn = !householdFilter;
@@ -1330,15 +1338,20 @@ export default function GuestsPage() {
   // is grouped-cards vs flat-list presentation.
   const flatView = !!debouncedQuery || ((predicateActive || groupSet.size > 0) && !householdFilter);
   const activeFilterCount =
-    rsvpSet.size + groupSet.size + (invitedFilter ? 1 : 0) + (accommodationFilter ? 1 : 0);
+    rsvpSet.size +
+    groupSet.size +
+    (invitedFilter ? 1 : 0) +
+    (kidsFilter ? 1 : 0) +
+    (accommodationFilter ? 1 : 0);
 
   // Per-stat highlight/dim. Only a FILTER stat (invited / households) owning
   // the view fades its siblings. The unfiltered list is the resting state, so
   // it dims nothing: fading every other counter there made them read as
   // disabled on the page a couple sees most.
   const invitedActive = invitedFilter;
+  const kidsActive = kidsFilter;
   const householdActive = householdFilter && !flatView;
-  const anyStatActive = invitedActive || householdActive;
+  const anyStatActive = invitedActive || householdActive || kidsActive;
   // Whichever household cards are on screen, for the collapse-all toggle in
   // the filter bar. Empty (toggle hidden) in the table and flat-list lenses,
   // which have no cards, and for a lone card, which has its own chevron.
@@ -1381,7 +1394,10 @@ export default function GuestsPage() {
                   value={kidsCount}
                   label={t("guests.total_summary_kids_unit")}
                   icon={<Baby size={18} aria-hidden />}
-                  dimmed={anyStatActive}
+                  onClick={showKidsOnly}
+                  actionTitle={t("guests.stat_kids_action")}
+                  active={kidsActive}
+                  dimmed={anyStatActive && !kidsActive}
                 />
               )}
               <GuestStat

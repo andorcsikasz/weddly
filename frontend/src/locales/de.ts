@@ -5422,6 +5422,7 @@ const de: LocaleMessages = {
     stat_planned_action: "Zielgästezahl anpassen",
     stat_total_action: "Alle Gäste zeigen",
     stat_households_action: "Zur Haushaltsliste springen",
+    stat_kids_action: "Nur Kinder und Babys",
     stat_invited_action: "Nur eingeladene Gäste zeigen",
     invited_filter_label: "Eingeladen",
     household_filter_label: "Gruppierte Haushalte",

@@ -5313,6 +5313,7 @@ const hr: LocaleMessages = {
     stat_planned_action: "Prilagodite cilj broja gostiju",
     stat_total_action: "Prikažite sve goste",
     stat_households_action: "Skočite na popis kućanstava",
+    stat_kids_action: "Samo djeca i bebe",
     stat_invited_action: "Prikažite samo pozvane goste",
     invited_filter_label: "Pozvani",
     household_filter_label: "Grupirana kućanstva",

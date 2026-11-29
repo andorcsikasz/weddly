@@ -5375,6 +5375,7 @@ const es: LocaleMessages = {
     stat_planned_action: "Ajustar objetivo de número de invitados",
     stat_total_action: "Mostrar todos los invitados",
     stat_households_action: "Ir a la lista de hogares",
+    stat_kids_action: "Solo niños y bebés",
     stat_invited_action: "Mostrar solo los invitados invitados",
     invited_filter_label: "Invitados",
     household_filter_label: "Hogares agrupados",
