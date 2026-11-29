@@ -7309,11 +7309,14 @@ function GuestStat({
   // stacking an active blush class on top of the ink one left the winner to
   // stylesheet order, and the ink one won, so the active stat never lit up.
   const color = active
-    ? "text-blush-600 dark:text-blush-300"
+    ? "text-paper-50 dark:text-umber-900"
     : tone === "primary"
       ? "text-ink-900 dark:text-paper-50"
       : "text-ink-600 dark:text-umber-300";
-  const cls = `text-2xl font-semibold tabular-nums ${color}`;
+  // The active view gets the same solid fill as an active filter chip, so the
+  // filter that is on reads as a selection from across the page.
+  const surface = active ? "rounded-md bg-umber-900 dark:bg-paper-100" : "";
+  const cls = `text-2xl font-semibold tabular-nums ${color} ${surface}`;
   const fade = dimmed ? "opacity-35 hover:opacity-100" : "";
   // The number + icon read as a glyph pair; the icon alone is ambiguous, so an
   // INSTANT styled tooltip names it on hover/focus (the native `title` only
