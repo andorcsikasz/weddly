@@ -444,7 +444,9 @@ export default function BudgetPage() {
       if (from === null || from === next) return;
       setCountUndo({ from, to: next });
       if (countUndoTimerRef.current) clearTimeout(countUndoTimerRef.current);
-      countUndoTimerRef.current = setTimeout(() => setCountUndo(null), 6_000);
+      // Long enough to notice a slide or typo on a phone, short enough that
+      // the undo doesn't outlive the moment it was for.
+      countUndoTimerRef.current = setTimeout(() => setCountUndo(null), 12_000);
     }, 500);
   }, []);
 

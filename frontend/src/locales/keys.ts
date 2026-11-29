@@ -6366,6 +6366,8 @@ export interface LocaleMessages {
      *  only when the guest list has a different invitee count. `{count}` is
      *  the guest-list total. */
     cost_planning_guest_list_aria: string;
+    /** Accessible name of the tappable headcount figure. */
+    cost_planning_count_edit_aria: string;
     /** "Payments due" roll-up band above the budget table. */
     payments_due_title: string;
     payments_due_sub: string;

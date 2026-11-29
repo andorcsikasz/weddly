@@ -5612,6 +5612,7 @@ const de: LocaleMessages = {
     cost_planning_save_error: "Speichern fehlgeschlagen",
     cost_planning_count_lock_aria: "Gästezahl fixieren",
     cost_planning_guest_list_aria: "{count} auf der Gästeliste",
+    cost_planning_count_edit_aria: "Gästezahl bearbeiten",
     cost_planning_count_unlock_aria: "Gästezahl lösen",
     payments_due_title: "Fällige Zahlungen",
     payments_due_sub:

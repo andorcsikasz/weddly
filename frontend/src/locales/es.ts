@@ -5562,6 +5562,7 @@ const es: LocaleMessages = {
     cost_planning_save_error: "No se pudo guardar",
     cost_planning_count_lock_aria: "Fijar el número de invitados",
     cost_planning_guest_list_aria: "{count} en la lista de invitados",
+    cost_planning_count_edit_aria: "Editar el número de invitados",
     cost_planning_count_unlock_aria: "Desfijar el número de invitados",
     payments_due_title: "Pagos pendientes",
     payments_due_sub:

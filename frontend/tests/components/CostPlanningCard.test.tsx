@@ -296,7 +296,7 @@ describe("<CostPlanningCard> headcount lock", () => {
     const onCountLockToggle = mock(() => {});
     setup({ lines: [line(1, "venue", 300_000)], count: 120, onCountLockToggle });
 
-    fireEvent.click(screen.getByText("120"));
+    fireEvent.click(screen.getByRole("textbox", { name: /edit the headcount/i }));
     expect(onCountLockToggle).not.toHaveBeenCalled();
   });
 
@@ -608,5 +608,76 @@ describe("<CostPlanningCard> overspend cue follows the actual toggle", () => {
     fireEvent.click(screen.getByRole("button", { name: /hide actual/i }));
     expect(container.querySelectorAll("[data-actual-overlay]").length).toBe(0);
     expect(screen.queryByText(/over by/i)).toBeNull();
+  });
+});
+
+describe("<CostPlanningCard> typed headcount", () => {
+  // The big number is a field now. Typing must never reprice the budget on the
+  // way to the final number, and a stray tap must change nothing.
+  function renderCount(opts: { count?: number; boundsMax?: number; countLocked?: boolean } = {}) {
+    const onCountChange = mock((_n: number) => {});
+    render(
+      <MemoryRouter>
+        <I18nProvider>
+          <CostPlanningCard
+            lines={[line(1, "venue", 300_000)]}
+            baseline={100}
+            boundsMin={50}
+            boundsMax={opts.boundsMax ?? 200}
+            cap={null}
+            count={opts.count ?? 92}
+            countLocked={opts.countLocked ?? false}
+            onCountLockToggle={opts.countLocked ? mock(() => {}) : undefined}
+            onCountChange={onCountChange}
+            onEditPlanned={mock(async () => {})}
+          />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+    const input = screen.getByRole("textbox", { name: /edit the headcount/i }) as HTMLInputElement;
+    return { input, onCountChange };
+  }
+
+  it("types a number and commits it on Enter, unsnapped", () => {
+    const { input, onCountChange } = renderCount();
+    input.focus();
+    fireEvent.change(input, { target: { value: "117" } });
+    expect(onCountChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onCountChange).toHaveBeenCalledTimes(1);
+    expect(onCountChange.mock.calls[0]?.[0]).toBe(117);
+  });
+
+  it("reverts on Escape without saving", () => {
+    const { input, onCountChange } = renderCount();
+    input.focus();
+    fireEvent.change(input, { target: { value: "300" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.blur(input);
+    expect(onCountChange).not.toHaveBeenCalled();
+    expect(input.value).toBe("92");
+  });
+
+  it("reverts an emptied field instead of saving zero", () => {
+    const { input, onCountChange } = renderCount();
+    input.focus();
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    expect(onCountChange).not.toHaveBeenCalled();
+    expect(input.value).toBe("92");
+  });
+
+  it("keeps a typed value above the saved bounds instead of snapping it back", () => {
+    const { input, onCountChange } = renderCount({ boundsMax: 200 });
+    input.focus();
+    fireEvent.change(input, { target: { value: "240" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onCountChange.mock.calls.map((c) => c[0])).toContain(240);
+    expect(onCountChange.mock.calls.map((c) => c[0])).not.toContain(200);
+  });
+
+  it("is read-only while the headcount is pinned", () => {
+    const { input } = renderCount({ countLocked: true });
+    expect(input.readOnly).toBe(true);
   });
 });

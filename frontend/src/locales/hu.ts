@@ -5507,6 +5507,7 @@ const hu: LocaleMessages = {
     cost_planning_save_error: "Nem sikerült menteni",
     cost_planning_count_lock_aria: "Vendégszám rögzítése",
     cost_planning_guest_list_aria: "{count} vendég a vendéglistán",
+    cost_planning_count_edit_aria: "Vendégszám szerkesztése",
     cost_planning_count_unlock_aria: "Vendégszám feloldása",
     payments_due_title: "Esedékes kifizetések",
     payments_due_sub:

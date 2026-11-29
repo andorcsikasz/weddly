@@ -588,6 +588,11 @@ export function CostPlanningCard({
   // which the parents persist to the backend.
   const minCount = boundsMin;
   const maxCount = boundsMax;
+  // The slider's own range stretches to cover a typed headcount outside the
+  // saved bounds. Without this the clamp below would snap the typed value back
+  // to the bound silently. The bounds inputs keep editing the saved range.
+  const sliderMin = Math.min(boundsMin, count);
+  const sliderMax = Math.max(boundsMax, count);
   const commitMin = (v: number) => onBoundsChange?.(v, maxCount);
   const commitMax = (v: number) => onBoundsChange?.(minCount, v);
 
@@ -629,9 +634,9 @@ export function CostPlanningCard({
   // If the user narrows the bounds below the current slider value, clamp
   // it back into range so the thumb doesn't pin off the track.
   useEffect(() => {
-    if (count < minCount) onCountChange(minCount);
-    else if (count > maxCount) onCountChange(maxCount);
-  }, [count, minCount, maxCount, onCountChange]);
+    if (count < sliderMin) onCountChange(sliderMin);
+    else if (count > sliderMax) onCountChange(sliderMax);
+  }, [count, sliderMin, sliderMax, onCountChange]);
 
   // Single-line status: under/over budget by HUF amount. Coloured red when
   // over so the cap state is readable at a glance from the headline alone.
@@ -734,9 +739,17 @@ export function CostPlanningCard({
        *  permanent costs no shift in where the number sits. */}
       <div className="mt-3 text-center sm:-mt-3">
         <div className="inline-flex items-center gap-2 px-2 py-0.5">
-          <span className="font-grotesk text-5xl leading-none text-ink-900 sm:text-5xl dark:text-paper-50">
-            {formatNumber(count, locale)}
-          </span>
+          {/* Tap the number to type it. Typing saves on Enter or blur, not per
+           *  keystroke, and Escape puts the old value back, so a stray tap or a
+           *  half-typed number never reprices the budget. A pinned headcount is
+           *  read-only: unpin first, which is the deliberate step. */}
+          <HeadcountInput
+            value={count}
+            max={HEADCOUNT_MAX}
+            onCommit={onCountChange}
+            readOnly={countLocked}
+            ariaLabel={t("budget.cost_planning_count_edit_aria")}
+          />
           {guestListCount !== null && guestListCount !== count && (
             <span
               className="self-start text-xs font-medium tabular-nums text-ink-400 dark:text-umber-400"
@@ -797,13 +810,13 @@ export function CostPlanningCard({
         <div className={`min-h-0 py-1.5 ${countLocked ? "pointer-events-none" : ""}`}>
           <input
             type="range"
-            min={minCount}
-            max={maxCount}
+            min={sliderMin}
+            max={sliderMax}
             step={1}
             value={count}
             onChange={(e) => onCountChange(Number(e.target.value))}
             className="range-fill range-fill-touch block w-full"
-            style={rangeFillStyle(count, minCount, maxCount)}
+            style={rangeFillStyle(count, sliderMin, sliderMax)}
             aria-label={t("budget.cost_planning_title")}
             tabIndex={countLocked ? -1 : undefined}
             disabled={countLocked}
@@ -861,7 +874,8 @@ export function CostPlanningCard({
               <button
                 type="button"
                 onClick={onUndoCountChange}
-                className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900 dark:text-paper-100 dark:hover:text-paper-50"
+                className="inline-flex min-h-9 items-center rounded-full px-3 font-medium text-ink-700 underline underline-offset-2 hover:bg-paper-100 hover:text-ink-900 dark:text-paper-100 dark:hover:bg-umber-700 dark:hover:text-paper-50"
+                style={{ touchAction: "manipulation" }}
               >
                 {t("common.undo")}
               </button>
@@ -2051,6 +2065,80 @@ function AddCustomRow({
 /** Editable numeric label (used for the slider's min/max). Snaps to nearest 5
  *  on commit, clamps to the supplied bounds. Underline appears on hover so
  *  the affordance is discoverable without dominating the layout. */
+/** Upper limit for a typed headcount, same ceiling the bounds inputs use. */
+const HEADCOUNT_MAX = 2000;
+
+/** The big headcount figure as a field. Digits only, no snapping: 92 stays 92.
+ *  Enter or blur commits, Escape reverts, and an empty or zero entry reverts.
+ *  The keyboard is the number pad (`inputMode`), and focusing selects the
+ *  whole number so one tap-and-type replaces it. */
+function HeadcountInput({
+  value,
+  max,
+  onCommit,
+  ariaLabel,
+  readOnly = false,
+}: {
+  value: number;
+  max: number;
+  onCommit: (n: number) => void;
+  ariaLabel: string;
+  readOnly?: boolean;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  // Escape blurs the field in the same event that resets the draft. The blur
+  // handler still sees the typed value from the old closure, so the cancel is
+  // carried in a ref rather than in the draft.
+  const cancelRef = useRef(false);
+
+  function commit() {
+    if (readOnly) return;
+    if (cancelRef.current) {
+      cancelRef.current = false;
+      setDraft(String(value));
+      return;
+    }
+    const n = Math.round(Number(draft));
+    if (draft === "" || !Number.isFinite(n) || n < 1) {
+      setDraft(String(value));
+      return;
+    }
+    const clamped = Math.min(max, n);
+    if (clamped !== value) onCommit(clamped);
+    setDraft(String(clamped));
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      enterKeyHint="done"
+      readOnly={readOnly}
+      value={draft}
+      onFocus={(e) => {
+        if (!readOnly) e.currentTarget.select();
+      }}
+      onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 4))}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
+        else if (e.key === "Escape") {
+          cancelRef.current = true;
+          (e.currentTarget as HTMLInputElement).blur();
+        }
+      }}
+      aria-label={ariaLabel}
+      className={`font-grotesk w-[3.2ch] bg-transparent text-center text-5xl leading-none text-ink-900 focus:outline-none dark:text-paper-50 ${
+        readOnly
+          ? "cursor-default"
+          : "rounded-lg focus:ring-2 focus:ring-ink-200 dark:focus:ring-paper-50"
+      }`}
+    />
+  );
+}
+
 function CountInput({
   value,
   min,
