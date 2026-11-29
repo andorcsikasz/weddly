@@ -984,9 +984,13 @@ function ScheduleGanttView({
           onClick={onOpenLanes}
         />
       </div>
-      <div data-tour-target="schedule-events" className="card overflow-x-auto p-0">
-        <div className="min-w-[34rem]">
-          <div className="grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 dark:border-umber-700">
+      {/* overflow-x-clip, not auto: an auto/scroll ancestor would make this card
+          its own scroll box, and the time axis would stick to a card that never
+          scrolls. clip keeps the bars inside the rounded corners without creating
+          one. The axis pins just under the app header (sticky top-0, ~69px). */}
+      <div data-tour-target="schedule-events" className="card overflow-x-clip p-0">
+        <div>
+          <div className="sticky top-[4.5rem] z-10 grid grid-cols-[9rem_minmax(0,1fr)] border-b border-paper-200 bg-white dark:border-umber-700 dark:bg-umber-800">
             <span aria-hidden="true" />
             <div className="relative h-8">
               {ticks.map((m) => (
