@@ -880,7 +880,7 @@ describe("<GuestsPage>", () => {
       const selects = () => screen.getAllByLabelText(/^age:/i) as HTMLSelectElement[];
       expect(selects().map((s) => s.value)).toEqual(["adult", "baby"]);
       expect(screen.getAllByRole("option", { name: "Baby (under 2)" })).toHaveLength(2);
-      expect(screen.getByText(/1 kids/)).toBeInTheDocument();
+      expect(screen.getByText("1 baby")).toBeInTheDocument();
 
       fireEvent.change(selects()[0]!, { target: { value: "child" } });
       await flush(2);
@@ -888,7 +888,24 @@ describe("<GuestsPage>", () => {
         (c) => c.method === "PATCH" && c.url.startsWith("/api/guests/10"),
       );
       expect((patch?.body as { kind?: string } | undefined)?.kind).toBe("child");
-      expect(screen.getByText(/2 kids/)).toBeInTheDocument();
+      expect(screen.getByText("1 child")).toBeInTheDocument();
+      expect(screen.getByText("1 baby")).toBeInTheDocument();
+    });
+
+    it("the kids filter splits the summary into child and baby counts", async () => {
+      const hh = makeHousehold({ id: 1, label: "Smith", member_ids: [10, 11, 12, 13] });
+      installDefaultEndpoints({
+        households: [hh],
+        guests: [
+          makeGuest({ id: 10, full_name: "Alice", household_id: 1 }),
+          makeGuest({ id: 11, full_name: "Bence", household_id: 1, kind: "child" }),
+          makeGuest({ id: 12, full_name: "Tom", household_id: 1, kind: "baby" }),
+          makeGuest({ id: 13, full_name: "Lili", household_id: 1, kind: "baby" }),
+        ],
+      });
+      renderAt("/app/guests?view=table&kids=1");
+      await waitFor(() => expect(screen.getByText("1 child")).toBeInTheDocument());
+      expect(screen.getByText("2 babies")).toBeInTheDocument();
     });
 
     it("sorted by name, a +1 stays under their host, and the summary counts the +1s", async () => {

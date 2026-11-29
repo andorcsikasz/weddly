@@ -6020,6 +6020,10 @@ export interface LocaleMessages {
     filter_accommodation_chip: string;
     filtered_results_one: string;
     filtered_results_other: string;
+    summary_children_one: string;
+    summary_children_other: string;
+    summary_babies_one: string;
+    summary_babies_other: string;
     filtered_results_empty: string;
     sort_label: string;
     sort_default: string;

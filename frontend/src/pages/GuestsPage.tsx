@@ -1623,19 +1623,45 @@ export default function GuestsPage() {
                           : "guests.filtered_results_other",
                         { count: filteredFlatGuests.length },
                       )}
-                  {/* Children and babies among the rows on screen, so a
-                      filtered table answers "how many kids' menus" too. */}
+                  {/* Children and babies among the rows on screen, counted
+                      separately so a filtered table answers "how many kids'
+                      menus" and "how many high chairs" at a glance. */}
                   {(() => {
-                    const kids = filteredFlatGuests.filter((g) => g.kind !== "adult").length;
-                    return kids > 0 ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span aria-hidden className="mx-2">
-                          ·
-                        </span>
-                        <Baby size={14} aria-hidden />
-                        {kids} {t("guests.total_summary_kids_unit")}
+                    const children = filteredFlatGuests.filter((g) => g.kind === "child").length;
+                    const babies = filteredFlatGuests.filter((g) => g.kind === "baby").length;
+                    if (children === 0 && babies === 0) return null;
+                    return (
+                      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {children > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <span aria-hidden className="mx-1">
+                              ·
+                            </span>
+                            <Baby size={14} aria-hidden />
+                            {t(
+                              children === 1
+                                ? "guests.summary_children_one"
+                                : "guests.summary_children_other",
+                              { count: children },
+                            )}
+                          </span>
+                        )}
+                        {babies > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <span aria-hidden className="mx-1">
+                              ·
+                            </span>
+                            <Baby size={14} aria-hidden />
+                            {t(
+                              babies === 1
+                                ? "guests.summary_babies_one"
+                                : "guests.summary_babies_other",
+                              { count: babies },
+                            )}
+                          </span>
+                        )}
                       </span>
-                    ) : null;
+                    );
                   })()}
                   {/* Plus-ones among the rows on screen, same idea: the total
                       says how many of the seats are someone's +1. */}
