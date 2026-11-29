@@ -1467,6 +1467,72 @@ function FormRow({
 
 /** Ask for start + end, scale the canonical milestone template across that
  *  window, let the couple uncheck what they don't want, then bulk-create. */
+/** The wand's minute grid. A wedding run is planned in quarter hours, and a
+ *  free-typed minute (14:37) is a value no one means. */
+const WAND_MINUTE_STEPS = [0, 15, 30, 45] as const;
+const WAND_HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** A time of day picked as two dropdowns, hour (00-23) and minute (00/15/30/45),
+ *  instead of `<input type="time">`, whose picker accepts any minute. The value
+ *  stays the `HH:MM` string the dialog already parses. */
+function TimeOfDayField({
+  label,
+  value,
+  onChange,
+  trailing = null,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  trailing?: ReactNode;
+}) {
+  const [hourText, minuteText] = value.split(":");
+  const hour = String(Number(hourText ?? 0)).padStart(2, "0");
+  const minute = String(Math.floor(Number(minuteText ?? 0) / 15) * 15).padStart(2, "0");
+
+  return (
+    <div className="block text-sm">
+      <span className="field-label">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <select
+          className="input"
+          aria-label={`${label}, hour`}
+          value={hour}
+          onChange={(e) => onChange(`${e.target.value}:${minute}`)}
+        >
+          {WAND_HOURS.map((h) => {
+            const hh = String(h).padStart(2, "0");
+            return (
+              <option key={hh} value={hh}>
+                {hh}
+              </option>
+            );
+          })}
+        </select>
+        <span aria-hidden="true" className="text-ink-500 dark:text-umber-300">
+          :
+        </span>
+        <select
+          className="input"
+          aria-label={`${label}, minute`}
+          value={minute}
+          onChange={(e) => onChange(`${hour}:${e.target.value}`)}
+        >
+          {WAND_MINUTE_STEPS.map((m) => {
+            const mm = String(m).padStart(2, "0");
+            return (
+              <option key={mm} value={mm}>
+                {mm}
+              </option>
+            );
+          })}
+        </select>
+        {trailing}
+      </div>
+    </div>
+  );
+}
+
 function ScheduleWandDialog({
   locale,
   existingEvents,
@@ -1572,34 +1638,26 @@ function ScheduleWandDialog({
       <div className="space-y-4">
         <p className="text-ink-700 dark:text-paper-100">{t("schedule.wand_dialog_body")}</p>
         <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm">
-            <span className="field-label">{t("schedule.wand_start_label")}</span>
-            <input
-              className="input"
-              type="time"
-              value={startText}
-              onChange={(e) => setStartText(e.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="field-label">{t("schedule.wand_end_label")}</span>
-            <div className="relative">
-              <input
-                className="input"
-                type="time"
-                value={endText}
-                onChange={(e) => setEndText(e.target.value)}
-              />
-              {windowValid && overnight && (
+          <TimeOfDayField
+            label={t("schedule.wand_start_label")}
+            value={startText}
+            onChange={setStartText}
+          />
+          <TimeOfDayField
+            label={t("schedule.wand_end_label")}
+            value={endText}
+            onChange={setEndText}
+            trailing={
+              windowValid && overnight ? (
                 <span
                   aria-label={t("schedule.field_next_day")}
-                  className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 select-none rounded-full bg-blush-100 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-blush-700 dark:bg-blush-400/20 dark:text-blush-300"
+                  className="select-none rounded-full bg-blush-100 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-blush-700 dark:bg-blush-400/20 dark:text-blush-300"
                 >
                   +1
                 </span>
-              )}
-            </div>
-          </label>
+              ) : null
+            }
+          />
         </div>
         {!windowValid && (
           <p className="rounded-lg border border-blush-300 bg-blush-50 px-3 py-2 text-xs text-blush-700 dark:border-blush-400/40 dark:bg-blush-400/15 dark:text-blush-300">
