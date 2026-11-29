@@ -194,7 +194,7 @@ const KIND_ICON: Record<GuestKind, LucideIcon> = {
 const KIND_DOT: Record<GuestKind, string> = {
   adult: "bg-umber-500 dark:bg-umber-400",
   child: "bg-amber-500",
-  baby: "bg-blush-400",
+  baby: "bg-sky-400 dark:bg-sky-300",
 };
 
 const CHANNEL_ICON: Record<ChannelState, LucideIcon> = {
