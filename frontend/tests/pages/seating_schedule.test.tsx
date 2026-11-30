@@ -755,7 +755,7 @@ describe("<SchedulePage>", () => {
             ]),
           ),
         };
-        return { event: makeEvent({ id: 9, label: "Cake (revised)", updated_at: 999 }) };
+        return { event: makeEvent({ id: 9, label: "Cake (revised)", updated_at: 999 }), moved: [] };
       }) as RouteHandler,
     });
     globalThis.fetch = mockFetch.fetch;
