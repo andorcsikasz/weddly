@@ -1006,16 +1006,20 @@ export default function DashboardPage() {
             </div>
 
             {!inviteUrl ? (
-              <form className="mt-3" onSubmit={onSendInvite}>
+              <form className="mt-4" onSubmit={onSendInvite}>
                 <label htmlFor="partner-email" className="field-label">
                   {t("dashboard.invite_email_label")}
                 </label>
-                <div className="flex flex-col gap-2 sm:flex-row">
+                {/* One row on desktop; on a phone the field and the primary
+                    action each take a full, thumb-sized line of their own. The
+                    field is 16px so iOS doesn't zoom on focus. */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     id="partner-email"
                     type="email"
                     autoComplete="email"
-                    className={`input flex-1 ${inviteEmailError ? "input-invalid" : ""}`}
+                    enterKeyHint="send"
+                    className={`input min-h-11 min-w-0 flex-1 !text-base sm:!text-sm ${inviteEmailError ? "input-invalid" : ""}`}
                     placeholder={t("dashboard.invite_email_placeholder")}
                     value={inviteEmail}
                     disabled={inviteSending}
@@ -1025,22 +1029,27 @@ export default function DashboardPage() {
                     }}
                     aria-invalid={inviteEmailError ? true : undefined}
                   />
-                  <button type="submit" className="btn-primary" disabled={inviteSending}>
-                    <Mail size={16} />
-                    {inviteSending ? t("dashboard.invite_sending") : t("dashboard.invite_send")}
-                  </button>
                   <button
-                    type="button"
-                    className="btn-outline shrink-0 self-stretch px-3"
-                    onClick={onGetLink}
+                    type="submit"
+                    className="btn-primary min-h-11 w-full shrink-0 justify-center sm:w-auto"
                     disabled={inviteSending}
-                    aria-label={t("dashboard.copy_link")}
-                    title={t("dashboard.copy_link")}
                   >
-                    <Link2 size={16} />
+                    <Mail size={16} aria-hidden="true" />
+                    {inviteSending ? t("dashboard.invite_sending") : t("dashboard.invite_send")}
                   </button>
                 </div>
                 {inviteEmailError && <p className="field-error">{inviteEmailError}</p>}
+                {/* Link-share is the quiet second path: a text link, not a
+                    third button competing with Send. */}
+                <button
+                  type="button"
+                  className="mt-3 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-ink-600 underline-offset-[0.2em] hover:text-ink-900 hover:underline disabled:opacity-50 dark:text-umber-200 dark:hover:text-paper-50"
+                  onClick={onGetLink}
+                  disabled={inviteSending}
+                >
+                  <Link2 size={14} aria-hidden="true" />
+                  {t("dashboard.copy_link")}
+                </button>
               </form>
             ) : (
               // Link-only path: submitted without an email, so we show the
@@ -1634,13 +1643,18 @@ function KpiTile({
           bar-less tiles don't leave a white gap. Only grow to fit the taller
           breakdown when it's actually expanded. */}
       <div
-        className={`min-w-0 flex-1 overflow-hidden ${expanded && breakdown ? "h-[4.5rem]" : "h-[3.75rem]"}`}
+        className={`min-w-0 flex-1 overflow-hidden ${expanded && breakdown ? "h-[6rem]" : "h-[4.75rem]"}`}
       >
         {expanded && breakdown ? (
           breakdown
         ) : (
           <>
-            <div className="stat-num truncate font-grotesk text-xl font-semibold leading-none tracking-tight text-ink-900 sm:text-2xl dark:text-paper-50">
+            {/* The label is visible, not just a tooltip: a bare "0 of 1" with
+                no noun is a number the couple has to decode. */}
+            <div className="truncate text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-500 dark:text-umber-300">
+              {label}
+            </div>
+            <div className="stat-num mt-1 truncate font-grotesk text-xl font-semibold leading-none tracking-tight text-ink-900 sm:text-2xl dark:text-paper-50">
               {value}
             </div>
             <div className="mt-1.5 truncate text-xs font-medium text-ink-400 dark:text-umber-400">
@@ -1663,10 +1677,10 @@ function KpiTile({
         <button
           type="button"
           onClick={onToggle}
-          className={`shrink-0 flex items-center justify-center rounded p-1 transition-colors ${
+          className={`-mr-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors active:scale-[0.97] ${
             expanded
-              ? "text-umber-600 dark:text-umber-300"
-              : "text-ink-400 hover:text-ink-700 dark:text-umber-400 dark:hover:text-paper-100"
+              ? "bg-paper-100 text-umber-600 dark:bg-umber-700 dark:text-umber-300"
+              : "text-ink-400 hover:bg-paper-100 hover:text-ink-700 dark:text-umber-400 dark:hover:bg-umber-800 dark:hover:text-paper-100"
           }`}
           aria-label={expanded ? "Hide RSVP breakdown" : "Show RSVP breakdown"}
           aria-pressed={expanded}
@@ -2034,10 +2048,16 @@ function DaysToGoTile({
 // tiles beside it; a filled white heart opens the two short sentences.
 function PastWeddingTile({ label, message }: { label: string; message: string }) {
   return (
-    <div className="rounded-2xl bg-celebrate p-4 text-paper-50 shadow-soft">
-      <Heart size={16} fill="currentColor" className="text-paper-50" aria-hidden="true" />
-      <p className="mt-2 text-sm font-semibold leading-snug text-paper-50">{label}</p>
-      <p className="mt-1 text-sm leading-snug text-paper-50/90">{message}</p>
+    <div className="flex flex-col justify-between rounded-2xl bg-celebrate p-4 text-paper-50 shadow-soft sm:p-5">
+      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-paper-50/15">
+        <Heart size={15} fill="currentColor" className="text-paper-50" aria-hidden="true" />
+      </span>
+      <div className="mt-4">
+        <p className="font-grotesk text-base font-semibold leading-snug tracking-tight text-paper-50 text-balance">
+          {label}
+        </p>
+        <p className="mt-1 text-sm leading-snug text-paper-50/85 text-pretty">{message}</p>
+      </div>
     </div>
   );
 }
