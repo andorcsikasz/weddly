@@ -3517,3 +3517,27 @@ html.dark .planning-closed [data-planned-rail] {
     font-size: max(16px, 1em) !important;
   }
 }
+
+/* Guest-page setup wizard: each step slides in from the side it travels
+   from (--step-dir is +1 forward, -1 back). A stepper slides, it does not
+   crossfade. */
+@keyframes guest-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--step-dir, 1) * 24px));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.guest-step {
+  animation: guest-step-in 260ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-step {
+    animation: none;
+  }
+}

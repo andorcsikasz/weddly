@@ -44,6 +44,11 @@ import {
   useState,
 } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  GuestSiteWizard,
+  isGuestSiteSetupDone,
+  markGuestSiteSetupDone,
+} from "../components/GuestSiteWizard";
 import { WeddingSiteView } from "../components/WeddingSiteView";
 import { CoverPositioner } from "../components/design/CoverPositioner";
 import { DirectoryTwinNotice } from "../components/DirectoryTwinNotice";
@@ -600,6 +605,9 @@ export default function GuestPageEditorPage() {
   const navigate = useNavigate();
 
   const [couple, setCouple] = useState<Couple | null>(null);
+  // First-run setup for a site that is still a draft. Decided once on load
+  // (see the load effect) and cleared by finishing or skipping the wizard.
+  const [setupOpen, setSetupOpen] = useState(false);
   // Billing snapshot — drives the planner-managed "unlock guest-page editing"
   // CTA. A planner-managed viewer without the add-on can buy back editing of
   // just this page at 70% off; with the add-on on, the backend already permits
@@ -770,6 +778,7 @@ export default function GuestPageEditorPage() {
         );
         if (cR.couple) {
           setCouple(cR.couple);
+          setSetupOpen(!cR.couple.is_public && !isGuestSiteSetupDone(cR.couple.id));
           setIsPublic(cR.couple.is_public);
           setVenueMap(cR.couple.design.web.venueMap);
           setVenueName(cR.couple.venue_name ?? "");
@@ -1398,6 +1407,31 @@ export default function GuestPageEditorPage() {
     } finally {
       setPinBusy(false);
     }
+  }
+
+  // Copy a couple the server just returned into the editor's own state, so the
+  // fields the wizard wrote show up without a reload.
+  function adoptCouple(c: Couple) {
+    setCouple(c);
+    setIsPublic(c.is_public);
+    setVenueMap(c.design.web.venueMap);
+    setVenueName(c.venue_name ?? "");
+    setVenueCity(c.venue_city ?? "");
+    setWeddingDate(c.wedding_date ?? "");
+    setCoverImageUrl(c.cover_image_url ?? "");
+  }
+
+  if (setupOpen && couple) {
+    return (
+      <GuestSiteWizard
+        couple={couple}
+        onFinished={(c) => {
+          adoptCouple(c);
+          setSetupOpen(false);
+        }}
+        onSkip={() => setSetupOpen(false)}
+      />
+    );
   }
 
   return (

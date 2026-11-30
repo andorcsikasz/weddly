@@ -5055,6 +5055,30 @@ export interface LocaleMessages {
    *  Section headers label which content is publicly visible vs which is
    *  unlocked only after an RSVP-yes, so the couple never publishes the
    *  wrong block to the wrong audience. */
+  guest_site_setup: {
+    eyebrow: string;
+    details_title: string;
+    details_body: string;
+    date_label: string;
+    venue_name_label: string;
+    venue_city_label: string;
+    look_title: string;
+    look_body: string;
+    review_title: string;
+    review_body: string;
+    row_look: string;
+    row_date: string;
+    row_venue: string;
+    not_set: string;
+    next: string;
+    back: string;
+    skip: string;
+    publish: string;
+    save_draft: string;
+    saving: string;
+    publish_note: string;
+    steps_aria: string;
+  };
   guest_page_editor: {
     coming_soon_title: string;
     coming_soon_body: string;
@@ -6400,6 +6424,8 @@ export interface LocaleMessages {
     declare_planning_over: string;
     /** Undoes a declared-over planning state. */
     reopen_planning: string;
+    empty_categories_show: string;
+    empty_categories_hide: string;
     /** Declared-over only: hides the planned rails and figures. */
     hide_planning: string;
     /** Declared-over only: brings the planned rails and figures back. */
@@ -6599,6 +6625,8 @@ export interface LocaleMessages {
     schedule_amount: string;
     schedule_due: string;
     schedule_delete: string;
+    schedule_record: string;
+    schedule_record_amount: string;
   };
   /** "Gifts received" money-in ledger on the budget page. */
   income: {
