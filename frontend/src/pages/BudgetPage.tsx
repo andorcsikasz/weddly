@@ -2051,6 +2051,7 @@ function BudgetSubLineTr({
           readOnly={owned}
           dataKey="planned"
           ariaLabel={t("budget.planned")}
+          compact
         />
       </td>
       <td className="px-4 py-2 align-middle">
@@ -2061,6 +2062,7 @@ function BudgetSubLineTr({
           dataKey="actual"
           ariaLabel={t("budget.actual")}
           copySource={scaledPlanned}
+          compact
         />
       </td>
       <td className="px-4 py-2 align-middle">
@@ -2081,11 +2083,11 @@ function BudgetSubLineTr({
       <td className="hidden px-4 py-2 text-center align-middle tabular-nums sm:table-cell">
         {line.actual_huf > 0 && delta !== 0 && (
           <span
-            className={
+            className={`text-xs ${
               delta > 0
                 ? "font-medium text-red-600 dark:text-red-400"
                 : "font-medium text-emerald-600 dark:text-emerald-400"
-            }
+            }`}
           >
             {formatMoney(delta, currency, locale)}
           </span>
@@ -4273,6 +4275,7 @@ function HufInput({
   dataKey,
   ariaLabel,
   copySource,
+  compact = false,
 }: {
   value: number;
   /** Resolving to `false` means the write failed and the caller has already
@@ -4287,6 +4290,9 @@ function HufInput({
    *  untouched "actual" field (`value === 0`) — once there's a real figure
    *  in it, offering to overwrite it is more risk than the tap saves. */
   copySource?: number;
+  /** Sub-item rows: a smaller field so the nested amounts read as detail
+   *  under their category. The mobile 16px floor in index.css still applies. */
+  compact?: boolean;
 }) {
   // Amounts group in the READER's locale ("1,500,000" in EN, "1.500.000" in ES,
   // "1 500 000" in HU). This was pinned to "hu" while the card around it was
@@ -4455,7 +4461,7 @@ function HufInput({
         data-budget-planned={dataKey === "planned" ? "true" : undefined}
         data-budget-actual={dataKey === "actual" ? "true" : undefined}
         aria-label={ariaLabel}
-        className={`input h-9 min-h-0 py-1 text-center text-sm tabular-nums ${
+        className={`input ${compact ? "h-7 text-xs" : "h-9 text-sm"} min-h-0 py-1 text-center tabular-nums ${
           error ? "input-invalid" : ""
         } ${showCopyButton ? "pr-7" : ""} ${readOnly ? "cursor-not-allowed bg-paper-100 text-ink-500 dark:bg-umber-700/60 dark:text-umber-300" : ""} ${zeroPlanned ? "text-ink-400 dark:text-umber-400" : ""}`}
         value={draft}
