@@ -48,6 +48,7 @@ import { InteractiveBudgetDemo } from "../components/InteractiveBudgetDemo";
 import { PublicWeddingChecklist } from "../components/PublicWeddingChecklist";
 import { PublicShell, useGuestCodePrompt } from "../components/PublicShell";
 import { useToast } from "../components/ui";
+import { useAuth } from "../lib/auth";
 import { publicStatsApi } from "../lib/endpoints";
 import { currencySymbol, formatNumber, intlLocale, localeCurrency } from "../lib/format";
 import { type Locale, useT } from "../lib/i18n";
@@ -145,6 +146,7 @@ function getLandingPublicStats() {
 
 export default function LandingPage() {
   const { t, locale } = useT();
+  const { user } = useAuth();
   useDocumentMeta("seo.home_title", "seo.home_description");
   const askGuestCode = useGuestCodePrompt();
   // Community "recommend a supplier" wizard, opened from the directory block.
@@ -272,10 +274,23 @@ export default function LandingPage() {
                   style={{ "--hero-d": 1 } as React.CSSProperties}
                   className="hero-in mt-24 flex max-w-[17rem] flex-col items-start gap-3 sm:mt-6 sm:max-w-md sm:flex-row sm:flex-wrap sm:items-center"
                 >
-                  <Link to="/signup" className="btn-outline btn-lifted btn-landing btn-lg w-auto">
-                    {t("landing.cta_signup")}
-                  </Link>
-                  <DemoLaunchButton variant="primary" className="w-auto whitespace-nowrap" />
+                  {/* Signed in on a phone: the sign-up and demo pair is for
+                      strangers, so the row collapses to one Bejelentkezés
+                      button. From sm up the pair stays as it is. */}
+                  {user && (
+                    <Link
+                      to="/login"
+                      className="btn-primary btn-lifted btn-landing btn-lg w-auto sm:hidden"
+                    >
+                      {t("landing.cta_login")}
+                    </Link>
+                  )}
+                  <div className={user ? "hidden sm:contents" : "contents"}>
+                    <Link to="/signup" className="btn-outline btn-lifted btn-landing btn-lg w-auto">
+                      {t("landing.cta_signup")}
+                    </Link>
+                    <DemoLaunchButton variant="primary" className="w-auto whitespace-nowrap" />
+                  </div>
                 </div>
                 {/* Role escape-hatch chips: icon-only pills that reveal their
                  *  label on hover/focus. Same three audiences (+ icons) as the
