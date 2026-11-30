@@ -21,6 +21,7 @@ import { keyFromUploadUrl, storage } from "../lib/storage";
 
 const VALID_CATEGORIES: ReadonlySet<BudgetCategory> = new Set([
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "attire",

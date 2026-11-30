@@ -5619,6 +5619,7 @@ const hr: LocaleMessages = {
     on_budget: "Točno u budžetu",
     cat: {
       venue: "Lokacija",
+      accommodation: "Smještaj",
       catering: "Catering",
       drinks: "Piće",
       attire: "Odjeća",

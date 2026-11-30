@@ -435,6 +435,7 @@ export function rowToCurrency(raw: string | null | undefined): Currency {
 
 const VALID_BUDGET_CATEGORIES: ReadonlySet<BudgetCategory> = new Set([
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "attire",

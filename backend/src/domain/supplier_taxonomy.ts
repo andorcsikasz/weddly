@@ -356,7 +356,12 @@ const SEED: SeedGroup[] = [
     label_en: "Venue & stay",
     categories: [
       { slug: "venue", label_hu: "Esküvői helyszín", label_en: "Wedding venue", budget: "venue" },
-      { slug: "accommodation", label_hu: "Szállás", label_en: "Accommodation", budget: "other" },
+      {
+        slug: "accommodation",
+        label_hu: "Szállás",
+        label_en: "Accommodation",
+        budget: "accommodation",
+      },
       {
         slug: "tent_pavilion",
         label_hu: "Sátor & pavilon",

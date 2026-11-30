@@ -117,7 +117,7 @@ export const SUPPLIER_TO_BUDGET: Record<SupplierCategory, string> = {
   wedding_planner: "other",
   rental_equipment: "other",
   venue: "venue",
-  accommodation: "other",
+  accommodation: "accommodation",
   tent_pavilion: "venue",
   catering: "catering",
   cake_dessert: "cake_dessert",

@@ -371,6 +371,7 @@ const HOUSEHOLDS: HouseholdSeed[] = [
 const BUDGET_LINES: Array<{
   category:
     | "venue"
+    | "accommodation"
     | "catering"
     | "drinks"
     | "attire"

@@ -168,6 +168,7 @@ function Donut({
 /** Stable display order so the breakdown reads the same way every render. */
 const CATEGORY_ORDER: BudgetCategory[] = [
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "cake_dessert",

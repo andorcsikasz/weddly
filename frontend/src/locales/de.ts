@@ -5733,6 +5733,7 @@ const de: LocaleMessages = {
     on_budget: "Genau im Budget",
     cat: {
       venue: "Location",
+      accommodation: "Unterkunft",
       catering: "Catering",
       drinks: "Getränke",
       attire: "Kleidung",

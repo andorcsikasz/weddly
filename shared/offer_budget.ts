@@ -45,6 +45,7 @@ export const OFFER_PER_GUEST_CATEGORIES: ReadonlySet<BudgetCategory> = new Set([
 
 export const OFFER_BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "attire",

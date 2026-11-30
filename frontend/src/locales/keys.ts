@@ -6547,6 +6547,7 @@ export interface LocaleMessages {
     supplier_managed_hint: string;
     cat: {
       venue: string;
+      accommodation: string;
       catering: string;
       drinks: string;
       attire: string;

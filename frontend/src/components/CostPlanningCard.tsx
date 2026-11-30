@@ -16,6 +16,7 @@ import {
   Flower2,
   Gift,
   Heart,
+  BedDouble,
   Home,
   Lock,
   LockOpen,
@@ -186,6 +187,7 @@ export const CATEGORY_ICONS: Record<
   ComponentType<{ size?: number; className?: string }>
 > = {
   venue: Home,
+  accommodation: BedDouble,
   catering: UtensilsCrossed,
   drinks: Wine,
   attire: Shirt,
@@ -261,6 +263,7 @@ export function overCapTier(
  *    5. after-wedding & misc   (honeymoon, other) */
 const CATEGORY_ORDER: BudgetCategory[] = [
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "cake_dessert",

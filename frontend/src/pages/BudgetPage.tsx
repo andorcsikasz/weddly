@@ -118,6 +118,7 @@ import { publish, subscribe } from "../lib/sync";
 // biggest-typical-spend first (see the full rationale on CATEGORY_ORDER).
 const CATEGORIES: BudgetCategory[] = [
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "cake_dessert",

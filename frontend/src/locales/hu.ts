@@ -5626,6 +5626,7 @@ const hu: LocaleMessages = {
     on_budget: "Pont a keret szerint",
     cat: {
       venue: "Helyszín",
+      accommodation: "Szállás",
       catering: "Vendéglátás",
       drinks: "Italok",
       attire: "Ruházat",

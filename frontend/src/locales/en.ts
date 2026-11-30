@@ -5584,6 +5584,7 @@ const en: LocaleMessages = {
     on_budget: "On budget",
     cat: {
       venue: "Venue",
+      accommodation: "Accommodation",
       catering: "Catering",
       drinks: "Drinks",
       attire: "Attire",

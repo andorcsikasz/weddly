@@ -17,6 +17,7 @@ import {
 
 const VALID_CATEGORIES: ReadonlySet<BudgetCategory> = new Set([
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "attire",

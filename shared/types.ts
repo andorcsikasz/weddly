@@ -1200,6 +1200,7 @@ export const COUPLE_ACTIVITY_RETENTION_DAYS = 14;
 
 export type BudgetCategory =
   | "venue"
+  | "accommodation"
   | "catering"
   | "drinks"
   | "attire"
@@ -2140,6 +2141,7 @@ export const PLATFORM_FEE_RATE = 0.1;
  *  reshape what a fresh couple sees on day 1. */
 export const DEFAULT_BUDGET_SPLIT: Record<BudgetCategory, number> = {
   venue: 0.25,
+  accommodation: 0,
   catering: 0.2,
   drinks: 0.06,
   attire: 0.08,

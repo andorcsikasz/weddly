@@ -1495,6 +1495,7 @@ async function handleUpdateSlug(ctx: Ctx): Promise<Response> {
 
 const ALLOWED_BUDGET_CATEGORIES: ReadonlySet<BudgetCategory> = new Set([
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "attire",

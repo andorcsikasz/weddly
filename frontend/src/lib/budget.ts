@@ -291,6 +291,7 @@ export function isDefaultOtherLine(line: BudgetLine): boolean {
  *  are lazy-loaded; `budget_category_names.test.ts` pins it to them. */
 export const BUDGET_CATEGORY_NAMES: Record<BudgetCategory, readonly string[]> = {
   venue: ["Venue", "Helyszín", "Lugar", "Lokacija", "Location"],
+  accommodation: ["Accommodation", "Szállás", "Alojamiento", "Smještaj", "Unterkunft"],
   catering: ["Catering", "Vendéglátás"],
   drinks: ["Drinks", "Italok", "Bebidas", "Piće", "Getränke"],
   attire: ["Attire", "Ruházat", "Vestuario", "Odjeća", "Kleidung"],

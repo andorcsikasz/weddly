@@ -60,6 +60,7 @@ import { log } from "../lib/logger";
 // for the response shape regardless of how the underlying data lands.
 const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   "venue",
+  "accommodation",
   "catering",
   "drinks",
   "attire",
