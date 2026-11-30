@@ -21,6 +21,7 @@ import {
   Ban,
   Beef,
   Check,
+  CircleHelp,
   Cookie,
   Egg,
   Fish,
@@ -34,6 +35,8 @@ import {
   Sprout,
   UtensilsCrossed,
   Wheat,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { DIETARY_FREE_MAX, GUEST_MESSAGE_MAX } from "@shared/rsvp";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -116,6 +119,14 @@ const STATUS_TONE_ACTIVE: Record<(typeof STATUSES)[number], string> = {
 // reads as a clear, tappable choice on the calm paper surface.
 const IDLE_NEUTRAL =
   "border-2 border-ink-900 bg-paper-50 text-ink-700 hover:border-ink-700 dark:border-paper-200 dark:bg-umber-800 dark:text-paper-100 dark:hover:border-paper-50";
+
+// The icon each answer folds down to once another answer is chosen. Drawn at
+// strokeWidth 2 to sit with the medium-weight text it replaces.
+const STATUS_ICON: Record<(typeof STATUSES)[number], LucideIcon> = {
+  yes: Check,
+  no: X,
+  maybe: CircleHelp,
+};
 
 const STATUS_TONE_IDLE: Record<(typeof STATUSES)[number], string> = {
   yes: IDLE_NEUTRAL,
@@ -874,18 +885,27 @@ export function HouseholdRsvpForm({
                  * `px-3` the long labels would overflow, so mobile uses
                  * `gap-1 px-2` to claw back ~14px per cell. `min-h-tap`
                  * keeps the radio thumb-tappable. */
-                className="grid grid-cols-3 gap-1 sm:gap-2"
+                className="flex gap-1 sm:gap-2"
+                /* Choosing "yes" gives it 80% of the row (flex-grow 8 : 1 : 1)
+                 * and folds the other two to icons. Only the grow factor and
+                 * the label/icon swap animate, so the row keeps its height and
+                 * nothing jumps. */
               >
                 {STATUSES.map((s) => {
                   const selected = d.interacted && d.rsvp_status === s;
+                  const yesChosen = d.interacted && d.rsvp_status === "yes";
+                  const iconOnly = yesChosen && s !== "yes";
+                  const Icon = STATUS_ICON[s];
                   return (
                     <button
                       key={s}
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      aria-label={t(`rsvp.pick_${s}`)}
                       onClick={() => void pickStatus(d, s)}
-                      className={`min-h-tap rounded-xl px-2 py-2 text-sm font-medium sm:px-3 ${
+                      style={{ flexGrow: yesChosen && s === "yes" ? 8 : 1, flexBasis: 0 }}
+                      className={`relative min-h-tap min-w-0 overflow-hidden rounded-xl px-2 py-2 text-sm font-medium transition-[flex-grow] duration-300 ease-out motion-reduce:transition-none sm:px-3 ${
                         selected ? STATUS_TONE_ACTIVE[s] : STATUS_TONE_IDLE[s]
                       }`}
                     >
@@ -893,9 +913,31 @@ export function HouseholdRsvpForm({
                         but at 393px / 3 = ~120px per cell the long
                         labels overflow. Mobile gets the short variant;
                         sm:+ swaps to the verbose copy where the row has
-                        the horizontal room to carry it. */}
-                      <span className="sm:hidden">{t(`rsvp.pick_${s}_short`)}</span>
-                      <span className="hidden sm:inline">{t(`rsvp.pick_${s}`)}</span>
+                        the horizontal room to carry it. The label folds
+                        away (blur + collapse) when another answer is
+                        chosen, and the icon fades in over the same spot. */}
+                      <span
+                        className="inline-flex max-w-full items-center justify-center overflow-hidden whitespace-nowrap transition-[max-width,opacity,filter] duration-300 ease-out motion-reduce:transition-none"
+                        style={{
+                          maxWidth: iconOnly ? 0 : "100%",
+                          opacity: iconOnly ? 0 : 1,
+                          filter: iconOnly ? "blur(4px)" : "blur(0px)",
+                        }}
+                      >
+                        <span className="sm:hidden">{t(`rsvp.pick_${s}_short`)}</span>
+                        <span className="hidden sm:inline">{t(`rsvp.pick_${s}`)}</span>
+                      </span>
+                      <Icon
+                        aria-hidden="true"
+                        size={20}
+                        strokeWidth={2}
+                        className="pointer-events-none absolute inset-0 m-auto transition-[opacity,filter,transform] duration-300 ease-out motion-reduce:transition-none"
+                        style={{
+                          opacity: iconOnly ? 1 : 0,
+                          filter: iconOnly ? "blur(0px)" : "blur(4px)",
+                          transform: iconOnly ? "scale(1)" : "scale(0.97)",
+                        }}
+                      />
                     </button>
                   );
                 })}
