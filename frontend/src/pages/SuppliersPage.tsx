@@ -3154,7 +3154,12 @@ export default function SuppliersPage() {
                         <article
                           key={s.id}
                           data-supplier-id={s.id}
-                          className={`relative flex items-center gap-3 rounded-2xl border border-sage-300 bg-sage-50/60 px-4 py-3 transition hover:border-sage-400 hover:shadow-sm dark:border-sage-400/40 dark:bg-sage-400/15 dark:hover:border-sage-400/60 ${
+                          onClick={openEdit}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && e.target === e.currentTarget) openEdit();
+                          }}
+                          tabIndex={0}
+                          className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border border-sage-300 bg-sage-50/60 px-4 py-3 transition hover:border-sage-400 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-700 focus-visible:ring-offset-1 dark:border-sage-400/40 dark:bg-sage-400/15 dark:hover:border-sage-400/60 ${
                             isHighlighted ? "ring-2 ring-blush-400 ring-offset-2" : ""
                           }`}
                         >
@@ -3191,7 +3196,10 @@ export default function SuppliersPage() {
                           {match && (
                             <button
                               type="button"
-                              onClick={() => repairDuplicate(s)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                repairDuplicate(s);
+                              }}
                               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-blush-300 bg-blush-50 px-3 text-xs font-medium text-blush-700 transition hover:border-blush-500 dark:border-blush-400/40 dark:bg-blush-400/15 dark:text-blush-300"
                             >
                               <Sparkles size={12} aria-hidden />
@@ -3223,7 +3231,12 @@ export default function SuppliersPage() {
                       <article
                         key={s.id}
                         data-supplier-id={s.id}
-                        className={`card !p-0 relative flex h-full flex-col overflow-hidden ${
+                        onClick={openEdit}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && e.target === e.currentTarget) openEdit();
+                        }}
+                        tabIndex={0}
+                        className={`card group !p-0 relative flex h-full flex-col cursor-pointer overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-700 focus-visible:ring-offset-1 ${
                           isPicked ? "border-2 border-sage-500 dark:border-sage-400/60" : ""
                         } ${isHighlighted ? "ring-2 ring-blush-400 ring-offset-2" : ""}`}
                       >
@@ -3245,7 +3258,10 @@ export default function SuppliersPage() {
                               </span>
                             </div>
                           )}
-                          <div className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-xl bg-paper-50/95 px-1 py-1 backdrop-blur-sm dark:bg-umber-800/90">
+                          <div
+                            className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-xl bg-paper-50/95 px-1 py-1 backdrop-blur-sm dark:bg-umber-800/90"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <label
                               className={`inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-500 transition hover:bg-paper-200 hover:text-sage-700 sm:h-6 sm:w-6 dark:text-umber-300 dark:hover:bg-umber-700 dark:hover:text-sage-300 ${
                                 diyPhotoBusy !== null ? "pointer-events-none opacity-60" : ""
@@ -3328,7 +3344,10 @@ export default function SuppliersPage() {
                           {match && (
                             <button
                               type="button"
-                              onClick={() => repairDuplicate(s)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                repairDuplicate(s);
+                              }}
                               className="mt-auto flex w-full items-center gap-2 rounded-xl border border-blush-300 bg-blush-50 px-3 py-2 text-left text-xs text-blush-800 transition hover:border-blush-500 dark:border-blush-400/40 dark:bg-blush-400/15 dark:text-blush-200"
                             >
                               <Sparkles size={13} className="shrink-0" aria-hidden />
