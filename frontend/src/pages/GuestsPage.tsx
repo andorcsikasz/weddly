@@ -1465,67 +1465,87 @@ export default function GuestsPage() {
             yet, so the toolbar would only repeat it with less to say. */}
         {!listEmpty && (
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            {/* Icon-only segmented group: collapsed to icons, each expands its
+            <div className="flex flex-col items-start gap-1 self-start">
+              {/* Icon-only segmented group: collapsed to icons, each expands its
               label on hover (max-width + opacity transition) and surfaces a
               native tooltip via title. Keeps the toolbar compact while the
               primary "Add" CTA stays full beside it. */}
-            <div
-              data-tour-target="guests-tools"
-              className="inline-flex items-stretch divide-x divide-ink-300 overflow-hidden rounded-lg border border-ink-700 dark:divide-umber-600 dark:border-paper-100"
-            >
-              <button
-                type="button"
-                className={GUEST_TOOL_BTN}
-                onClick={() => downloadCsvTemplate(locale)}
-                title={t("guests.download_template_hint")}
-                aria-label={t("guests.download_template")}
+              <div
+                data-tour-target="guests-tools"
+                className="inline-flex items-stretch divide-x divide-ink-300 overflow-hidden rounded-lg border border-ink-700 dark:divide-umber-600 dark:border-paper-100"
               >
-                <Download size={16} aria-hidden />
-                <span className={GUEST_TOOL_LABEL}>{t("guests.download_template")}</span>
-              </button>
-              <label
-                className={`${GUEST_TOOL_BTN} cursor-pointer`}
-                title={t("guests.import_csv_hint")}
-                aria-label={t("guests.import_csv")}
-              >
-                <Upload size={16} aria-hidden />
-                <span className={GUEST_TOOL_LABEL}>{t("guests.import_csv")}</span>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) onImport(f);
-                    e.target.value = "";
-                  }}
-                  disabled={importing}
-                />
-              </label>
-              <button
-                type="button"
-                className={GUEST_TOOL_BTN_MEAL}
-                onClick={() => setMealsOpen(true)}
-                title={t("guests.meals_hint")}
-                aria-label={t("guests.meals_button")}
-              >
-                <Utensils size={16} aria-hidden />
-                <span className={GUEST_TOOL_LABEL}>{t("guests.meals_button")}</span>
-              </button>
-              <button
-                type="button"
-                className={GUEST_TOOL_BTN}
-                onClick={openInvites}
-                title={t("guests.invite_send_hint")}
-                aria-label={t("guests.invite_send")}
-              >
-                <Send size={16} aria-hidden />
-                <span className={GUEST_TOOL_LABEL}>
-                  {inviteBreakdown.eligible.length > 0
-                    ? t("guests.invite_send_count", { count: inviteBreakdown.eligible.length })
-                    : t("guests.invite_send")}
-                </span>
-              </button>
+                {/* In the invited lens the template becomes a link under the
+                  import (below the group) instead of a third icon. */}
+                {!invitedFilter && (
+                  <button
+                    type="button"
+                    className={GUEST_TOOL_BTN}
+                    onClick={() => downloadCsvTemplate(locale)}
+                    title={t("guests.download_template_hint")}
+                    aria-label={t("guests.download_template")}
+                  >
+                    <Download size={16} aria-hidden />
+                    <span className={GUEST_TOOL_LABEL}>{t("guests.download_template")}</span>
+                  </button>
+                )}
+                <label
+                  className={`${GUEST_TOOL_BTN} cursor-pointer`}
+                  title={t("guests.import_csv_hint")}
+                  aria-label={t("guests.import_csv")}
+                >
+                  <Upload size={16} aria-hidden />
+                  <span className={GUEST_TOOL_LABEL}>{t("guests.import_csv")}</span>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) onImport(f);
+                      e.target.value = "";
+                    }}
+                    disabled={importing}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={GUEST_TOOL_BTN_MEAL}
+                  onClick={() => setMealsOpen(true)}
+                  title={t("guests.meals_hint")}
+                  aria-label={t("guests.meals_button")}
+                >
+                  <Utensils size={16} aria-hidden />
+                  <span className={GUEST_TOOL_LABEL}>{t("guests.meals_button")}</span>
+                </button>
+                {/* Hidden in the invited lens: the invitations center is already
+                  on screen there, and each guest row has its own invite toggle. */}
+                {!invitedFilter && (
+                  <button
+                    type="button"
+                    className={GUEST_TOOL_BTN}
+                    onClick={openInvites}
+                    title={t("guests.invite_send_hint")}
+                    aria-label={t("guests.invite_send")}
+                  >
+                    <Send size={16} aria-hidden />
+                    <span className={GUEST_TOOL_LABEL}>
+                      {inviteBreakdown.eligible.length > 0
+                        ? t("guests.invite_send_count", { count: inviteBreakdown.eligible.length })
+                        : t("guests.invite_send")}
+                    </span>
+                  </button>
+                )}
+              </div>
+              {invitedFilter && (
+                <button
+                  type="button"
+                  onClick={() => downloadCsvTemplate(locale)}
+                  title={t("guests.download_template_hint")}
+                  className="px-1 text-sm text-ink-600 underline underline-offset-[0.2em] transition-colors hover:text-ink-900 dark:text-umber-300 dark:hover:text-paper-100"
+                >
+                  {t("guests.download_template")}
+                </button>
+              )}
             </div>
             <button
               type="button"
