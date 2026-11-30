@@ -800,7 +800,7 @@ export function CostPlanningCard({
        *
        *  The lock occupied layout width even while invisible, so making it
        *  permanent costs no shift in where the number sits. */}
-      <div className="mt-3 text-center sm:-mt-3">
+      <div className="relative mt-3 text-center sm:-mt-3">
         <div className="inline-flex items-center gap-2 px-2 py-0.5">
           {/* Tap the number to type it. Typing saves on Enter or blur, not per
            *  keystroke, and Escape puts the old value back, so a stray tap or a
@@ -815,7 +815,7 @@ export function CostPlanningCard({
           />
           {guestListCount !== null && guestListCount > 0 && guestListCount !== count && (
             <span
-              className="self-start text-xs font-medium tabular-nums text-ink-400 dark:text-umber-400"
+              className="absolute right-0 top-0 text-xs font-medium tabular-nums text-ink-400 dark:text-umber-400"
               title={t("budget.cost_planning_guest_list_aria", {
                 count: formatNumber(guestListCount, locale),
               })}
