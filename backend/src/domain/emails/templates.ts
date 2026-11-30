@@ -226,6 +226,9 @@ export interface RsvpThanksForGuestPayload {
   /** Stable per couple: a re-sent invite replaces the same calendar entry.
    *  The invite is only attached when this and `weddingDate` are both set. */
   calendarUid?: string | null;
+  /** The published guest website (`/w/<slug>`), linked from the calendar
+   *  entry. Null while the couple has not published it. */
+  websiteUrl?: string | null;
 }
 export interface GuestPhotosReadyPayload {
   /** "Mia & Lucas", used in the subject + body. */
@@ -6029,7 +6032,9 @@ function rsvpCalendarAttachments(
       description: isHu
         ? `Válaszod a meghívóra: igen. Módosítás: ${p.rsvpPageUrl}`
         : `Your RSVP: yes. Change it any time: ${p.rsvpPageUrl}`,
-      url: p.rsvpPageUrl,
+      // The wedding website is what a guest comes back to on the day; the RSVP
+      // page is only the fallback while the site is not published.
+      url: p.websiteUrl ?? p.rsvpPageUrl,
     }),
   ];
 }

@@ -156,6 +156,80 @@ function foldLabel(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
+// Beats that happen around the guests rather than for them. Matched on the
+// accent-folded label, in the languages the app ships. A label that matches
+// neither list is treated as guest-facing, because hiding a real moment is the
+// worse mistake.
+const TECHNICAL_WORDS = [
+  "technik",
+  "technical",
+  "setup",
+  "set up",
+  "sound",
+  "hangcheck",
+  "hangteszt",
+  "berendez",
+  "elokeszit",
+  "előkészít",
+  "installation",
+  "aufbau",
+  "technisch",
+  "montaz",
+  "montáž",
+  "tehnick",
+  "tehnič",
+  "montaje",
+  "tecnic",
+  "load in",
+  "load-in",
+  "beallit",
+  "beállít",
+];
+const CLOSING_WORDS = [
+  "takarit",
+  "takarít",
+  "clean",
+  "pakol",
+  "lebont",
+  "load out",
+  "load-out",
+  "breakdown",
+  "tear down",
+  "abbau",
+  "aufrau",
+  "ciscen",
+  "čišćen",
+  "pospremanje",
+  "limpieza",
+  "recogid",
+  "pack up",
+  "packing",
+];
+
+function isBeatOfKind(label: string, words: readonly string[]): boolean {
+  const folded = foldLabel(label);
+  return words.some((w) => folded.includes(foldLabel(w)));
+}
+
+/** The part of the day a guest sees: the same beats the run sheet holds,
+ *  minus the technical ones (setup, sound checks, load-in) and everything from
+ *  the first closing beat onwards (clean-up, load-out). A beat the couple
+ *  flagged as a key moment is their explicit choice and always stays.
+ *
+ *  Applied on the server before any guest-facing payload is built, so the
+ *  guest site and the guest portal cannot disagree about what the day is. */
+export function guestTimeline<T extends KeyMomentCandidate>(entries: T[]): T[] {
+  const byTime = [...entries].sort((a, b) => a.starts_at_minutes - b.starts_at_minutes);
+  const closingAt = byTime.find(
+    (e) => !e.is_key_moment && isBeatOfKind(e.label, CLOSING_WORDS),
+  )?.starts_at_minutes;
+  return byTime.filter((e) => {
+    if (e.is_key_moment) return true;
+    if (closingAt !== undefined && e.starts_at_minutes >= closingAt) return false;
+    return !isBeatOfKind(e.label, TECHNICAL_WORDS);
+  });
+}
+
 /** Pick the day's headline beats for the public site, capped at
  *  `MAX_KEY_MOMENTS` and time-ordered. If the couple flagged any entries as key
  *  moments, those win verbatim. Otherwise fall back to the default

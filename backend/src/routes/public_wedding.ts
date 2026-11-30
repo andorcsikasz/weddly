@@ -47,6 +47,7 @@ import { db, now } from "../db";
 import { type CoupleRow, coupleGuestLocale, parseDesignJson } from "../domain/couples";
 import { recordGrowthEventFromRequest } from "../domain/growth_events";
 import { listScheduleEvents } from "../domain/schedule";
+import { guestTimeline } from "@shared/schedule";
 import {
   getContributorsForItem,
   getWishlistItemScoped,
@@ -239,15 +240,17 @@ function handleGetWeddingWebsite(ctx: Ctx): Response {
     };
   }
 
-  const schedule: PublicWeddingScheduleEntry[] = listScheduleEvents(couple.id).map((e) => ({
-    id: e.id,
-    label: e.label,
-    starts_at_minutes: e.starts_at_minutes,
-    duration_minutes: e.duration_minutes,
-    location: e.location,
-    notes: e.notes,
-    is_key_moment: e.is_key_moment,
-  }));
+  const schedule: PublicWeddingScheduleEntry[] = guestTimeline(listScheduleEvents(couple.id)).map(
+    (e) => ({
+      id: e.id,
+      label: e.label,
+      starts_at_minutes: e.starts_at_minutes,
+      duration_minutes: e.duration_minutes,
+      location: e.location,
+      notes: e.notes,
+      is_key_moment: e.is_key_moment,
+    }),
+  );
 
   // Funnel event — every successful fetch counts. We split by tier so
   // the dashboard can distinguish "wedding-site view" from "gated
@@ -309,7 +312,7 @@ function handleLegacyGuestPortal(ctx: Ctx): Response {
     household_id: householdRow.id,
   });
 
-  const schedule = listScheduleEvents(couple.id).map((e) => ({
+  const schedule = guestTimeline(listScheduleEvents(couple.id)).map((e) => ({
     id: e.id,
     label: e.label,
     starts_at_minutes: e.starts_at_minutes,

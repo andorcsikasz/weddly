@@ -462,6 +462,8 @@ function notifyGuests(couple: CoupleRow, members: GuestRow[]) {
   // One UID per couple: the calendar entry a guest already added is updated
   // by a later "yes", not duplicated.
   const calendarUid = `wedding-${couple.id}@tryweddly.com`;
+  const websiteUrl =
+    couple.is_public === 1 && couple.slug ? `${CONFIG.frontendBaseUrl}/w/${couple.slug}` : null;
   // Dedup by email — one thank-you per unique inbox so a family sharing a
   // single Gmail doesn't get N copies.
   const emailed = new Set<string>();
@@ -480,6 +482,7 @@ function notifyGuests(couple: CoupleRow, members: GuestRow[]) {
         rsvpPageUrl,
         location,
         calendarUid,
+        websiteUrl,
       },
       {
         user: null,

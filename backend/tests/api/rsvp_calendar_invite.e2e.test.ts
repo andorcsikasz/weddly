@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { buildAllDayInvite, escapeIcsText, foldIcsLine } from "../../src/lib/calendar_invite";
 import { buildResendPayload } from "../../src/lib/mailer";
 import { buildEmail } from "../../src/domain/emails/templates";
+import { guestTimeline } from "@shared/schedule";
 import type { RsvpThanksForGuestPayload } from "../../src/domain/emails/templates";
 
 const BASE_INVITE = {
@@ -154,5 +155,72 @@ describe("rsvp_thanks_for_guest calendar invite", () => {
     const ics = Buffer.from(built.attachments![0]!.contentBase64, "base64").toString("utf8");
     expect(ics).toContain("DTSTART;VALUE=DATE:20270612");
     expect(ics).not.toContain("LOCATION:");
+  });
+});
+
+describe("calendar entry links the guest website", () => {
+  const base: RsvpThanksForGuestPayload = {
+    coupleDisplayName: "Mia & Lucas",
+    weddingDate: "2027-06-12",
+    rsvpStatus: "yes",
+    rsvpPageUrl: "https://tryweddly.test/rsvp/abc",
+    calendarUid: "wedding-7@tryweddly.com",
+  };
+  const ctx = { recipientName: "Anna", recipientLocale: "en" as const };
+  const icsOf = (p: RsvpThanksForGuestPayload) =>
+    Buffer.from(
+      buildEmail("rsvp_thanks_for_guest", p, ctx).attachments![0]!.contentBase64,
+      "base64",
+    ).toString("utf8");
+
+  test("URL is the guest site when it is published", () => {
+    const ics = icsOf({ ...base, websiteUrl: "https://tryweddly.test/w/mia-lucas" });
+    expect(ics).toContain("URL:https://tryweddly.test/w/mia-lucas");
+  });
+
+  test("falls back to the RSVP page while the site is unpublished", () => {
+    const ics = icsOf({ ...base, websiteUrl: null });
+    expect(ics).toContain("URL:https://tryweddly.test/rsvp/abc");
+  });
+});
+
+describe("guestTimeline", () => {
+  const beat = (label: string, t: number, key = false) => ({
+    label,
+    starts_at_minutes: t,
+    is_key_moment: key,
+  });
+
+  test("drops technical beats, which are never guest-facing", () => {
+    const out = guestTimeline([
+      beat("Sound check", 600),
+      beat("Vendégek érkezése", 900),
+      beat("Szertartás", 1000),
+    ]).map((e) => e.label);
+    expect(out).toEqual(["Vendégek érkezése", "Szertartás"]);
+  });
+
+  test("drops everything from the first closing beat onwards", () => {
+    const out = guestTimeline([
+      beat("Ceremony", 1000),
+      beat("First dance", 1200),
+      beat("Vendor load-out", 1380),
+      beat("After-party", 1400),
+    ]).map((e) => e.label);
+    expect(out).toEqual(["Ceremony", "First dance"]);
+  });
+
+  test("a couple's flagged key moment stays even when it looks technical", () => {
+    const out = guestTimeline([beat("Sound check", 600, true), beat("Ceremony", 1000)]).map(
+      (e) => e.label,
+    );
+    expect(out).toEqual(["Sound check", "Ceremony"]);
+  });
+
+  test("a label matching neither list is kept, since hiding a real moment is worse", () => {
+    const out = guestTimeline([beat("Bride gets ready", 800), beat("Dinner", 1200)]).map(
+      (e) => e.label,
+    );
+    expect(out).toEqual(["Bride gets ready", "Dinner"]);
   });
 });
