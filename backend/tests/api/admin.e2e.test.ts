@@ -2168,8 +2168,9 @@ describe("admin analytics", () => {
     expect(r.data.planned_per_head.avg).toBe(0);
     expect(r.data.actual_per_head.count).toBe(0);
     expect(r.data.actual_per_head.avg).toBe(0);
-    // Per-category scaffold always returns the full 15-row table even when empty.
-    expect(r.data.per_category.length).toBe(15);
+    // Per-category scaffold always returns the full 16-row table even when empty
+    // (one row per BudgetCategory, accommodation included).
+    expect(r.data.per_category.length).toBe(16);
     for (const c of r.data.per_category) {
       expect(c.couples_with_data).toBe(0);
       expect(c.avg_planned).toBe(0);
