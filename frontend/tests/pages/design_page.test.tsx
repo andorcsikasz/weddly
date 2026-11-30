@@ -9,7 +9,7 @@
 // property, that most of those controls are NOT on screen until asked for.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { DEFAULT_DESIGN } from "@shared/design";
 import { _preloadHuForTests, I18nProvider } from "@/lib/i18n";
@@ -107,6 +107,9 @@ describe("<DesignPage> smoke (/app/design/website)", () => {
       expect(container.querySelector("[data-website-intro]")).not.toBeNull();
     });
     expect(screen.queryByText("Finomhangolás")).toBeNull();
+    // The intro listens for Escape from a passive effect. Flush it before the
+    // key press, or a slow run can fire Escape before the listener exists.
+    await act(async () => {});
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => {
       expect(screen.getByText("Finomhangolás")).toBeInTheDocument();
