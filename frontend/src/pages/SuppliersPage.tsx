@@ -8,12 +8,7 @@
 
 import { countryName } from "@shared/country_list";
 import type { CoupleSupplier } from "@shared/couple_suppliers";
-import {
-  NOT_NEEDED_PICK,
-  SELF_ORGANIZED_PICK,
-  countRealPicks,
-  isSentinelPick,
-} from "@shared/picks";
+import { NOT_NEEDED_PICK, SELF_ORGANIZED_PICK, isSentinelPick } from "@shared/picks";
 import type {
   DirectorySupplier,
   SupplierCategory,
@@ -1564,6 +1559,20 @@ export default function SuppliersPage() {
     return Math.max(5, Math.ceil(min / 5) * 5);
   }, [cityFilter, scopedItems, gazetteerReady, geoResolved]);
 
+  // The "picked" view is every card the couple chose or made themselves: a
+  // category pick (a real supplier, not the "self-organised" / "not needed"
+  // sentinels) AND every self-created vendor, whether or not it holds a
+  // category slot. A bound row is keyed by its LISTING id, the same id its
+  // pick carries, so the two sources collapse to one card.
+  const pickedCardKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const v of Object.values(selection)) {
+      if (v && !isSentinelPick(v)) keys.add(v);
+    }
+    for (const s of coupleSuppliers) keys.add(s.listing_id ?? s.id);
+    return keys;
+  }, [selection, coupleSuppliers]);
+
   // Items after all the non-category filters (city, saved, price, guests,
   // free-text). Used twice: as the base for the displayed list AND to compute
   // counts for the chain steps + sub-category pills — pills show "how many
@@ -1591,10 +1600,7 @@ export default function SuppliersPage() {
     }
     if (showSavedOnly) dir = dir.filter((s) => saved.has(s.id));
     if (showVerifiedOnly) dir = dir.filter((s) => s.source === "claimed");
-    if (showPickedOnly) {
-      const pickedIds = new Set(Object.values(selection));
-      dir = dir.filter((s) => pickedIds.has(s.id));
-    }
+    if (showPickedOnly) dir = dir.filter((s) => pickedCardKeys.has(s.id));
     if (priceBand !== null) {
       // Exact-match: only suppliers whose declared band equals the picked
       // value. Suppliers without a declared price band pass through so
@@ -1666,11 +1672,6 @@ export default function SuppliersPage() {
     // vanish from their own list.
     const loadedIds = new Set(items.map((it) => it.id));
     mine = mine.filter((s) => !(s.listing_id && loadedIds.has(s.listing_id)));
-    if (showPickedOnly) {
-      const pickedIds = new Set(Object.values(selection));
-      // A bound row's pick points at its LISTING, not at the row id.
-      mine = mine.filter((s) => pickedIds.has(s.listing_id ?? s.id));
-    }
     if (q) {
       // Match the fields the couple's own card actually shows: name, the
       // category as its translated label, city, address and notes. Name +
@@ -1692,7 +1693,7 @@ export default function SuppliersPage() {
     showVerifiedOnly,
     saved,
     showPickedOnly,
-    selection,
+    pickedCardKeys,
     priceBand,
     guestsFilter,
     seatsMinFilter,
@@ -2005,7 +2006,8 @@ export default function SuppliersPage() {
 
   // The "választottak" (picked) filter badge counts chosen vendors only — a
   // "nem kell" mark resolves its category but is not a pick, so it's excluded.
-  const pickedCount = useMemo(() => countRealPicks(selection), [selection]);
+  // The badge counts the same cards the picked view shows (see pickedCardKeys).
+  const pickedCount = pickedCardKeys.size;
 
   /** A marker chip is on, the couple HAS marked something, and the grid under
    *  it is still empty: every card they marked was taken by one of the other
