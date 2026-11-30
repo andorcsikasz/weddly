@@ -54,6 +54,7 @@ import {
   CostPlanningCard,
   CUSTOM_ICON_CHOICES,
   PER_GUEST_CATEGORIES,
+  PLANNING_OVER_SHARE,
   resolveCustomIcon,
 } from "../components/CostPlanningCard";
 import { CurrencySelect } from "../components/CurrencySelect";
@@ -1245,6 +1246,10 @@ export default function BudgetPage() {
     () => lines.some((l) => l.planned_huf > 0 || l.actual_huf > 0 || l.paid_huf > 0),
     [lines],
   );
+  const planningClosed = couple?.planning_closed ?? false;
+  const reachedPlanningOver =
+    tableTotals.planned > 0 && tableTotals.actual >= tableTotals.planned * PLANNING_OVER_SHARE;
+  const actualPrimary = planningClosed || reachedPlanningOver;
 
   /** Record a supplier installment as paid straight from the payments panel.
    *  The server recomputes the mirrored budget line's actual amount from the
@@ -1336,7 +1341,27 @@ export default function BudgetPage() {
           ref={linesHeadRef}
           className="sticky top-[69px] z-20 bg-paper-100 pb-3 pt-2 dark:bg-umber-900"
         >
-          <h2 className="font-grotesk tracking-tight leading-tight">{t("budget.lines_title")}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-grotesk tracking-tight leading-tight">{t("budget.lines_title")}</h2>
+            {reachedPlanningOver && !planningClosed && (
+              <button
+                type="button"
+                onClick={() => void togglePlanningClosed(true)}
+                className="inline-flex min-h-11 items-center rounded-full border border-ink-300 px-3 text-xs font-medium text-ink-800 transition hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 sm:min-h-9 dark:border-umber-600 dark:text-paper-100 dark:hover:bg-umber-700 dark:focus-visible:ring-paper-50"
+              >
+                {t("budget.declare_planning_over")}
+              </button>
+            )}
+            {planningClosed && (
+              <button
+                type="button"
+                onClick={() => void togglePlanningClosed(false)}
+                className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 sm:min-h-9 dark:text-umber-300 dark:hover:text-paper-100"
+              >
+                {t("budget.reopen_planning")}
+              </button>
+            )}
+          </div>
           {/* Before a single amount exists, the table is fifteen zero rows and
               "edit each line" is advice about nothing. Say where the numbers
               come from instead — the sliders above are the only edit surface
@@ -1622,6 +1647,8 @@ export default function BudgetPage() {
                           readOnly={!editable}
                           dataKey="planned"
                           ariaLabel={t("budget.planned")}
+                          compact={actualPrimary}
+                          muted={actualPrimary}
                         />
                       </td>
                       <td className="px-4 py-2 align-middle">
@@ -4277,6 +4304,7 @@ function HufInput({
   ariaLabel,
   copySource,
   compact = false,
+  muted = false,
 }: {
   value: number;
   /** Resolving to `false` means the write failed and the caller has already
@@ -4294,6 +4322,8 @@ function HufInput({
   /** Sub-item rows: a smaller field so the nested amounts read as detail
    *  under their category. The mobile 16px floor in index.css still applies. */
   compact?: boolean;
+  /** Secondary figure: drawn in the quiet ink, so the primary one reads first. */
+  muted?: boolean;
 }) {
   // Amounts group in the READER's locale ("1,500,000" in EN, "1.500.000" in ES,
   // "1 500 000" in HU). This was pinned to "hu" while the card around it was
@@ -4464,7 +4494,7 @@ function HufInput({
         aria-label={ariaLabel}
         className={`input ${compact ? "h-7 text-xs" : "h-9 text-sm"} min-h-0 py-1 text-center tabular-nums ${
           error ? "input-invalid" : ""
-        } ${showCopyButton ? "pr-7" : ""} ${readOnly ? "cursor-not-allowed bg-paper-100 text-ink-500 dark:bg-umber-700/60 dark:text-umber-300" : ""} ${zeroPlanned ? "text-ink-400 dark:text-umber-400" : ""}`}
+        } ${showCopyButton ? "pr-7" : ""} ${readOnly ? "cursor-not-allowed bg-paper-100 text-ink-500 dark:bg-umber-700/60 dark:text-umber-300" : ""} ${zeroPlanned ? "text-ink-400 dark:text-umber-400" : ""} ${muted ? "text-ink-500 dark:text-umber-300" : ""}`}
         value={draft}
         onChange={onChange}
         onFocus={onFocus}

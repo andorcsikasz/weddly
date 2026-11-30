@@ -2158,7 +2158,7 @@ function AddCustomRow({
  *  the affordance is discoverable without dominating the layout. */
 /** Share of the plan that actual spend must reach before the couple is offered
  *  "declare planning over". */
-const PLANNING_OVER_SHARE = 0.8;
+export const PLANNING_OVER_SHARE = 0.8;
 
 /** Upper limit for a typed headcount, same ceiling the bounds inputs use. */
 const HEADCOUNT_MAX = 2000;
