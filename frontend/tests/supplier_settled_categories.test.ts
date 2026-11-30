@@ -66,17 +66,28 @@ describe("collapseSettledCategories", () => {
     expect(out.map((s) => s.id)).toEqual(["venue-a", "photo-a"]);
   });
 
-  test("a vendor the couple added themselves collapses its category too", () => {
+  test("a vendor the couple added themselves stays visible beside the pick", () => {
+    // Owner direction: a second business the couple typed in, in a category they
+    // already settled, must show next to the pick rather than vanish behind it.
     const other: SettledCandidate = { id: "cat-a", source: "curated", category: "catering" };
-    const out = collapseSettledCategories([other, ownCatering], { catering: "diy-1" });
-    expect(out.map((s) => s.id)).toEqual(["diy-1"]);
+    const out = collapseSettledCategories([other, ownCatering], { catering: "cat-a" });
+    expect(out.map((s) => s.id)).toEqual(["cat-a", "diy-1"]);
   });
 
-  test("a bound private row keeps its category collapsed under the listing id", () => {
+  test("a bound private row stays visible and the listing pick still collapses the rest", () => {
     // The page draws the LISTING's card for a bound row, so the pick points at
-    // the listing. Matching on the row id would leave the category uncollapsed.
+    // the listing. The bound row is the couple's own entry and stays visible.
     const out = collapseSettledCategories([venueA, venueB, boundVenue], { venue: "venue-b" });
     expect(out.map((s) => s.id)).toEqual(["venue-b", "diy-2"]);
+  });
+
+  test("a self-created vendor survives a sentinel that empties its category", () => {
+    // "magam szervezem" with a DIY entry typed in anyway: the entry is the
+    // couple's own, so the sentinel must not hide it.
+    const out = collapseSettledCategories([photog, ownCatering], {
+      catering: NOT_NEEDED_PICK,
+    });
+    expect(out.map((s) => s.id)).toEqual(["photo-a", "diy-1"]);
   });
 
   test("nothing collapses with no picks at all", () => {

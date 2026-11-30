@@ -1033,10 +1033,14 @@ export function collapseSettledCategories<T extends SettledCandidate>(
     if (pickIdentityOf(s) === pick) settled.add(s.category);
   }
   if (settled.size === 0 && declined.size === 0) return [...rows];
+  // A vendor the couple created themselves is never collapsed away: they typed
+  // it in precisely because it is a second business in a trade they already
+  // have a pick in, and hiding it behind that pick reads as the entry vanishing.
   return rows.filter(
     (s) =>
-      !declined.has(s.category) &&
-      (!settled.has(s.category) || pickIdentityOf(s) === selection[s.category]),
+      s.source === "self" ||
+      (!declined.has(s.category) &&
+        (!settled.has(s.category) || pickIdentityOf(s) === selection[s.category])),
   );
 }
 
