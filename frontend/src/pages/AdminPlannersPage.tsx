@@ -874,7 +874,7 @@ function PlannerCard({
               aria-expanded={planMenuOpen}
               title={t("admin.planners.plan_change_hint")}
               aria-label={`${t("admin.planners.plan")}: ${t(`admin.planners.plan_${planner.planner_plan}`)}. ${t("admin.planners.plan_change_hint")}`}
-              className={`inline-flex min-w-[76px] select-none items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition active:scale-95 disabled:opacity-60 ${PLAN_STYLE[planner.planner_plan]}`}
+              className={`inline-flex min-w-[76px] select-none items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition active:scale-[0.97] disabled:opacity-60 ${PLAN_STYLE[planner.planner_plan]}`}
             >
               {busy ? (
                 <Loader2 size={13} className="animate-spin" />

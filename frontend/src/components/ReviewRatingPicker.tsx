@@ -45,7 +45,7 @@ export function ReviewRatingPicker({
             onMouseEnter={() => setHover(n)}
             onFocus={() => setHover(n)}
             onBlur={() => setHover(0)}
-            className="rounded-full p-1 leading-none transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 dark:focus-visible:ring-paper-100"
+            className="rounded-full p-1 leading-none transition-transform duration-150 hover:scale-110 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 dark:focus-visible:ring-paper-100"
           >
             <Star
               size={34}

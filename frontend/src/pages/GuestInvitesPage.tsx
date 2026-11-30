@@ -1007,7 +1007,7 @@ function ChannelChip({
       aria-label={`${guestName}: ${label}`}
       title={label}
       onClick={onToggle}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors active:scale-[0.97] ${
         active
           ? "border-sage-300 bg-sage-100 text-sage-700 dark:border-sage-400/40 dark:bg-sage-900/30 dark:text-sage-300"
           : "border-paper-300 bg-white text-umber-500 hover:border-umber-400 hover:text-umber-800 dark:border-umber-700 dark:bg-umber-900 dark:text-umber-400 dark:hover:border-umber-500 dark:hover:text-umber-100"

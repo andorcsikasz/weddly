@@ -4154,7 +4154,7 @@ function CollapseAllButton({
   return (
     <button
       type="button"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition-all hover:border-paper-400 hover:text-ink-900 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 dark:border-umber-700 dark:bg-umber-800 dark:text-paper-200 dark:hover:border-umber-600"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-paper-300 bg-white text-ink-600 transition-all hover:border-paper-400 hover:text-ink-900 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-400 dark:border-umber-700 dark:bg-umber-800 dark:text-paper-200 dark:hover:border-umber-600"
       onClick={() => onSetCollapsed(householdIds, !allCollapsed)}
       aria-label={label}
       title={label}
@@ -7079,7 +7079,7 @@ function GuestFilterBar({
   const sortOptions: SortKey[] = ["default", "name", "added", "rsvp", "certainty", "group"];
   const chip = (on: boolean) =>
     [
-      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-[scale,background-color,color] duration-150 ease-out active:scale-[0.97] [touch-action:manipulation]",
+      "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-[scale,background-color,color] duration-150 ease-out active:scale-[0.97] sm:min-h-0 [touch-action:manipulation]",
       on
         ? "bg-umber-900 text-paper-50 dark:bg-paper-100 dark:text-umber-900"
         : "bg-paper-100 text-ink-700 ring-1 ring-paper-200 hover:bg-paper-200 dark:bg-umber-800 dark:text-paper-100 dark:ring-umber-700 dark:hover:bg-umber-700",
@@ -7089,7 +7089,7 @@ function GuestFilterBar({
   // other chip, so the colour marks what is on rather than painting the row.
   const groupChip = (g: GuestGroupTag, on: boolean) =>
     on
-      ? `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-all active:scale-95 ${GROUP_TAG_TONE_ACTIVE[g]}`
+      ? `inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-[scale,background-color,color] duration-150 ease-out active:scale-[0.97] sm:min-h-0 [touch-action:manipulation] ${GROUP_TAG_TONE_ACTIVE[g]}`
       : chip(false);
   const hasActive = activeFilterCount > 0 || householdView;
 

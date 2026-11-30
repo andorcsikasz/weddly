@@ -748,7 +748,7 @@ export function ComposeDialog({
               type="button"
               aria-pressed={tplActive === key}
               onClick={() => void applyTemplate(key)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-sm transition active:scale-95 ${
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm transition active:scale-[0.97] ${
                 tplActive === key
                   ? "bg-ink-900 text-paper-50 dark:bg-paper-100 dark:text-ink-900"
                   : "bg-paper-100 text-ink-800 hover:bg-paper-200 dark:bg-umber-700/60 dark:text-umber-100 dark:hover:bg-umber-700"

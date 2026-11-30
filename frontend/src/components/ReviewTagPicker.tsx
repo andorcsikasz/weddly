@@ -13,7 +13,7 @@ import { reviewTagLabel } from "../lib/reviewTags";
 // is a statement the couple is making, so it reads as filled-in ink rather
 // than as a tinted accent.
 const chipCls = (on: boolean) =>
-  `rounded-full px-3.5 py-1.5 text-sm transition active:scale-95 ${
+  `rounded-full px-3.5 py-1.5 text-sm transition active:scale-[0.97] ${
     on
       ? "bg-ink-900 text-paper-50 dark:bg-paper-100 dark:text-ink-900"
       : "bg-paper-100 text-ink-800 hover:bg-paper-200 dark:bg-umber-700/60 dark:text-umber-100 dark:hover:bg-umber-700"

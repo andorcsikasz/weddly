@@ -2044,7 +2044,7 @@ export default function SeatingPage() {
         // Below md: stacked column — capped-height canvas on top (tap mode is
         // force-enabled on coarse pointers), editor card below at natural
         // height, page scrolls normally.
-        <div className="flex flex-col gap-4 md:h-[calc(100vh-196px)] md:flex-row">
+        <div className="flex flex-col gap-4 md:h-[calc(100dvh-196px)] md:flex-row">
           <div data-tour-target="seating-canvas" className="h-[52vh] min-w-0 md:h-auto md:flex-1">
             <SeatingMap
               tables={tables}
@@ -2114,7 +2114,7 @@ export default function SeatingPage() {
         // Full-height map + compact unassigned panel on the right. TableCard
         // grid appears below (scroll down) for the classic per-table view.
         <>
-          <div className="flex flex-col gap-4 md:h-[calc(100vh-200px)] md:flex-row">
+          <div className="flex flex-col gap-4 md:h-[calc(100dvh-200px)] md:flex-row">
             {/* Map: flex-1 so it takes all remaining width on md+; capped
               height stacked on phones (the TableCard grid below is the
               primary mobile assignment surface). */}
@@ -2294,7 +2294,7 @@ export default function SeatingPage() {
                 ) : (
                   <ul
                     className="space-y-2 overflow-y-auto overscroll-contain pl-1 pt-1.5"
-                    style={{ maxHeight: "calc(100vh - 320px)" }}
+                    style={{ maxHeight: "calc(100dvh - 320px)" }}
                   >
                     {partnerSlots.map((slot) =>
                       slot.guest ? (
@@ -3723,7 +3723,7 @@ function TableSeatPanel({
 
       <ol
         className="flex-1 space-y-1 overflow-y-auto overscroll-contain p-2"
-        style={{ maxHeight: "calc(100vh - 260px)" }}
+        style={{ maxHeight: "calc(100dvh - 260px)" }}
       >
         {Array.from({ length: table.seats }, (_, i) => {
           if (disabledSet.has(i)) return null;

@@ -330,7 +330,7 @@ export default function PlannerMessagesPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] overflow-hidden rounded-2xl border border-paper-300 bg-white shadow-soft dark:border-umber-700 dark:bg-umber-800 dark:shadow-none">
+    <div className="flex h-[calc(100dvh-8rem)] overflow-hidden rounded-2xl border border-paper-300 bg-white shadow-soft dark:border-umber-700 dark:bg-umber-800 dark:shadow-none">
       {/* Sidebar — 280px on desktop, full-width on mobile when no thread selected */}
       <div
         className={`${

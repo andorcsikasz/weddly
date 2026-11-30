@@ -2543,7 +2543,7 @@ export default function DesignPage() {
                         internally so the whole page stays reachable. The inner
                         wrapper is inert: the preview is a look-check, so its
                         links/buttons must not join the editor's tab order. */}
-                      <div className="lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
+                      <div className="lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto">
                         <div
                           inert
                           className={

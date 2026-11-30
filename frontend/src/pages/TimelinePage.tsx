@@ -473,7 +473,7 @@ function CountdownChip({ weddingDate }: { weddingDate: Date | null }) {
       onClick={celebrate}
       title={label}
       aria-label={label}
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-blush-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-500 focus-visible:ring-offset-2 active:scale-95 dark:hover:bg-blush-900/20"
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-blush-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blush-500 focus-visible:ring-offset-2 active:scale-[0.97] dark:hover:bg-blush-900/20"
     >
       {days > 0 ? (
         <>

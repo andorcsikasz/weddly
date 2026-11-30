@@ -1139,7 +1139,7 @@ export default function PlannerHomePage() {
 
       {/* RIGHT COLUMN — collapsible to the right edge on desktop; the
           collapse control lives on the rail card itself. */}
-      <div className="mt-6 min-w-0 lg:mt-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+      <div className="mt-6 min-w-0 lg:mt-0 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
         <PlannerDashRightRail
           tasks={tasks}
           clients={clients}

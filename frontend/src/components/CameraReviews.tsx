@@ -39,7 +39,7 @@ export function CameraReviews() {
             onClick={() => go(page - 1)}
             disabled={page === 0}
             aria-label={t("camera.reviews_prev")}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-paper-50/20 bg-paper-50/[0.06] text-paper-100 transition-[transform,opacity,background-color] duration-150 hover:bg-paper-50/[0.12] active:scale-95 disabled:opacity-30"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-paper-50/20 bg-paper-50/[0.06] text-paper-100 transition-[transform,opacity,background-color] duration-150 hover:bg-paper-50/[0.12] active:scale-[0.97] disabled:opacity-30"
           >
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
@@ -48,7 +48,7 @@ export function CameraReviews() {
             onClick={() => go(page + 1)}
             disabled={page === pageCount - 1}
             aria-label={t("camera.reviews_next")}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-paper-50/20 bg-paper-50/[0.06] text-paper-100 transition-[transform,opacity,background-color] duration-150 hover:bg-paper-50/[0.12] active:scale-95 disabled:opacity-30"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-paper-50/20 bg-paper-50/[0.06] text-paper-100 transition-[transform,opacity,background-color] duration-150 hover:bg-paper-50/[0.12] active:scale-[0.97] disabled:opacity-30"
           >
             <ChevronRight size={18} aria-hidden="true" />
           </button>
