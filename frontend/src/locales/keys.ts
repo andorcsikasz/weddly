@@ -6068,6 +6068,7 @@ export interface LocaleMessages {
     filter_group_rsvp: string;
     filter_group_side: string;
     filter_group_certainty: string;
+    filter_group_invited: string;
     filter_group_more: string;
     filter_invited_chip: string;
     filter_accommodation_chip: string;
@@ -6163,7 +6164,6 @@ export interface LocaleMessages {
     table_meal_unset: string;
     /** Dietary toggle-select placeholder: none vs "{count} selected". */
     table_dietary_none: string;
-    table_dietary_selected: string;
     table_sort_hint: string;
     table_household_placeholder: string;
     table_household_rename_hint: string;
@@ -6426,6 +6426,8 @@ export interface LocaleMessages {
     reopen_planning: string;
     empty_categories_show: string;
     empty_categories_hide: string;
+    split_hint: string;
+    planning_sealed: string;
     /** Declared-over only: hides the planned rails and figures. */
     hide_planning: string;
     /** Declared-over only: brings the planned rails and figures back. */
@@ -6822,6 +6824,18 @@ export interface LocaleMessages {
     room_name: string;
     room_name_placeholder: string;
     room_capacity_help: string;
+    who_pays: string;
+    payer_couple: string;
+    payer_guests: string;
+    payer_unit: string;
+    extras_title: string;
+    extra_early_checkin: string;
+    extra_late_checkout: string;
+    extra_breakfast: string;
+    extra_other: string;
+    extra_other_label: string;
+    extra_add: string;
+    extra_label_required: string;
     room_name_required: string;
     room_deleted: string;
     delete_room_title: string;

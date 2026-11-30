@@ -155,6 +155,32 @@ describe("planCategoryPaid", () => {
     const diy = { ...line(1, "venue", 300_000, 300_000), couple_supplier_id: "9" };
     expect(planCategoryPaid("venue", 100_000, [diy]).updates).toHaveLength(0);
   });
+
+  it("leaves the supplier's paid amount out of the manual rows' share", () => {
+    // The category figure is 200k, of which 150k is the supplier's paid
+    // instalments. Only the remaining 50k belongs to the manual row; writing 200k
+    // there would report 350k paid for a 200k category.
+    const supplier = {
+      ...line(1, "venue", 150_000, 150_000),
+      couple_supplier_id: "9",
+      paid_huf: 150_000,
+    };
+    const manual = line(2, "venue", 300_000, 200_000);
+    const plan = planCategoryPaid("venue", 200_000, [supplier, manual]);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.updates[0]?.id).toBe(2);
+    expect(plan.updates[0]?.paid_huf).toBe(50_000);
+  });
+
+  it("never sends the manual rows a negative share", () => {
+    const supplier = {
+      ...line(1, "venue", 150_000, 150_000),
+      couple_supplier_id: "9",
+      paid_huf: 150_000,
+    };
+    const manual = line(2, "venue", 300_000, 0);
+    expect(planCategoryPaid("venue", 100_000, [supplier, manual]).updates).toHaveLength(0);
+  });
 });
 
 describe("mergeLines", () => {

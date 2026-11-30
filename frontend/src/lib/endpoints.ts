@@ -2,7 +2,9 @@
 
 import type {
   Accommodation,
+  AccommodationExtra,
   AccommodationRoom,
+  UpsertAccommodationExtraInput,
   AdminCoupleView,
   AdminEmailEntry,
   AdminEmailListResponse,
@@ -1991,6 +1993,16 @@ export const accommodationApi = {
    *  specific-room placement — use `accommodationRoomApi.assign` for rooms. */
   assign: (body: { guest_id: number; accommodation_id: number | null }) =>
     apiFetch<{ ok: true }>("POST", "/api/accommodations/assign", body),
+};
+
+/** Logistics: who pays for an extra on a stay (early check-in, breakfast, ...). */
+export const accommodationExtraApi = {
+  list: () => apiFetch<{ extras: AccommodationExtra[] }>("GET", "/api/accommodation-extras"),
+  create: (body: UpsertAccommodationExtraInput) =>
+    apiFetch<{ extra: AccommodationExtra }>("POST", "/api/accommodation-extras", body),
+  update: (id: number, body: Partial<UpsertAccommodationExtraInput>) =>
+    apiFetch<{ extra: AccommodationExtra }>("PATCH", `/api/accommodation-extras/${id}`, body),
+  remove: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/accommodation-extras/${id}`),
 };
 
 /** Logistics: rooms within an accommodation. Optional subdivision — once an

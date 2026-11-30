@@ -17,7 +17,7 @@ import {
 } from "@shared/design";
 import type { CSSProperties } from "react";
 import type { Locale } from "@/lib/i18n";
-import { headingTreatmentCss } from "../ornaments";
+import { headingTreatmentCss, OrnamentDivider, OrnamentFrame } from "../ornaments";
 
 export function HeroProof({
   design,
@@ -67,33 +67,69 @@ export function HeroProof({
       style={{ backgroundColor: d.background }}
       aria-hidden
     >
-      {layout === "overlay" &&
-        (photoUrl ? (
-          <span className="relative h-full w-full">
-            {photo}
-            <span className="absolute inset-0 bg-black/25" />
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center">
-              <span style={{ ...nameCss, color: "white" }}>{name}</span>
-              <span className="uppercase tracking-[0.18em]" style={{ ...dateCss, color: "white" }}>
-                {date}
-              </span>
-            </span>
+      {layout === "overlay" && (
+        // Full-bleed photo under the names. With no photo yet the look still
+        // draws itself: a background-to-accent wash in oklch, so it never reads
+        // as an empty tile. The ornament frame and divider are the pack's own
+        // language, so the four overlay looks differ by more than their fonts.
+        <span className="relative h-full w-full">
+          {photoUrl ? (
+            <>
+              {photo}
+              <span
+                className="absolute inset-0"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(to top in oklch, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0) 68%)",
+                }}
+              />
+            </>
+          ) : (
+            <span
+              className="block h-full w-full"
+              style={{
+                backgroundImage: `linear-gradient(165deg in oklch, ${d.background}, ${d.accent})`,
+              }}
+            />
+          )}
+          <span
+            className="pointer-events-none absolute inset-1.5 border"
+            style={{
+              borderColor: photoUrl
+                ? "rgb(255 255 255 / 0.3)"
+                : "color-mix(in oklch, currentColor 22%, transparent)",
+              color: photoUrl ? "white" : d.text,
+            }}
+          />
+          <span
+            className="absolute inset-0 flex items-center justify-center"
+            style={{ color: photoUrl ? "rgb(255 255 255 / 0.75)" : d.accent }}
+          >
+            <OrnamentFrame slug={d.ornament} />
           </span>
-        ) : (
-          <span className="flex h-full flex-col items-center justify-center gap-1.5 px-2 text-center">
-            <span style={nameCss}>{name}</span>
-            <span className="uppercase tracking-[0.18em]" style={dateCss}>
+          <span
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3 text-center"
+            style={{ color: photoUrl ? "rgb(255 255 255 / 0.96)" : d.text }}
+          >
+            <span style={{ ...nameCss, color: "inherit" }}>{name}</span>
+            <OrnamentDivider
+              slug={d.ornament}
+              className="h-2 w-10"
+              style={{ color: photoUrl ? "rgb(255 255 255 / 0.7)" : d.accent }}
+            />
+            <span className="uppercase tracking-[0.18em]" style={{ ...dateCss, color: "inherit" }}>
               {date}
             </span>
           </span>
-        ))}
+        </span>
+      )}
 
       {layout === "split" && (
         <span className="grid h-full grid-cols-2">
           <span className="overflow-hidden">{photo}</span>
           <span className="flex flex-col items-center justify-center gap-1.5 px-1.5 text-center">
             <span style={{ ...nameCss, fontSize: 14 }}>{name}</span>
-            <span className="h-px w-5" style={{ backgroundColor: d.accent }} />
+            <OrnamentDivider slug={d.ornament} className="h-1.5 w-8" style={{ color: d.accent }} />
             <span style={dateCss}>{date}</span>
           </span>
         </span>

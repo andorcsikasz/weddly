@@ -61,6 +61,7 @@ import { CurrencySelect } from "../components/CurrencySelect";
 import { IncomeSection } from "../components/IncomeSection";
 
 import { PaymentsDuePanel } from "../components/PaymentsDuePanel";
+import { PaymentScheduleEditor } from "../components/DiyEntryModal";
 import { Dialog, useConfirm, useEntryPrompt, useToast } from "../components/ui";
 import { ApiError } from "../lib/api";
 import {
@@ -590,6 +591,57 @@ export default function BudgetPage() {
       handleSaveError(e, () => addCustomRow(label, plannedHuf, options, category));
     }
   }, []);
+
+  /** Adds a sub-item under a category. A category's own amount lives on its
+   *  holder line; once the couple starts splitting it, that amount moves into
+   *  a sub-item named after the category, so the category's figure is always
+   *  the sum of its sub-items and nothing is counted twice. The holder is
+   *  zeroed last, and a failed zero rolls the new sub-item back. */
+  async function addSubItem(
+    category: BudgetCategory,
+    label: string,
+    plannedHuf: number,
+    options?: { perGuest?: boolean; icon?: string | null },
+  ) {
+    const holder = linesRef.current.find(
+      (l) =>
+        l.category === category &&
+        isCategoryHolderLine(l, category) &&
+        !isSupplierManagedLine(l) &&
+        (l.planned_huf > 0 || l.actual_huf > 0 || l.paid_huf > 0),
+    );
+    if (holder) {
+      let created: BudgetLine | null = null;
+      try {
+        const r = await budgetApi.createLine({
+          category,
+          label: t(`budget.cat.${category}`),
+          planned_huf: holder.planned_huf,
+          actual_huf: holder.actual_huf,
+          paid_huf: holder.paid_huf,
+        });
+        created = r.line;
+        adoptRows([r.line], true);
+        const { result, latest } = await writes.run(`line:${holder.id}`, () =>
+          budgetApi.updateLine(
+            holder.id,
+            { planned_huf: 0, actual_huf: 0, paid_huf: 0 },
+            { ifMatch: ifMatchFor(holder) },
+          ),
+        );
+        adoptRows([result.line], latest);
+      } catch (e) {
+        if (created) {
+          const createdId = created.id;
+          await budgetApi.removeLine(createdId).catch(() => undefined);
+          setLines((prev) => prev.filter((l) => l.id !== createdId));
+        }
+        handleSaveError(e, () => void addSubItem(category, label, plannedHuf, options));
+        return;
+      }
+    }
+    await addCustomRow(label, plannedHuf, options, category);
+  }
 
   const setCustomRowPlanned = useCallback(async function setCustomRowPlanned(
     lineId: number,
@@ -1250,6 +1302,23 @@ export default function BudgetPage() {
   const reachedPlanningOver =
     tableTotals.planned > 0 && tableTotals.actual >= tableTotals.planned * PLANNING_OVER_SHARE;
   const actualPrimary = planningClosed || reachedPlanningOver;
+  // Declared over, the categories with nothing planned and nothing spent fold
+  // into one toggle row, so the table reads as the plan that is still live.
+  // The toggle brings them back; a reopened plan shows them all again.
+  const [showEmptyCategories, setShowEmptyCategories] = useState(false);
+  const isEmptyCategory = useCallback(
+    (cat: BudgetCategory) => {
+      if (cat === "honeymoon") return false;
+      const b = categoryBuckets.get(cat);
+      return (b?.planned ?? 0) === 0 && (b?.actual ?? 0) === 0;
+    },
+    [categoryBuckets],
+  );
+  const emptyCategoryCount = useMemo(
+    () => CATEGORIES.filter(isEmptyCategory).length,
+    [isEmptyCategory],
+  );
+  const foldEmptyCategories = planningClosed && !showEmptyCategories;
 
   /** Record a supplier installment as paid straight from the payments panel.
    *  The server recomputes the mirrored budget line's actual amount from the
@@ -1264,6 +1333,23 @@ export default function BudgetPage() {
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
     }
+  }
+
+  /** The supplier whose payment schedule is open from a budget row. Null when
+   *  the dialog is shut. */
+  const [scheduleSupplierId, setScheduleSupplierId] = useState<string | null>(null);
+  const scheduleSupplier = useMemo(
+    () => coupleSuppliers.find((s) => s.id === scheduleSupplierId) ?? null,
+    [coupleSuppliers, scheduleSupplierId],
+  );
+
+  /** A payment recorded or changed in the schedule. The server has already
+   *  moved the mirrored budget line's paid figure, so the supplier list takes
+   *  the returned copy and the budget is re-read in full. */
+  async function onScheduleChanged(updated: CoupleSupplier) {
+    setCoupleSuppliers((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    await refresh();
+    publish("budget:changed");
   }
 
   return (
@@ -1293,6 +1379,22 @@ export default function BudgetPage() {
         locale={locale}
         onMarkPaid={markInstallmentPaid}
       />
+
+      {scheduleSupplier && (
+        <Dialog
+          open
+          onClose={() => setScheduleSupplierId(null)}
+          role="dialog"
+          title={scheduleSupplier.name}
+          closeOnBackdrop
+        >
+          <PaymentScheduleEditor
+            supplier={scheduleSupplier}
+            currency={currency}
+            onChange={onScheduleChanged}
+          />
+        </Dialog>
+      )}
 
       <CostPlanningCard
         lines={lines}
@@ -1376,6 +1478,7 @@ export default function BudgetPage() {
             same setter + state as the desktop table. */}
         <div className="space-y-2 md:hidden">
           {CATEGORIES.map((cat) => {
+            if (foldEmptyCategories && isEmptyCategory(cat)) return null;
             if (cat === "honeymoon") {
               return (
                 <HoneymoonAggregateCard
@@ -1395,6 +1498,15 @@ export default function BudgetPage() {
             const editable = bucket?.editable ?? true;
             const canDelete = !isFrozen && linesForCat.length > 0 && editable;
             const isExpanded = expandedCategories.has(cat);
+            // Same split rule as the desktop row: two or more sub-items make the
+            // category's own figures the sum, so only the sub-items are typed.
+            const subLines = linesForCat.filter((l) => !isCategoryHolderLine(l, cat));
+            const holderHasAmount = linesForCat.some(
+              (l) =>
+                isCategoryHolderLine(l, cat) &&
+                (l.planned_huf > 0 || l.actual_huf > 0 || l.paid_huf > 0),
+            );
+            const splitIntoSubItems = subLines.length >= 2 && !holderHasAmount;
             return (
               <Fragment key={cat}>
                 <BudgetMobileCard
@@ -1406,8 +1518,11 @@ export default function BudgetPage() {
                   paid={bucket?.paid ?? 0}
                   currency={currency}
                   locale={locale}
-                  readOnlyPlanned={!editable}
-                  readOnlyActual={!editable}
+                  readOnlyPlanned={!editable || splitIntoSubItems}
+                  readOnlyActual={!editable || splitIntoSubItems}
+                  split={splitIntoSubItems}
+                  subCount={subLines.length}
+                  plannedMuted={actualPrimary}
                   canDelete={canDelete}
                   sources={bucket?.sources ?? []}
                   scope={`cat:${cat}`}
@@ -1426,7 +1541,7 @@ export default function BudgetPage() {
                  *  (it only cares about a BudgetLine id, not its category),
                  *  same as the desktop table's BudgetSubLineTr reuse. */}
                 {isExpanded &&
-                  linesForCat.map((line) => (
+                  subLines.map((line) => (
                     <BudgetMobileCustomCard
                       key={line.id}
                       line={line}
@@ -1450,14 +1565,35 @@ export default function BudgetPage() {
                       onPaidCommit={(v) => save(line, "paid_huf", v)}
                       onDocsChanged={reloadDocuments}
                       onPaymentsChanged={reloadPayments}
+                      onOpenSchedule={setScheduleSupplierId}
                       onDelete={() => removeLine(line.id)}
                       nested
                     />
                   ))}
+                {isExpanded &&
+                  subLines.length === 0 &&
+                  budgetSubcategorySuggestions(cat, t).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 px-1 pt-1">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-ink-400 dark:text-umber-400">
+                        {t("budget.subcategory_quick_add")}
+                      </span>
+                      {budgetSubcategorySuggestions(cat, t).map((s) => (
+                        <button
+                          key={s.slug}
+                          type="button"
+                          onClick={() => addSubItem(cat, s.label, 0, {})}
+                          aria-label={`${t("budget.subcategory_quick_add")} ${s.label}`}
+                          className="touch-hit inline-flex items-center gap-1 rounded-md border border-dashed border-paper-300 px-2 py-0.5 text-xs text-ink-500 transition hover:border-blush-300 hover:text-blush-700 dark:border-umber-700 dark:text-umber-300 dark:hover:border-blush-500 dark:hover:text-blush-300"
+                        >
+                          <Plus size={12} aria-hidden /> {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 {isExpanded && (
                   <AddCustomRowMobile
                     onAdd={(label, plannedHuf, options) =>
-                      addCustomRow(label, plannedHuf, options, cat)
+                      addSubItem(cat, label, plannedHuf, options)
                     }
                   />
                 )}
@@ -1488,9 +1624,26 @@ export default function BudgetPage() {
                 onPaidCommit={(v) => save(line, "paid_huf", v)}
                 onDocsChanged={reloadDocuments}
                 onPaymentsChanged={reloadPayments}
+                onOpenSchedule={setScheduleSupplierId}
                 onDelete={() => removeLine(line.id)}
               />
             ))}
+          {planningClosed && emptyCategoryCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowEmptyCategories((v) => !v)}
+              aria-expanded={showEmptyCategories}
+              className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 sm:min-h-9 dark:text-umber-300 dark:hover:text-paper-100"
+              style={{ touchAction: "manipulation" }}
+            >
+              {t(
+                showEmptyCategories
+                  ? "budget.empty_categories_hide"
+                  : "budget.empty_categories_show",
+                { count: emptyCategoryCount },
+              )}
+            </button>
+          )}
           <AddCustomRowMobile onAdd={addCustomRow} />
         </div>
 
@@ -1563,6 +1716,7 @@ export default function BudgetPage() {
             </thead>
             <tbody>
               {CATEGORIES.map((cat) => {
+                if (foldEmptyCategories && isEmptyCategory(cat)) return null;
                 if (cat === "honeymoon") {
                   // Honeymoon row stays read-only — its breakdown lives on
                   // /app/honeymoon. Render it at the same slot as the widget
@@ -1599,6 +1753,16 @@ export default function BudgetPage() {
                 // it in the drawer made the category read as one of its own
                 // subcategories.
                 const subLines = linesForCat.filter((l) => !isCategoryHolderLine(l, cat));
+                // Split into two or more sub-items: the category's own inputs
+                // become the sum, so only the sub-items are typed. A holder that
+                // still carries an amount (a category split before this rule)
+                // keeps the category editable so that amount can be moved.
+                const holderHasAmount = linesForCat.some(
+                  (l) =>
+                    isCategoryHolderLine(l, cat) &&
+                    (l.planned_huf > 0 || l.actual_huf > 0 || l.paid_huf > 0),
+                );
+                const splitIntoSubItems = subLines.length >= 2 && !holderHasAmount;
                 // Offer the defined subcategories (Fotó/Videó, …) as quick-add
                 // chips only while the drawer holds no real sub-items — once
                 // the couple has split the category, the promise is spent.
@@ -1639,12 +1803,18 @@ export default function BudgetPage() {
                           </button>
                           <CategoryCell category={cat} sources={bucket?.sources ?? []} />
                         </div>
+                        {splitIntoSubItems && (
+                          <p className="mt-0.5 pl-6 text-[11px] text-ink-400 dark:text-umber-400">
+                            {t("budget.split_hint", { count: subLines.length })}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-2 align-middle">
                         <HufInput
                           value={planned}
                           onCommit={(v) => setAggregatedPlanned(cat, v)}
-                          readOnly={!editable}
+                          readOnly={!editable || splitIntoSubItems}
+                          sum={splitIntoSubItems}
                           dataKey="planned"
                           ariaLabel={t("budget.planned")}
                           compact={actualPrimary}
@@ -1655,7 +1825,8 @@ export default function BudgetPage() {
                         <HufInput
                           value={actual}
                           onCommit={(v) => setAggregatedActual(cat, v)}
-                          readOnly={!editable}
+                          readOnly={!editable || splitIntoSubItems}
+                          sum={splitIntoSubItems}
                           dataKey="actual"
                           ariaLabel={t("budget.actual")}
                           copySource={planned}
@@ -1721,6 +1892,7 @@ export default function BudgetPage() {
                           onSave={save}
                           onDocsChanged={reloadDocuments}
                           onPaymentsChanged={reloadPayments}
+                          onOpenSchedule={setScheduleSupplierId}
                           onDelete={removeLine}
                           grip={subLineDrag.gripFor(line)}
                           dragging={subLineDrag.drag?.lineId === line.id}
@@ -1742,7 +1914,7 @@ export default function BudgetPage() {
                               <button
                                 key={s.slug}
                                 type="button"
-                                onClick={() => addCustomRow(s.label, 0, {}, cat)}
+                                onClick={() => addSubItem(cat, s.label, 0, {})}
                                 aria-label={`${t("budget.subcategory_quick_add")} ${s.label}`}
                                 className="inline-flex items-center gap-1 rounded-md border border-dashed border-paper-300 px-2 py-0.5 text-xs text-ink-500 transition hover:border-blush-300 hover:text-blush-700 dark:border-umber-700 dark:text-umber-300 dark:hover:border-blush-500 dark:hover:text-blush-300"
                               >
@@ -1756,7 +1928,7 @@ export default function BudgetPage() {
                     {isExpanded && (
                       <AddCustomRowTr
                         onAdd={(label, plannedHuf, options) =>
-                          addCustomRow(label, plannedHuf, options, cat)
+                          addSubItem(cat, label, plannedHuf, options)
                         }
                       />
                     )}
@@ -1841,7 +2013,7 @@ export default function BudgetPage() {
                       <td className="px-4 py-2 align-middle">
                         <PaidCell
                           paid={line.paid_huf}
-                          actual={line.actual_huf}
+                          actual={owned ? line.planned_huf : line.actual_huf}
                           readOnly={owned}
                           scope={`line:${line.id}`}
                           documents={docsByScope.get(`line:${line.id}`) ?? []}
@@ -1851,6 +2023,11 @@ export default function BudgetPage() {
                           onCommitAmount={(v) => save(line, "paid_huf", v)}
                           onDocsChanged={reloadDocuments}
                           onPaymentsChanged={reloadPayments}
+                          onOpenSchedule={
+                            owned && line.couple_supplier_id
+                              ? () => setScheduleSupplierId(line.couple_supplier_id)
+                              : undefined
+                          }
                         />
                       </td>
                       <td className="hidden px-4 py-2 text-center align-middle tabular-nums sm:table-cell">
@@ -1881,6 +2058,26 @@ export default function BudgetPage() {
                     </tr>
                   );
                 })}
+              {planningClosed && emptyCategoryCount > 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-2 align-middle">
+                    <button
+                      type="button"
+                      onClick={() => setShowEmptyCategories((v) => !v)}
+                      aria-expanded={showEmptyCategories}
+                      className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 sm:min-h-9 dark:text-umber-300 dark:hover:text-paper-100"
+                      style={{ touchAction: "manipulation" }}
+                    >
+                      {t(
+                        showEmptyCategories
+                          ? "budget.empty_categories_hide"
+                          : "budget.empty_categories_show",
+                        { count: emptyCategoryCount },
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              )}
               <AddCustomRowTr onAdd={addCustomRow} />
             </tbody>
             <tfoot>
@@ -1999,11 +2196,14 @@ function BudgetSubLineTr({
   onSave,
   onDocsChanged,
   onPaymentsChanged,
+  onOpenSchedule,
   onDelete,
   grip,
   dragging,
   dropTarget,
 }: {
+  /** Opens the supplier's payment schedule for a supplier-owned row. */
+  onOpenSchedule: (supplierId: string) => void;
   /** Last sub-item of its category: the tree connector ends here (└). */
   last: boolean;
   /** Pointer handlers for the drag grip (see lib/sub_line_drag). */
@@ -2080,6 +2280,7 @@ function BudgetSubLineTr({
           dataKey="planned"
           ariaLabel={t("budget.planned")}
           compact
+          flat
         />
       </td>
       <td className="px-4 py-2 align-middle">
@@ -2091,12 +2292,13 @@ function BudgetSubLineTr({
           ariaLabel={t("budget.actual")}
           copySource={scaledPlanned}
           compact
+          flat
         />
       </td>
       <td className="px-4 py-2 align-middle">
         <PaidCell
           paid={line.paid_huf}
-          actual={line.actual_huf}
+          actual={owned ? line.planned_huf : line.actual_huf}
           readOnly={owned}
           scope={`line:${line.id}`}
           documents={docsByScope.get(`line:${line.id}`) ?? []}
@@ -2106,6 +2308,11 @@ function BudgetSubLineTr({
           onCommitAmount={(v) => onSave(line, "paid_huf", v)}
           onDocsChanged={onDocsChanged}
           onPaymentsChanged={onPaymentsChanged}
+          onOpenSchedule={
+            owned && line.couple_supplier_id
+              ? () => onOpenSchedule(line.couple_supplier_id as string)
+              : undefined
+          }
         />
       </td>
       <td className="hidden px-4 py-2 text-center align-middle tabular-nums sm:table-cell">
@@ -2532,6 +2739,7 @@ function PaidCell({
   onCommitAmount,
   onDocsChanged,
   onPaymentsChanged,
+  onOpenSchedule,
 }: {
   paid: number;
   actual: number;
@@ -2545,6 +2753,11 @@ function PaidCell({
   onCommitAmount: (v: number) => void;
   onDocsChanged: () => void;
   onPaymentsChanged: () => void;
+  /** A supplier-owned row keeps its payments in the supplier's schedule, not
+   *  in the budget ledger. When set, the ring opens that schedule instead of
+   *  the entry dialog, and `actual` is the contracted price the ring reads
+   *  against. */
+  onOpenSchedule?: () => void;
 }) {
   const { t } = useT();
   const [entryOpen, setEntryOpen] = useState(false);
@@ -2565,12 +2778,14 @@ function PaidCell({
   const docCount = documents.length;
   // "20% + 80%" breakdown for the hover tooltip when there's a recorded history.
   const breakdown =
-    actual > 0 && payments.length > 0
+    !onOpenSchedule && actual > 0 && payments.length > 0
       ? payments.map((p) => `${Math.round((p.amount_huf / actual) * 100)}%`).join(" + ")
       : null;
   const ringTitle =
     actual === 0
-      ? t("budget.paid_needs_actual")
+      ? onOpenSchedule
+        ? t("diy.schedule_needs_price")
+        : t("budget.paid_needs_actual")
       : overpaid
         ? t("budget.paid_overpaid_by", {
             amount: formatMoney(paid - actual, currency, locale),
@@ -2582,8 +2797,8 @@ function PaidCell({
     <div className={`flex items-center gap-1 ${align === "center" ? "justify-center" : ""}`}>
       <button
         type="button"
-        disabled={readOnly || actual === 0}
-        onClick={() => setEntryOpen(true)}
+        disabled={onOpenSchedule ? false : readOnly || actual === 0}
+        onClick={() => (onOpenSchedule ? onOpenSchedule() : setEntryOpen(true))}
         aria-label={t("budget.paid_record")}
         title={ringTitle}
         className="relative touch-hit inline-flex items-center gap-1 rounded-md px-1 py-1 transition hover:bg-paper-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-umber-700"
@@ -3435,6 +3650,9 @@ function BudgetMobileCard({
   sources = [],
   expanded = false,
   onToggleExpand,
+  split = false,
+  subCount = 0,
+  plannedMuted = false,
 }: {
   id: string;
   category: BudgetCategory;
@@ -3467,6 +3685,12 @@ function BudgetMobileCard({
    *  default, session-only state. */
   expanded?: boolean;
   onToggleExpand?: () => void;
+  /** The category is the sum of two or more sub-items: its figures are shown
+   *  as underlined totals and a caption says where to edit them. */
+  split?: boolean;
+  subCount?: number;
+  /** Actual has reached the planning-over share: planned steps back. */
+  plannedMuted?: boolean;
 }) {
   const { t } = useT();
   const delta = actual - planned;
@@ -3518,6 +3742,11 @@ function BudgetMobileCard({
           )}
         </div>
       </header>
+      {split && (
+        <p className="mt-0.5 pl-6 text-[11px] text-ink-400 dark:text-umber-400">
+          {t("budget.split_hint", { count: subCount })}
+        </p>
+      )}
       {/* Planned + Actual in a 2-col grid on mobile — the prior stacked
           layout had each label+input on its own row, so a 13-category list
           racked up an extra ~200px of vertical scroll. Tightened gaps
@@ -3534,6 +3763,9 @@ function BudgetMobileCard({
               readOnly={readOnlyPlanned}
               dataKey="planned"
               ariaLabel={t("budget.planned")}
+              sum={split}
+              compact={plannedMuted}
+              muted={plannedMuted}
             />
           </dd>
         </div>
@@ -3549,6 +3781,7 @@ function BudgetMobileCard({
               dataKey="actual"
               ariaLabel={t("budget.actual")}
               copySource={planned}
+              sum={split}
             />
           </dd>
         </div>
@@ -3593,6 +3826,7 @@ function BudgetMobileCustomCard({
   onPaidCommit,
   onDocsChanged,
   onPaymentsChanged,
+  onOpenSchedule,
   onDelete,
   nested = false,
   grip,
@@ -3618,6 +3852,8 @@ function BudgetMobileCustomCard({
   onPaidCommit: (v: number) => void | Promise<unknown>;
   onDocsChanged: () => void;
   onPaymentsChanged: () => void;
+  /** Opens a supplier-owned row's payment schedule (see PaidCell). */
+  onOpenSchedule?: (supplierId: string) => void;
   onDelete: () => void;
   /** True when this card sits inside an expanded category's own drawer
    *  (as opposed to a standalone "other" line at the bottom of the list) —
@@ -3717,7 +3953,7 @@ function BudgetMobileCustomCard({
           <dd>
             <PaidCell
               paid={line.paid_huf}
-              actual={line.actual_huf}
+              actual={owned ? line.planned_huf : line.actual_huf}
               readOnly={owned}
               align="start"
               scope={scope}
@@ -3728,6 +3964,11 @@ function BudgetMobileCustomCard({
               onCommitAmount={onPaidCommit}
               onDocsChanged={onDocsChanged}
               onPaymentsChanged={onPaymentsChanged}
+              onOpenSchedule={
+                owned && line.couple_supplier_id && onOpenSchedule
+                  ? () => onOpenSchedule(line.couple_supplier_id as string)
+                  : undefined
+              }
             />
           </dd>
         </div>
@@ -4305,6 +4546,8 @@ function HufInput({
   copySource,
   compact = false,
   muted = false,
+  flat = false,
+  sum = false,
 }: {
   value: number;
   /** Resolving to `false` means the write failed and the caller has already
@@ -4324,6 +4567,12 @@ function HufInput({
   compact?: boolean;
   /** Secondary figure: drawn in the quiet ink, so the primary one reads first. */
   muted?: boolean;
+  /** Sub-item rows: no box at rest, so the amount reads as part of its line
+   *  under the category's tree connector. The outline returns on hover/focus. */
+  flat?: boolean;
+  /** A category total that is the sum of its sub-items: no box, only an
+   *  underline once the figure holds a number, so it reads as a total. */
+  sum?: boolean;
 }) {
   // Amounts group in the READER's locale ("1,500,000" in EN, "1.500.000" in ES,
   // "1 500 000" in HU). This was pinned to "hu" while the card around it was
@@ -4347,6 +4596,7 @@ function HufInput({
   // until focused, so the rows that carry real money stand out.
   const zeroPlanned =
     dataKey === "planned" && !isFocused && !error && /^[-\s.,\u00a0\u202f0]*$/.test(draft);
+  const draftHasNumber = /[1-9]/.test(draft);
   const inputRef = useRef<HTMLInputElement>(null);
   // Set while a pointer-initiated focus is still waiting for its mouseup —
   // see `onFocus` / `onMouseUp` below.
@@ -4492,9 +4742,9 @@ function HufInput({
         data-budget-planned={dataKey === "planned" ? "true" : undefined}
         data-budget-actual={dataKey === "actual" ? "true" : undefined}
         aria-label={ariaLabel}
-        className={`input ${compact ? "h-7 text-xs" : "h-9 text-sm"} min-h-0 py-1 text-center tabular-nums ${
+        className={`input ${compact ? "h-7 text-xs" : "h-9 text-sm"} min-h-0 py-1 tabular-nums ${flat || sum ? "text-right" : "text-center"} ${
           error ? "input-invalid" : ""
-        } ${showCopyButton ? "pr-7" : ""} ${readOnly ? "cursor-not-allowed bg-paper-100 text-ink-500 dark:bg-umber-700/60 dark:text-umber-300" : ""} ${zeroPlanned ? "text-ink-400 dark:text-umber-400" : ""} ${muted ? "text-ink-500 dark:text-umber-300" : ""}`}
+        } ${showCopyButton ? "pr-7" : ""} ${readOnly && !sum ? "cursor-not-allowed bg-paper-100 text-ink-500 dark:bg-umber-700/60 dark:text-umber-300" : ""} ${zeroPlanned ? "text-ink-400 dark:text-umber-400" : ""} ${muted ? "text-ink-500 dark:text-umber-300" : ""} ${flat ? "border-transparent bg-transparent shadow-none hover:border-paper-300 focus:border-ink-300 dark:hover:border-umber-600 dark:focus:border-umber-500" : ""} ${sum ? `cursor-default rounded-none border-x-0 border-t-0 bg-transparent px-0 shadow-none text-ink-900 dark:text-paper-50 ${draftHasNumber ? "border-b border-paper-400 dark:border-umber-500" : "border-b-0"}` : ""}`}
         value={draft}
         onChange={onChange}
         onFocus={onFocus}

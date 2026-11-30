@@ -20,6 +20,10 @@
 import type { ScheduleEvent } from "@shared/schedule";
 import type {
   Accommodation,
+  AccommodationExtra,
+  AccommodationExtraKind,
+  AccommodationExtraPayer,
+  AccommodationPayer,
   AccommodationRoom,
   Couple,
   Currency,
@@ -54,10 +58,12 @@ import {
 } from "lucide-react";
 import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { MoneyInput } from "../components/MoneyInput";
+import { ExtrasEditor, PayerChoice, usePayerOptions } from "../components/StayPayment";
 import { Button, Dialog, Skeleton, useConfirm, useToast } from "../components/ui";
 import { ApiError } from "../lib/api";
 import {
   accommodationApi,
+  accommodationExtraApi,
   accommodationRoomApi,
   coupleApi,
   guestApi,
@@ -88,6 +94,7 @@ export default function LogisticsPage() {
   const [tab, setTab] = useState<LogisticsTab>("accommodation");
   const [accommodations, setAccommodations] = useState<Accommodation[]>([]);
   const [rooms, setRooms] = useState<AccommodationRoom[]>([]);
+  const [extras, setExtras] = useState<AccommodationExtra[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [guests, setGuests] = useState<Guest[]>([]);
   // Day-of program ("Menetrend") beats — used only to suggest a sensible
@@ -135,9 +142,10 @@ export default function LogisticsPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [acc, rm, tr, gs, c, sch] = await Promise.all([
+      const [acc, rm, ex, tr, gs, c, sch] = await Promise.all([
         accommodationApi.list(),
         accommodationRoomApi.list(),
+        accommodationExtraApi.list(),
         transferApi.list(),
         guestApi.list(),
         coupleApi.current(),
@@ -145,6 +153,7 @@ export default function LogisticsPage() {
       ]);
       setAccommodations(acc.accommodations);
       setRooms(rm.rooms);
+      setExtras(ex.extras);
       setTransfers(tr.transfers);
       setGuests(gs.guests);
       setCouple(c.couple);
@@ -900,13 +909,18 @@ export default function LogisticsPage() {
               ? []
               : (roomsByAccommodation.get(editingAccommodation.id) ?? [])
           }
+          extras={
+            editingAccommodation === "new"
+              ? []
+              : extras.filter((x) => x.accommodation_id === editingAccommodation.id)
+          }
           currency={couple?.currency ?? "HUF"}
           onClose={() => setEditingAccommodation(null)}
           onSaved={async () => {
             setEditingAccommodation(null);
             await refresh();
           }}
-          onRoomsChanged={refresh}
+          onChanged={refresh}
         />
       )}
 
@@ -2011,28 +2025,33 @@ function suggestDepartAt(
 function AccommodationDialog({
   initial,
   rooms,
+  extras,
   currency,
   onClose,
   onSaved,
-  onRoomsChanged,
+  onChanged,
 }: {
   initial: Accommodation | null;
   /** This lodging's rooms. Only meaningful when editing: a new lodging has no
    *  id yet, so its rooms are added once it exists. */
   rooms: AccommodationRoom[];
+  /** Every extra on this lodging, flat or on one of its rooms. */
+  extras: AccommodationExtra[];
   currency: Currency;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
-  /** Refreshes the board after a room is added or removed here, without
-   *  closing the dialog. */
-  onRoomsChanged: () => void | Promise<void>;
+  /** Refreshes the board after a room, a payer or an extra changes here,
+   *  without closing the dialog. */
+  onChanged: () => void | Promise<void>;
 }) {
   const { t, locale } = useT();
   const toast = useToast();
   const confirm = useConfirm();
+  const payerOptions = usePayerOptions(false);
   const [roomName, setRoomName] = useState("");
   const [roomCapacity, setRoomCapacity] = useState<number>(2);
   const [roomBusy, setRoomBusy] = useState(false);
+  const [payer, setPayer] = useState<AccommodationPayer | null>(initial?.payer ?? null);
   const [name, setName] = useState(initial?.name ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
   const [capacity, setCapacity] = useState<number>(initial?.capacity ?? 2);
@@ -2072,6 +2091,7 @@ function AccommodationDialog({
       contact: contact.trim() || null,
       notes: notes.trim() || null,
       offer_on_rsvp: offerOnRsvp,
+      payer,
     };
     setSubmitting(true);
     try {
@@ -2105,7 +2125,7 @@ function AccommodationDialog({
       });
       setRoomName("");
       setRoomCapacity(2);
-      await onRoomsChanged();
+      await onChanged();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
     } finally {
@@ -2125,7 +2145,7 @@ function AccommodationDialog({
     setRoomBusy(true);
     try {
       await accommodationRoomApi.remove(room.id);
-      await onRoomsChanged();
+      await onChanged();
       toast.success(t("logistics.room_deleted"));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
@@ -2133,6 +2153,71 @@ function AccommodationDialog({
       setRoomBusy(false);
     }
   }
+
+  /** Room payer: changes the room's own row. Its 'unit' extras follow it on
+   *  the next read, with no second write here. */
+  async function setRoomPayer(room: AccommodationRoom, next: AccommodationPayer | null) {
+    setRoomBusy(true);
+    try {
+      await accommodationRoomApi.update(room.id, { payer: next });
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
+    } finally {
+      setRoomBusy(false);
+    }
+  }
+
+  async function addExtra(
+    roomId: number | null,
+    input: { kind: AccommodationExtraKind; label: string | null; payer: AccommodationExtraPayer },
+  ) {
+    if (!initial) return;
+    setRoomBusy(true);
+    try {
+      await accommodationExtraApi.create({
+        accommodation_id: initial.id,
+        room_id: roomId,
+        kind: input.kind,
+        label: input.label,
+        payer: input.payer,
+      });
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
+    } finally {
+      setRoomBusy(false);
+    }
+  }
+
+  async function changeExtraPayer(extra: AccommodationExtra, next: AccommodationExtraPayer | null) {
+    // An extra always has a payer: clearing the chooser is not a state to store.
+    if (next === null) return;
+    setRoomBusy(true);
+    try {
+      await accommodationExtraApi.update(extra.id, { payer: next });
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
+    } finally {
+      setRoomBusy(false);
+    }
+  }
+
+  async function removeExtra(extra: AccommodationExtra) {
+    setRoomBusy(true);
+    try {
+      await accommodationExtraApi.remove(extra.id);
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
+    } finally {
+      setRoomBusy(false);
+    }
+  }
+
+  const flatExtras = extras.filter((x) => x.room_id === null);
+  const extrasForRoom = (roomId: number) => extras.filter((x) => x.room_id === roomId);
 
   return (
     <Dialog
@@ -2197,6 +2282,14 @@ function AccommodationDialog({
             </div>
           </Field>
         </div>
+        <Field icon={Banknote} label={t("logistics.who_pays")}>
+          <PayerChoice
+            label={t("logistics.who_pays")}
+            value={payer}
+            options={payerOptions}
+            onChange={setPayer}
+          />
+        </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field icon={Link2} label={t("logistics.link")}>
             <input
@@ -2230,29 +2323,64 @@ function AccommodationDialog({
           (the card's own "Add room" keeps working too). Each room is a real
           row the moment it is added: no second save button for it. */}
         {initial && (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {rooms.length > 0 && (
-              <ul className="divide-y divide-paper-300 rounded-xl border border-paper-300 dark:divide-umber-700 dark:border-umber-700">
+              <ul className="space-y-2">
                 {rooms.map((room) => (
-                  <li key={room.id} className="flex min-h-tap items-center gap-3 px-3 py-2">
-                    <span className="min-w-0 flex-1 truncate text-sm text-ink-900 dark:text-paper-50">
-                      {room.name}
-                    </span>
-                    <span className="shrink-0 text-xs text-ink-500 dark:text-umber-300">
-                      {room.capacity}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeRoom(room)}
+                  <li
+                    key={room.id}
+                    className="space-y-2 rounded-xl border border-paper-300 p-2.5 dark:border-umber-700"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-900 dark:text-paper-50">
+                        {room.name}
+                      </span>
+                      <span className="shrink-0 text-xs text-ink-500 dark:text-umber-300">
+                        {room.capacity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeRoom(room)}
+                        disabled={roomBusy}
+                        aria-label={t("common.delete")}
+                        className="btn-ghost btn-sm shrink-0"
+                      >
+                        <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                      </button>
+                    </div>
+                    <PayerChoice
+                      label={`${t("logistics.who_pays")}: ${room.name}`}
+                      value={room.payer}
+                      options={payerOptions}
+                      onChange={(next) => setRoomPayer(room, next)}
                       disabled={roomBusy}
-                      aria-label={t("common.delete")}
-                      className="btn-ghost btn-sm shrink-0"
-                    >
-                      <Trash2 size={14} strokeWidth={1.5} aria-hidden />
-                    </button>
+                    />
+                    <ExtrasEditor
+                      extras={extrasForRoom(room.id)}
+                      includeUnit
+                      onAdd={(input) => addExtra(room.id, input)}
+                      onChangePayer={changeExtraPayer}
+                      onRemove={removeExtra}
+                      busy={roomBusy}
+                    />
                   </li>
                 ))}
               </ul>
+            )}
+            {rooms.length === 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-ink-900 dark:text-paper-50">
+                  {t("logistics.extras_title")}
+                </p>
+                <ExtrasEditor
+                  extras={flatExtras}
+                  includeUnit={false}
+                  onAdd={(input) => addExtra(null, input)}
+                  onChangePayer={changeExtraPayer}
+                  onRemove={removeExtra}
+                  busy={roomBusy}
+                />
+              </div>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
               <Field label={t("logistics.room_name")}>

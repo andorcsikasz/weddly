@@ -577,6 +577,12 @@ describe("<CostPlanningCard> guest-list index", () => {
     expect(screen.getByLabelText(/120 on the guest list/i)).toBeTruthy();
   });
 
+  it("leads the guest-list index to the guests page", () => {
+    renderWithList(120);
+    const link = screen.getByLabelText(/120 on the guest list/i);
+    expect(link.getAttribute("href")).toBe("/app/guests");
+  });
+
   it("shows nothing extra when the two counts match", () => {
     renderWithList(92);
     expect(screen.queryByLabelText(/on the guest list/i)).toBeNull();
@@ -726,11 +732,19 @@ describe("<CostPlanningCard> declared-over planning", () => {
     expect(screen.queryByRole("button", { name: /declare planning over/i })).toBeNull();
   });
 
-  it("declares planning over when the button is pressed", () => {
+  it("declares planning over only after the button is held for one and a half seconds", async () => {
     const { onPlanningClosedChange } = renderPlan({ planned: 100_000, actual: 90_000 });
-    fireEvent.click(screen.getByRole("button", { name: /declare planning over/i }));
+    const btn = screen.getByRole("button", { name: /declare planning over/i });
+    // A tap, and a hold released early, both leave the plan alone.
+    fireEvent.pointerDown(btn, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(btn);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(onPlanningClosedChange).not.toHaveBeenCalled();
+    // A full hold confirms.
+    fireEvent.pointerDown(btn, { pointerType: "mouse", button: 0 });
+    await new Promise((r) => setTimeout(r, 1700));
     expect(onPlanningClosedChange).toHaveBeenCalledWith(true);
-  });
+  }, 10_000);
 
   it("mutes the planned rails and keeps actuals drawn once declared over", () => {
     const { container } = renderPlan({

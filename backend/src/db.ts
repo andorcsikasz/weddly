@@ -1048,6 +1048,11 @@ addColumnIfMissing(
   "budget_line_id",
   "budget_line_id INTEGER REFERENCES budget_lines(id) ON DELETE SET NULL",
 );
+// Who pays for the lodging (when flat) and for each room. NULL = not decided.
+// 'couple' = the couple pays and the price is budgeted; 'guests' = guests pay
+// and it is not. See domain/accommodations.ts.
+addColumnIfMissing("accommodations", "payer", "payer TEXT");
+addColumnIfMissing("accommodation_rooms", "payer", "payer TEXT");
 db.exec("CREATE INDEX IF NOT EXISTS idx_guests_accommodation ON guests(accommodation_id)");
 db.exec("CREATE INDEX IF NOT EXISTS idx_guests_transfer ON guests(transfer_id)");
 db.exec(

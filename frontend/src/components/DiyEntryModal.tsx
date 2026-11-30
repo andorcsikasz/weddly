@@ -431,7 +431,7 @@ export function DiyEntryModal({
  *  hits the API and returns the full updated supplier (recomputed `paid` +
  *  installments), which we bubble up via onChange so the parent list and the
  *  budget mirror stay in sync. */
-function PaymentScheduleEditor({
+export function PaymentScheduleEditor({
   supplier,
   currency,
   onChange,
@@ -444,6 +444,9 @@ function PaymentScheduleEditor({
   const toast = useToast();
   const loc = locale === "hu" ? "hu" : "en";
   const [busy, setBusy] = useState(false);
+  // The amount typed into "record a payment". Digits only, same contract as
+  // the other money fields; empty until the couple types one.
+  const [payDraft, setPayDraft] = useState("");
 
   const items = supplier.installments;
   const total = items.reduce((a, i) => a + i.amount_huf, 0);
@@ -462,6 +465,16 @@ function PaymentScheduleEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  /** A payment already made, possibly for part of the price. It lands as a
+   *  PAID installment, so the server's mirror moves the budget row's paid
+   *  figure by exactly this amount, the same as ticking a scheduled row would. */
+  function recordPayment() {
+    const n = Math.round(Number(payDraft));
+    if (!Number.isFinite(n) || n <= 0) return;
+    run(coupleSupplierApi.addInstallment(supplier.id, { amount_huf: n, paid: true }));
+    setPayDraft("");
   }
 
   function addInstallment() {
@@ -490,6 +503,28 @@ function PaymentScheduleEditor({
         >
           <Plus size={13} />
           {t("diy.schedule_add")}
+        </button>
+      </div>
+
+      {/* Always on: a first partial payment is exactly the case where there is
+          no schedule yet, so this cannot hide behind the list. */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <MoneyInput
+          locale={locale}
+          value={payDraft}
+          onChange={setPayDraft}
+          disabled={busy}
+          aria-label={t("diy.schedule_record_amount")}
+          placeholder={outstanding > 0 ? String(outstanding) : undefined}
+          className="input w-32 !py-1 text-right text-sm tabular-nums"
+        />
+        <button
+          type="button"
+          onClick={recordPayment}
+          disabled={busy || !(Number(payDraft) > 0)}
+          className="inline-flex items-center gap-1 rounded-full border border-paper-400 dark:border-umber-600 px-2.5 py-1 text-xs font-medium text-ink-700 dark:text-paper-100 hover:bg-paper-100 dark:hover:bg-umber-700 disabled:opacity-50"
+        >
+          {t("diy.schedule_record")}
         </button>
       </div>
 

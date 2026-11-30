@@ -750,20 +750,14 @@ export default function DesignPage() {
     setStyleSnapshot(designRef.current);
     setDesign((prev) => applyStylePreset(prev, slug));
     setStyleTableOpen(false);
-    // The template packs are built around a framed photo. A couple with no
-    // cover yet gets the pack's own suggestion in the frame, so the page they
-    // land on is the finished look rather than an empty wash. Only ever fills
-    // an EMPTY cover: a photo the couple chose is never replaced by a tap.
+    // Every look is built around a photo: the templates frame it, the packs
+    // full-bleed it behind the names. A couple with no cover yet gets the
+    // pack's own suggestion, so the page they land on is the finished look the
+    // tile promised rather than an empty wash. Only ever fills an EMPTY cover:
+    // a photo the couple chose is never replaced by a tap.
     const preset = getStylePreset(slug);
     const suggestion = preset.suggestedPhotos?.[0];
-    if (
-      suggestion &&
-      preset.defaultWeb?.heroLayout &&
-      preset.defaultWeb.heroLayout !== "overlay" &&
-      couple &&
-      !couple.cover_image_url &&
-      !readOnly
-    ) {
+    if (suggestion && couple && !couple.cover_image_url && !readOnly) {
       void chooseCoverPreset(suggestion);
     }
   }

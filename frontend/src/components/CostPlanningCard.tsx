@@ -20,12 +20,15 @@ import {
   Home,
   Lock,
   LockOpen,
+  Eye,
+  EyeOff,
   Mail,
   MoreHorizontal,
   Music,
   Plane,
   Plus,
   Receipt,
+  RotateCcw,
   Scissors,
   Shirt,
   ShoppingBag,
@@ -57,6 +60,8 @@ import {
   supplierManagedCategories,
 } from "../lib/budget";
 import type { CostPlanningSaveStatus } from "../lib/cost_planning";
+import { celebratePlanningSealed } from "../lib/planning_seal";
+import { HoldToConfirmButton } from "./HoldToConfirmButton";
 import { formatMoney, formatNumber, moneySliderStep } from "../lib/format";
 import { useT } from "../lib/i18n";
 
@@ -423,6 +428,10 @@ export function CostPlanningCard({
   const [showActualOverlay, setShowActualOverlay] = useState(true);
   // Declared-over only: hides the planned rails and figures, leaving actuals.
   const [planningHidden, setPlanningHidden] = useState(false);
+  // Declaring the plan over is the one moment worth a full-page celebration.
+  function celebrateSeal() {
+    celebratePlanningSealed(t("budget.planning_sealed"));
+  }
   const factor = baseline > 0 ? count / baseline : 1;
 
   // In-progress drags, ONE ENTRY PER ROW. Lifted out of the row components
@@ -685,14 +694,13 @@ export function CostPlanningCard({
     >
       <div className="flex flex-wrap items-center justify-end gap-3">
         {canDeclarePlanningOver && (
-          <button
-            type="button"
-            onClick={() => void onPlanningClosedChange?.(true)}
-            className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full border border-ink-300 px-3 text-xs font-medium text-ink-800 transition hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-600 dark:text-paper-100 dark:hover:bg-umber-700 dark:focus-visible:ring-paper-50"
-            style={{ touchAction: "manipulation" }}
-          >
-            {t("budget.declare_planning_over")}
-          </button>
+          <HoldToConfirmButton
+            label={t("budget.declare_planning_over")}
+            onConfirm={() => {
+              celebrateSeal();
+              void onPlanningClosedChange?.(true);
+            }}
+          />
         )}
         {planningClosed && onPlanningClosedChange && (
           <button
@@ -701,10 +709,12 @@ export function CostPlanningCard({
               setPlanningHidden(false);
               void onPlanningClosedChange(false);
             }}
-            className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full px-3 text-xs font-medium text-ink-500 underline underline-offset-2 transition hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:text-paper-100"
+            className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-ink-500 transition hover:bg-paper-100 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-300 dark:hover:bg-umber-700 dark:hover:text-paper-100 dark:focus-visible:ring-paper-50"
             style={{ touchAction: "manipulation" }}
+            aria-label={t("budget.reopen_planning")}
+            title={t("budget.reopen_planning")}
           >
-            {t("budget.reopen_planning")}
+            <RotateCcw size={16} strokeWidth={1.5} aria-hidden />
           </button>
         )}
         {showActualToggle && planningClosed && totalPlanned > 0 && (
@@ -712,10 +722,16 @@ export function CostPlanningCard({
             type="button"
             onClick={() => setPlanningHidden((v) => !v)}
             aria-pressed={planningHidden}
-            className="inline-flex min-h-11 sm:min-h-9 items-center rounded-full border border-paper-300 px-3 text-xs font-medium text-ink-600 transition hover:border-paper-400 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-700 dark:text-umber-200 dark:hover:border-umber-600 dark:hover:text-paper-100"
+            aria-label={t(planningHidden ? "budget.show_planning" : "budget.hide_planning")}
+            title={t(planningHidden ? "budget.show_planning" : "budget.hide_planning")}
+            className="inline-flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-paper-300 text-ink-600 transition hover:border-paper-400 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:border-umber-700 dark:text-umber-200 dark:hover:border-umber-600 dark:hover:text-paper-100"
             style={{ touchAction: "manipulation" }}
           >
-            {t(planningHidden ? "budget.show_planning" : "budget.hide_planning")}
+            {planningHidden ? (
+              <Eye size={16} strokeWidth={1.5} aria-hidden />
+            ) : (
+              <EyeOff size={16} strokeWidth={1.5} aria-hidden />
+            )}
           </button>
         )}
         {showActualToggle && !planningClosed && hasAnyActual && (
@@ -818,11 +834,10 @@ export function CostPlanningCard({
               ariaLabel={t("budget.cost_planning_count_edit_aria")}
             />
             {guestListCount !== null && guestListCount > 0 && guestListCount !== count && (
-              <button
-                type="button"
-                onClick={() => onCountChange(guestListCount)}
-                disabled={countLocked}
-                className="touch-hit absolute left-full top-0 -ml-1 rounded px-0.5 text-xs font-medium tabular-nums text-ink-400 transition hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 disabled:cursor-default disabled:hover:text-ink-400 dark:text-umber-400 dark:hover:text-paper-100 dark:focus-visible:ring-paper-50"
+              <Link
+                to="/app/guests"
+                className="touch-hit absolute left-full top-0 -ml-1 rounded px-0.5 text-xs font-medium tabular-nums text-ink-400 underline underline-offset-[0.2em] transition hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 dark:text-umber-400 dark:hover:text-paper-100 dark:focus-visible:ring-paper-50"
+                style={{ touchAction: "manipulation" }}
                 title={t("budget.cost_planning_guest_list_aria", {
                   count: formatNumber(guestListCount, locale),
                 })}
@@ -831,7 +846,7 @@ export function CostPlanningCard({
                 })}
               >
                 {formatNumber(guestListCount, locale)}
-              </button>
+              </Link>
             )}
           </span>
           {onCountLockToggle && (
@@ -1188,7 +1203,11 @@ const ROW_GRID =
 const ROW_LABEL_CELL = "col-start-1 row-start-1";
 const ROW_TRACK_CELL =
   "col-start-1 col-span-3 row-start-2 sm:col-start-2 sm:col-span-1 sm:row-start-1";
-const ROW_AMOUNT_CELL = "col-start-2 row-start-1 sm:col-start-3";
+// The amount is sized to its own text: `min-w-max` stops the grid squeezing it
+// (which clipped the planned figure and wrapped "Ft 300,000 /" onto two lines),
+// so the label column gives way instead and every row's amount stays on one line.
+const ROW_AMOUNT_CELL =
+  "col-start-2 row-start-1 sm:col-start-3 min-w-max justify-self-end whitespace-nowrap";
 const ROW_LOCK_CELL = "col-start-3 row-start-1 sm:col-start-4";
 
 function CategoryRowInner({
@@ -1503,10 +1522,12 @@ function CategoryRowInner({
       : undefined;
   const amountInner = (
     <span className="flex flex-col items-end leading-tight" title={pairTitle}>
-      <span className="whitespace-nowrap">
+      {/* One row, flush right: the planned figure anchors the edge, the actual
+       *  sits in front of it as the quiet half of the pair. */}
+      <span className="flex items-baseline justify-end gap-1 whitespace-nowrap">
         {actual > 0 && (
-          <span className="text-ink-400 dark:text-umber-300">
-            {formatMoney(actual, currency, locale)} /{" "}
+          <span data-actual-figure="true" className="text-ink-400 dark:text-umber-300">
+            {formatMoney(actual, currency, locale)} <span data-pair-sep="true">/</span>
           </span>
         )}
         <span data-planned-figure="true" className="font-medium">
@@ -1593,10 +1614,13 @@ function CategoryRowInner({
   // `aria-hidden` keeps it out of the AT tree (the actual amount is already in
   // the right tile copy). Clamped to 100% so over-spend doesn't bleed past the
   // row.
-  const actualOverlayStyle: CSSProperties = {
+  const actualOverlayStyle = {
     width: `${widthPct}%`,
     background: actualOverlayBackground(actual, paid, rowMax),
-  };
+    // Where the planned thumb sits, so hiding planning can drop its end dot
+    // on the actual bar at the same x (see `.planning-hidden` in index.css).
+    ["--planned-dot-left"]: overlayStop(liveDisplay, rowMax),
+  } as CSSProperties;
   // A category whose real spend has passed its own plan. The overspend cue
   // (the actual bar plus the "Over by {amount}" callout) belongs to the actual
   // overlay: when the couple has hidden actuals, the red stays hidden too, so
@@ -1761,10 +1785,11 @@ function CustomRowInner({
     ...rangeFillStyle(liveDisplay, 0, rowMax, 12),
   };
 
-  const actualOverlayStyle: CSSProperties = {
+  const actualOverlayStyle = {
     width: "100%",
     background: actualOverlayBackground(line.actual_huf, line.paid_huf, rowMax),
-  };
+    ["--planned-dot-left"]: overlayStop(liveDisplay, rowMax),
+  } as CSSProperties;
 
   // Slider input is in display units; convert back to baseline before
   // pushing into the parent's drag map / persisting. Mirrors CategoryRow.
@@ -1892,10 +1917,10 @@ function CustomRowInner({
               : undefined
           }
         >
-          <span className="whitespace-nowrap">
+          <span className="flex items-baseline justify-end gap-1 whitespace-nowrap">
             {line.actual_huf > 0 && (
-              <span className="text-ink-400 dark:text-umber-300">
-                {formatMoney(line.actual_huf, currency, locale)} /{" "}
+              <span data-actual-figure="true" className="text-ink-400 dark:text-umber-300">
+                {formatMoney(line.actual_huf, currency, locale)} <span data-pair-sep="true">/</span>
               </span>
             )}
             <span data-planned-figure="true" className={nested ? "" : "font-medium"}>
@@ -2212,6 +2237,9 @@ function HeadcountInput({
       enterKeyHint="done"
       readOnly={readOnly}
       value={draft}
+      // Sized to its digits, not a fixed 3.2ch box: the box left a gap after
+      // "80" that pushed the guest-list index away from the number it belongs to.
+      style={{ width: `${Math.max(1, draft.length)}ch` }}
       onFocus={(e) => {
         if (!readOnly) e.currentTarget.select();
       }}
@@ -2225,7 +2253,7 @@ function HeadcountInput({
         }
       }}
       aria-label={ariaLabel}
-      className={`font-grotesk w-[3.2ch] bg-transparent text-center text-5xl leading-none text-ink-900 focus:outline-none dark:text-paper-50 ${
+      className={`font-grotesk bg-transparent text-center text-5xl leading-none text-ink-900 focus:outline-none dark:text-paper-50 ${
         readOnly
           ? "cursor-default"
           : "rounded-lg focus:ring-2 focus:ring-ink-200 dark:focus:ring-paper-50"

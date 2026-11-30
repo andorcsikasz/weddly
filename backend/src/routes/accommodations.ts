@@ -2,25 +2,37 @@
 // Assignment endpoints flip `guests.accommodation_id`; null in the body
 // unassigns. Mirrors the shape of the existing seating routes for symmetry.
 
-import type { UpsertAccommodationInput, UpsertAccommodationRoomInput } from "@shared/types";
+import type {
+  UpsertAccommodationExtraInput,
+  UpsertAccommodationInput,
+  UpsertAccommodationRoomInput,
+} from "@shared/types";
 import { addAuditLog } from "../lib/audit";
 import { getCoupleForUser } from "../domain/couples";
 import {
   deleteAccommodation,
+  deleteExtra,
   deleteRoom,
   getAccommodationScoped,
+  getExtraScoped,
   getRoomScoped,
   insertAccommodation,
+  insertExtra,
   insertRoom,
   listAccommodations,
+  listExtrasForCouple,
   listRoomsForCouple,
   parseAccommodationCreate,
   parseAccommodationPatch,
+  parseExtraCreate,
+  parseExtraPatch,
   parseRoomCreate,
   parseRoomPatch,
   toAccommodation,
+  toAccommodationExtra,
   toAccommodationRoom,
   updateAccommodation,
+  updateExtra,
   updateRoom,
 } from "../domain/accommodations";
 import { getGuestByIdScoped } from "../domain/guests";
@@ -286,7 +298,93 @@ async function handleRoomAssign(ctx: Ctx): Promise<Response> {
   return json({ ok: true });
 }
 
+// ── Extras ────────────────────────────────────────────────────────────────
+
+function handleExtraList(ctx: Ctx): Response {
+  const userId = requireAuth(ctx);
+  const couple = getCoupleForUser(userId);
+  if (!couple) throw new HttpError(400, "No couple workspace yet");
+  return json({ extras: listExtrasForCouple(couple.id) });
+}
+
+async function handleExtraCreate(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const couple = getCoupleForUser(userId);
+  if (!couple) throw new HttpError(400, "No couple workspace yet");
+
+  const body = await readJson<Partial<UpsertAccommodationExtraInput>>(ctx.req);
+  const parsed = parseExtraCreate(body, couple.id);
+  const row = insertExtra(couple.id, parsed);
+
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: couple.id,
+    action: "accommodation_extra.create",
+    target_kind: "accommodation_extra",
+    target_id: row.id,
+    after: { kind: parsed.kind, payer: parsed.payer, room_id: parsed.room_id },
+  });
+
+  return json({ extra: toAccommodationExtra(row) }, { status: 201 });
+}
+
+async function handleExtraUpdate(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const couple = getCoupleForUser(userId);
+  if (!couple) throw new HttpError(400, "No couple workspace yet");
+  const id = Number(ctx.params.id);
+  if (!Number.isFinite(id)) throw new HttpError(400, "Invalid id");
+
+  const existing = getExtraScoped(id, couple.id);
+  if (!existing) throw new HttpError(404, "Extra not found");
+
+  const body = await readJson<Partial<UpsertAccommodationExtraInput>>(ctx.req);
+  const parsed = parseExtraPatch(body, existing);
+  const row = updateExtra(id, couple.id, parsed);
+
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: couple.id,
+    action: "accommodation_extra.update",
+    target_kind: "accommodation_extra",
+    target_id: id,
+    before: { kind: existing.kind, payer: existing.payer },
+    after: { kind: parsed.kind, payer: parsed.payer },
+  });
+
+  return json({ extra: toAccommodationExtra(row) });
+}
+
+function handleExtraDelete(ctx: Ctx): Response {
+  const userId = requireAuth(ctx);
+  const couple = getCoupleForUser(userId);
+  if (!couple) throw new HttpError(400, "No couple workspace yet");
+  const id = Number(ctx.params.id);
+  if (!Number.isFinite(id)) throw new HttpError(400, "Invalid id");
+
+  const existing = getExtraScoped(id, couple.id);
+  if (!existing) throw new HttpError(404, "Extra not found");
+
+  deleteExtra(id, couple.id);
+
+  addAuditLog({
+    actor_user_id: userId,
+    couple_id: couple.id,
+    action: "accommodation_extra.delete",
+    target_kind: "accommodation_extra",
+    target_id: id,
+    before: { kind: existing.kind, payer: existing.payer },
+  });
+
+  return json({ ok: true });
+}
+
 export function registerAccommodationRoutes(router: Router) {
+  router.get("/api/accommodation-extras", handleExtraList, true);
+  router.post("/api/accommodation-extras", handleExtraCreate, true);
+  router.patch("/api/accommodation-extras/:id", handleExtraUpdate, true);
+  router.delete("/api/accommodation-extras/:id", handleExtraDelete, true);
+
   router.get("/api/accommodations", handleList, true);
   router.post("/api/accommodations", handleCreate, true);
   router.patch("/api/accommodations/:id", handleUpdate, true);

@@ -1903,8 +1903,11 @@ export interface Accommodation {
    *  question stops being a yes/no and becomes "which of these?". */
   offer_on_rsvp: boolean;
   /** The planned budget line this lodging's price is mirrored into, or null
-   *  when there is no price. Read-only to the client: the server owns it. */
+   *  when there is no price, or the couple is not the one paying for it.
+   *  Read-only to the client: the server owns it. */
   budget_line_id: number | null;
+  /** Who pays for the lodging when it has no rooms. NULL = not decided. */
+  payer: AccommodationPayer | null;
   created_at: UnixMs;
   updated_at: UnixMs;
 }
@@ -1918,6 +1921,7 @@ export interface UpsertAccommodationInput {
   contact?: string | null;
   notes?: string | null;
   offer_on_rsvp?: boolean;
+  payer?: AccommodationPayer | null;
 }
 
 /** One lodging as a GUEST sees it on the public RSVP. A deliberate subset of
@@ -1938,12 +1942,50 @@ export interface RsvpAccommodationOption {
  *  Rooms are optional — an accommodation with no rooms behaves as one flat
  *  unit (drop guests straight onto it). Once it has rooms, guests are placed
  *  into a specific room and `capacity` is enforced per room. */
+/** Who pays for a unit (a room, or a flat lodging). NULL = not decided yet. */
+export type AccommodationPayer = "couple" | "guests";
+
+/** Who pays for an extra. `unit` = the same person who pays for the room (or
+ *  the flat lodging) it is attached to, so changing the room moves its extras
+ *  with it without a second edit. */
+export type AccommodationExtraPayer = AccommodationPayer | "unit";
+
+export type AccommodationExtraKind = "early_checkin" | "late_checkout" | "breakfast" | "other";
+
+/** A paid-for extra on a stay: early check-in, late check-out, breakfast or
+ *  anything the couple writes in. Attached to a room when the lodging has
+ *  rooms, otherwise to the flat lodging itself (`room_id` null). */
+export interface AccommodationExtra {
+  id: number;
+  couple_id: number;
+  accommodation_id: number;
+  room_id: number | null;
+  kind: AccommodationExtraKind;
+  /** Free text, required when kind is "other". Presets are localised on read. */
+  label: string | null;
+  payer: AccommodationExtraPayer;
+  created_at: UnixMs;
+  updated_at: UnixMs;
+}
+
+export interface UpsertAccommodationExtraInput {
+  /** Required on create. */
+  accommodation_id?: number;
+  /** Optional: NULL/absent attaches the extra to the flat lodging. */
+  room_id?: number | null;
+  kind: AccommodationExtraKind;
+  label?: string | null;
+  payer: AccommodationExtraPayer;
+}
+
 export interface AccommodationRoom {
   id: number;
   couple_id: number;
   accommodation_id: number;
   name: string;
   capacity: number;
+  /** Who pays for this room. NULL = not decided yet. */
+  payer: AccommodationPayer | null;
   created_at: UnixMs;
   updated_at: UnixMs;
 }
@@ -1953,6 +1995,7 @@ export interface UpsertAccommodationRoomInput {
   accommodation_id?: number;
   name: string;
   capacity?: number;
+  payer?: AccommodationPayer | null;
 }
 
 /** One transfer trip. v1 is "basic": label + free-form direction +

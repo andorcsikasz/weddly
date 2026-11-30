@@ -104,14 +104,9 @@ export function SampleTable({
                   <HeroProof
                     design={designForStyle(preset.slug)}
                     // The couple's own cover when they have one (a tap never
-                    // replaces it). Otherwise the template's suggestion, which
-                    // is exactly what a tap on a template puts in the frame.
-                    photoUrl={
-                      coverUrl ??
-                      (preset.defaultWeb?.heroLayout && preset.defaultWeb.heroLayout !== "overlay"
-                        ? curatedPhotoUrl(preset.suggestedPhotos?.[0] ?? "")
-                        : null)
-                    }
+                    // replaces it). Otherwise the look's suggestion, which is
+                    // exactly what a tap puts in an empty cover (DesignPage).
+                    photoUrl={coverUrl ?? curatedPhotoUrl(preset.suggestedPhotos?.[0] ?? "")}
                     brideName={brideName}
                     groomName={groomName}
                     weddingDate={weddingDate}

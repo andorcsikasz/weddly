@@ -224,9 +224,16 @@ export function planCategoryPaid(
   const inCat = lines.filter(
     (l) => l.category === category && !isSupplierManagedLine(l) && (filter ? filter(l) : true),
   );
+  // `newTotal` is the category's figure, which already includes the supplier
+  // lines' paid amounts (they are summed into the ring). Those lines are owned
+  // by their payment schedule, so the manual rows only get what is left over;
+  // distributing the whole figure across them double-counted the supplier.
+  const ownedPaid = lines
+    .filter((l) => l.category === category && isSupplierManagedLine(l))
+    .reduce((s, l) => s + l.paid_huf, 0);
   return {
     field: "paid_huf",
-    updates: distribute(inCat, "paid_huf", newTotal, true),
+    updates: distribute(inCat, "paid_huf", Math.max(0, newTotal - ownedPaid), true),
     create: null,
   };
 }

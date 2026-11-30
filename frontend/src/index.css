@@ -3483,18 +3483,106 @@ html.page-vt::view-transition-new(root) {
 /* Declared-over planning on /app/budget. The planned rails go grey, so actual
    spend is the figure the eye lands on; the actual overlay keeps its red and
    its green settled head untouched. "Hide planning" drops the planned rails and
-   planned figures. Presentation only, nothing stored changes. */
+   planned figures. Presentation only, nothing stored changes.
+
+   Hiding animates rather than unmounting: the planned rail, its figures and
+   the "/" collapse in place while the end dot fades in on the actual bar at
+   the planned x. Everything stays in the DOM, so showing planning again runs
+   the same transition backwards. The rail takes `visibility` out of the tab
+   order only after its fade, so a keyboard user never lands on a faded slider. */
 .planning-closed [data-planned-rail] {
   --range-fill-amount: theme("colors.paper.300");
+  transition:
+    height 320ms cubic-bezier(0.2, 0, 0, 1),
+    margin-top 320ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms ease-out,
+    visibility 0s;
 }
 html.dark .planning-closed [data-planned-rail] {
   --range-fill-amount: theme("colors.umber.500");
 }
-.planning-hidden [data-planned-rail] {
-  background-image: none !important;
+.planning-closed [data-actual-overlay] {
+  position: relative;
+  transition: margin-top 320ms cubic-bezier(0.2, 0, 0, 1);
 }
-.planning-hidden [data-planned-figure] {
+/* The dot exists in every closed row, invisible until planning is hidden. */
+.planning-closed [data-actual-overlay]::after {
+  content: "";
+  position: absolute;
+  left: var(--planned-dot-left, 100%);
+  top: 50%;
+  translate: -50% -50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: theme("colors.ink.700");
+  border: 2px solid white;
+  box-shadow: 0 1px 2px rgba(16, 24, 48, 0.18);
+  opacity: 0;
+  scale: 0.97;
+  transition:
+    opacity 240ms ease-out 120ms,
+    scale 240ms cubic-bezier(0.2, 0, 0, 1) 120ms;
+}
+html.dark .planning-closed [data-actual-overlay]::after {
+  background: theme("colors.blush.400");
+  border-color: theme("colors.umber.900");
+}
+.planning-hidden [data-planned-rail] {
+  height: 0;
+  margin-top: 0;
+  opacity: 0;
   visibility: hidden;
+  pointer-events: none;
+  transition:
+    height 320ms cubic-bezier(0.2, 0, 0, 1),
+    margin-top 320ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 160ms ease-out,
+    visibility 0s linear 320ms;
+}
+.planning-hidden [data-actual-overlay] {
+  margin-top: 0;
+}
+.planning-hidden [data-actual-overlay]::after {
+  opacity: 1;
+  scale: 1;
+}
+/* The planned figure and the "/" collapse their width while they fade, so the
+   actual figure slides into the right edge instead of jumping there. */
+.planning-closed [data-planned-figure],
+.planning-closed [data-pair-sep] {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 20ch;
+  transition:
+    max-width 320ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms ease-out;
+}
+.planning-hidden [data-planned-figure],
+.planning-hidden [data-pair-sep] {
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.planning-closed [data-actual-figure] {
+  transition: color 320ms ease-out;
+}
+.planning-hidden [data-actual-figure] {
+  color: theme("colors.ink.800");
+}
+html.dark .planning-hidden [data-actual-figure] {
+  color: theme("colors.paper.50");
+}
+@media (prefers-reduced-motion: reduce) {
+  .planning-closed [data-planned-rail],
+  .planning-closed [data-actual-overlay],
+  .planning-closed [data-actual-overlay]::after,
+  .planning-closed [data-planned-figure],
+  .planning-closed [data-pair-sep],
+  .planning-closed [data-actual-figure] {
+    transition: none !important;
+  }
 }
 
 /* Touch targets. A small control keeps its size and gains a transparent
@@ -3538,6 +3626,23 @@ html.dark .planning-closed [data-planned-rail] {
 
 @media (prefers-reduced-motion: reduce) {
   .guest-step {
+    animation: none;
+  }
+}
+
+/* Guests filter panel: entrances start at scale(0.97) and fade, never from 0. */
+@keyframes filterPanelIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.filter-panel-in {
+  animation: filterPanelIn 180ms ease-out both;
+  transform-origin: top center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-panel-in {
     animation: none;
   }
 }

@@ -4,8 +4,13 @@
 
 import type {
   Accommodation,
+  AccommodationExtra,
+  AccommodationExtraKind,
+  AccommodationExtraPayer,
+  AccommodationPayer,
   AccommodationRoom,
   RsvpAccommodationOption,
+  UpsertAccommodationExtraInput,
   UpsertAccommodationInput,
   UpsertAccommodationRoomInput,
 } from "@shared/types";
@@ -34,8 +39,23 @@ export interface AccommodationRow {
    *  RSVP? Off by default; see the column comment in db.ts. */
   offer_on_rsvp: number;
   budget_line_id: number | null;
+  payer: string | null;
   created_at: number;
   updated_at: number;
+}
+
+/** Only the two real payers survive a read: anything else in the column is
+ *  treated as undecided rather than trusted as a payer. */
+export function asPayer(raw: string | null): AccommodationPayer | null {
+  return raw === "couple" || raw === "guests" ? raw : null;
+}
+
+/** Write-side guard. Absent and null both mean "not decided", so a PATCH that
+ *  clears the payer sends null. */
+function parsePayer(raw: unknown): AccommodationPayer | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (raw === "couple" || raw === "guests") return raw;
+  throw new HttpError(400, "payer must be 'couple' or 'guests'");
 }
 
 export function toAccommodation(row: AccommodationRow): Accommodation {
@@ -51,6 +71,7 @@ export function toAccommodation(row: AccommodationRow): Accommodation {
     notes: row.notes,
     offer_on_rsvp: row.offer_on_rsvp === 1,
     budget_line_id: row.budget_line_id,
+    payer: asPayer(row.payer),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -163,6 +184,7 @@ export interface ParsedAccommodation {
   contact: string | null;
   notes: string | null;
   offer_on_rsvp: boolean;
+  payer: AccommodationPayer | null;
 }
 
 export function parseAccommodationCreate(
@@ -179,6 +201,7 @@ export function parseAccommodationCreate(
     // Publishing to guests is always an explicit act, never a side effect of
     // adding a lodging to the couple's own board.
     offer_on_rsvp: body.offer_on_rsvp === true,
+    payer: parsePayer(body.payer),
   };
 }
 
@@ -206,6 +229,7 @@ export function parseAccommodationPatch(
         : parseOptionalString(body.notes, MAX_NOTES_LEN, "notes"),
     offer_on_rsvp:
       body.offer_on_rsvp === undefined ? existing.offer_on_rsvp === 1 : body.offer_on_rsvp === true,
+    payer: body.payer === undefined ? asPayer(existing.payer) : parsePayer(body.payer),
   };
 }
 
@@ -232,6 +256,14 @@ export function getAccommodationScoped(id: number, coupleId: number): Accommodat
 // transaction, alongside the accommodation write it mirrors.
 
 const ACCOMMODATION_BUDGET_CATEGORY = "accommodation";
+
+/** The price the couple owes, or null when it is not theirs to budget. A
+ *  lodging their guests pay for is not a cost of the wedding. Undecided
+ *  (null payer) still budgets: that is the common case before anyone has
+ *  thought about it, and the couple can flip it to 'guests' later. */
+function budgetedPrice(parsed: ParsedAccommodation): number | null {
+  return parsed.payer === "guests" ? null : parsed.price_huf;
+}
 
 function syncBudgetLine(
   coupleId: number,
@@ -273,8 +305,8 @@ export function insertAccommodation(
       .prepare(
         `INSERT INTO accommodations
            (couple_id, name, address, capacity, price_huf, link, contact, notes,
-            offer_on_rsvp, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offer_on_rsvp, payer, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         coupleId,
@@ -286,11 +318,12 @@ export function insertAccommodation(
         parsed.contact,
         parsed.notes,
         parsed.offer_on_rsvp ? 1 : 0,
+        parsed.payer,
         ts,
         ts,
       );
     const id = Number(result.lastInsertRowid);
-    const lineId = syncBudgetLine(coupleId, parsed.name, parsed.price_huf, null, ts);
+    const lineId = syncBudgetLine(coupleId, parsed.name, budgetedPrice(parsed), null, ts);
     db.prepare("UPDATE accommodations SET budget_line_id = ? WHERE id = ?").run(lineId, id);
     return db.prepare("SELECT * FROM accommodations WHERE id = ?").get(id) as AccommodationRow;
   })();
@@ -309,14 +342,14 @@ export function updateAccommodation(
     const lineId = syncBudgetLine(
       coupleId,
       parsed.name,
-      parsed.price_huf,
+      budgetedPrice(parsed),
       current?.budget_line_id ?? null,
       ts,
     );
     db.prepare(
       `UPDATE accommodations SET
          name = ?, address = ?, capacity = ?, price_huf = ?, link = ?, contact = ?,
-         notes = ?, offer_on_rsvp = ?, budget_line_id = ?, updated_at = ?
+         notes = ?, offer_on_rsvp = ?, payer = ?, budget_line_id = ?, updated_at = ?
        WHERE id = ? AND couple_id = ?`,
     ).run(
       parsed.name,
@@ -327,6 +360,7 @@ export function updateAccommodation(
       parsed.contact,
       parsed.notes,
       parsed.offer_on_rsvp ? 1 : 0,
+      parsed.payer,
       lineId,
       ts,
       id,
@@ -369,6 +403,7 @@ export interface AccommodationRoomRow {
   accommodation_id: number;
   name: string;
   capacity: number;
+  payer: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -380,6 +415,7 @@ export function toAccommodationRoom(row: AccommodationRoomRow): AccommodationRoo
     accommodation_id: row.accommodation_id,
     name: row.name,
     capacity: row.capacity,
+    payer: asPayer(row.payer),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -388,10 +424,15 @@ export function toAccommodationRoom(row: AccommodationRoomRow): AccommodationRoo
 export interface ParsedRoom {
   name: string;
   capacity: number;
+  payer: AccommodationPayer | null;
 }
 
 export function parseRoomCreate(body: Partial<UpsertAccommodationRoomInput>): ParsedRoom {
-  return { name: parseName(body.name), capacity: parseCapacity(body.capacity, 2) };
+  return {
+    name: parseName(body.name),
+    capacity: parseCapacity(body.capacity, 2),
+    payer: parsePayer(body.payer),
+  };
 }
 
 export function parseRoomPatch(
@@ -401,6 +442,7 @@ export function parseRoomPatch(
   return {
     name: body.name === undefined ? existing.name : parseName(body.name),
     capacity: parseCapacity(body.capacity, existing.capacity),
+    payer: body.payer === undefined ? asPayer(existing.payer) : parsePayer(body.payer),
   };
 }
 
@@ -432,10 +474,10 @@ export function insertRoom(
   const result = db
     .prepare(
       `INSERT INTO accommodation_rooms
-         (couple_id, accommodation_id, name, capacity, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+         (couple_id, accommodation_id, name, capacity, payer, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(coupleId, accommodationId, parsed.name, parsed.capacity, ts, ts);
+    .run(coupleId, accommodationId, parsed.name, parsed.capacity, parsed.payer, ts, ts);
   const id = Number(result.lastInsertRowid);
   return db
     .prepare("SELECT * FROM accommodation_rooms WHERE id = ?")
@@ -444,8 +486,8 @@ export function insertRoom(
 
 export function updateRoom(id: number, coupleId: number, parsed: ParsedRoom): AccommodationRoomRow {
   db.prepare(
-    "UPDATE accommodation_rooms SET name = ?, capacity = ?, updated_at = ? WHERE id = ? AND couple_id = ?",
-  ).run(parsed.name, parsed.capacity, now(), id, coupleId);
+    "UPDATE accommodation_rooms SET name = ?, capacity = ?, payer = ?, updated_at = ? WHERE id = ? AND couple_id = ?",
+  ).run(parsed.name, parsed.capacity, parsed.payer, now(), id, coupleId);
   return db
     .prepare("SELECT * FROM accommodation_rooms WHERE id = ?")
     .get(id) as AccommodationRoomRow;
@@ -460,6 +502,182 @@ export function deleteRoom(id: number, coupleId: number): boolean {
   ).run(now(), id, coupleId);
   const result = db
     .prepare("DELETE FROM accommodation_rooms WHERE id = ? AND couple_id = ?")
+    .run(id, coupleId);
+  return result.changes > 0;
+}
+
+// ── Extras ────────────────────────────────────────────────────────────────
+// Paid-for add-ons on a stay (early check-in, late check-out, breakfast, or a
+// free-text "other"). Each sits on a room when the lodging has rooms, otherwise
+// on the flat lodging. Its payer may be 'unit': whoever pays for that room or
+// lodging. Extras carry no price, so nothing here touches the budget.
+
+const EXTRA_KINDS: ReadonlySet<string> = new Set<AccommodationExtraKind>([
+  "early_checkin",
+  "late_checkout",
+  "breakfast",
+  "other",
+]);
+
+export interface AccommodationExtraRow {
+  id: number;
+  couple_id: number;
+  accommodation_id: number;
+  room_id: number | null;
+  kind: string;
+  label: string | null;
+  payer: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export function toAccommodationExtra(row: AccommodationExtraRow): AccommodationExtra {
+  return {
+    id: row.id,
+    couple_id: row.couple_id,
+    accommodation_id: row.accommodation_id,
+    room_id: row.room_id,
+    kind: row.kind as AccommodationExtraKind,
+    label: row.label,
+    payer: row.payer as AccommodationExtraPayer,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+function parseExtraKind(raw: unknown): AccommodationExtraKind {
+  if (typeof raw === "string" && EXTRA_KINDS.has(raw)) return raw as AccommodationExtraKind;
+  throw new HttpError(400, "kind must be early_checkin, late_checkout, breakfast or other");
+}
+
+function parseExtraPayer(raw: unknown): AccommodationExtraPayer {
+  if (raw === "couple" || raw === "guests" || raw === "unit") return raw;
+  throw new HttpError(400, "payer must be 'couple', 'guests' or 'unit'");
+}
+
+/** Only "other" carries its own text: a preset's name is localised on read,
+ *  so storing it here would freeze one language into the row. */
+function parseExtraLabel(kind: AccommodationExtraKind, raw: unknown): string | null {
+  if (kind !== "other") return null;
+  return parseName(raw);
+}
+
+export function listExtrasForCouple(coupleId: number): AccommodationExtra[] {
+  const rows = db
+    .prepare(
+      "SELECT * FROM accommodation_extras WHERE couple_id = ? ORDER BY created_at ASC, id ASC",
+    )
+    .all(coupleId) as AccommodationExtraRow[];
+  return rows.map(toAccommodationExtra);
+}
+
+export function getExtraScoped(id: number, coupleId: number): AccommodationExtraRow | null {
+  return (
+    (db
+      .prepare("SELECT * FROM accommodation_extras WHERE id = ? AND couple_id = ?")
+      .get(id, coupleId) as AccommodationExtraRow | undefined) ?? null
+  );
+}
+
+export interface ParsedExtra {
+  accommodation_id: number;
+  room_id: number | null;
+  kind: AccommodationExtraKind;
+  label: string | null;
+  payer: AccommodationExtraPayer;
+}
+
+/** Create-side validation. The parent lodging, and the room if one is named,
+ *  must both belong to this couple, and the room must sit under that lodging:
+ *  an extra can never be attached to someone else's room by id alone. */
+export function parseExtraCreate(
+  body: Partial<UpsertAccommodationExtraInput>,
+  coupleId: number,
+): ParsedExtra {
+  const accommodationId = Number(body.accommodation_id);
+  if (!Number.isInteger(accommodationId)) throw new HttpError(400, "accommodation_id required");
+  if (!getAccommodationScoped(accommodationId, coupleId)) {
+    throw new HttpError(404, "Accommodation not found");
+  }
+  let roomId: number | null = null;
+  if (body.room_id !== undefined && body.room_id !== null) {
+    const n = Number(body.room_id);
+    if (!Number.isInteger(n)) throw new HttpError(400, "Invalid room_id");
+    const room = getRoomScoped(n, coupleId);
+    if (!room) throw new HttpError(404, "Room not found");
+    if (room.accommodation_id !== accommodationId) {
+      throw new HttpError(400, "room does not belong to this accommodation");
+    }
+    roomId = room.id;
+  }
+  const kind = parseExtraKind(body.kind);
+  return {
+    accommodation_id: accommodationId,
+    room_id: roomId,
+    kind,
+    label: parseExtraLabel(kind, body.label),
+    payer: parseExtraPayer(body.payer),
+  };
+}
+
+/** Patch changes what the extra IS and WHO pays. Where it sits is fixed:
+ *  moving an extra to another room is a delete and an add, which keeps the
+ *  ownership check in one place. */
+export function parseExtraPatch(
+  body: Partial<UpsertAccommodationExtraInput>,
+  existing: AccommodationExtraRow,
+): Omit<ParsedExtra, "accommodation_id" | "room_id"> {
+  const kind = body.kind === undefined ? parseExtraKind(existing.kind) : parseExtraKind(body.kind);
+  const label =
+    body.kind === undefined && body.label === undefined
+      ? existing.label
+      : parseExtraLabel(kind, body.label ?? existing.label);
+  return {
+    kind,
+    label,
+    payer: body.payer === undefined ? parseExtraPayer(existing.payer) : parseExtraPayer(body.payer),
+  };
+}
+
+export function insertExtra(coupleId: number, parsed: ParsedExtra): AccommodationExtraRow {
+  const ts = now();
+  const result = db
+    .prepare(
+      `INSERT INTO accommodation_extras
+         (couple_id, accommodation_id, room_id, kind, label, payer, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      coupleId,
+      parsed.accommodation_id,
+      parsed.room_id,
+      parsed.kind,
+      parsed.label,
+      parsed.payer,
+      ts,
+      ts,
+    );
+  return db
+    .prepare("SELECT * FROM accommodation_extras WHERE id = ?")
+    .get(Number(result.lastInsertRowid)) as AccommodationExtraRow;
+}
+
+export function updateExtra(
+  id: number,
+  coupleId: number,
+  parsed: Omit<ParsedExtra, "accommodation_id" | "room_id">,
+): AccommodationExtraRow {
+  db.prepare(
+    "UPDATE accommodation_extras SET kind = ?, label = ?, payer = ?, updated_at = ? WHERE id = ? AND couple_id = ?",
+  ).run(parsed.kind, parsed.label, parsed.payer, now(), id, coupleId);
+  return db
+    .prepare("SELECT * FROM accommodation_extras WHERE id = ?")
+    .get(id) as AccommodationExtraRow;
+}
+
+export function deleteExtra(id: number, coupleId: number): boolean {
+  const result = db
+    .prepare("DELETE FROM accommodation_extras WHERE id = ? AND couple_id = ?")
     .run(id, coupleId);
   return result.changes > 0;
 }

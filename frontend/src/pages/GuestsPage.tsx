@@ -1142,6 +1142,10 @@ export default function GuestsPage() {
     for (const g of listableGuests) counts.set(g.certainty, (counts.get(g.certainty) ?? 0) + 1);
     return counts;
   }, [listableGuests]);
+  const guestCountInvited = useMemo(
+    () => listableGuests.filter((g) => g.invited_at != null).length,
+    [listableGuests],
+  );
 
   // Closed households = multi-member households (explicitly grouped units).
   // Declared up here because the flat-list predicate below needs the id set:
@@ -1603,6 +1607,7 @@ export default function GuestsPage() {
           guestCountByGroup={guestCountByGroup}
           guestCountByRsvp={guestCountByRsvp}
           guestCountByCertainty={guestCountByCertainty}
+          guestCountInvited={guestCountInvited}
           invited={invitedFilter}
           accommodation={accommodationFilter}
           householdView={householdFilter}
@@ -3686,7 +3691,7 @@ function GuestTableRow({
               >
                 <option value="" hidden>
                   {dietary.tags.size > 0
-                    ? t("guests.table_dietary_selected", { count: dietary.tags.size })
+                    ? String(dietary.tags.size)
                     : t("guests.table_dietary_none")}
                 </option>
                 {DIETARY_TAG_KEYS.map((tag) => (
@@ -7011,6 +7016,7 @@ function GuestFilterBar({
   guestCountByGroup,
   guestCountByRsvp,
   guestCountByCertainty,
+  guestCountInvited,
   invited,
   accommodation,
   householdView,
@@ -7042,6 +7048,8 @@ function GuestFilterBar({
    *  can only ever return an empty list is noise. A selected one stays so it
    *  can still be switched off. */
   guestCountByRsvp: Map<RsvpStatus, number>;
+  /** Listable guests already invited (`invited_at` set). */
+  guestCountInvited: number;
   invited: boolean;
   accommodation: boolean;
   householdView: boolean;
@@ -7071,7 +7079,7 @@ function GuestFilterBar({
   const sortOptions: SortKey[] = ["default", "name", "added", "rsvp", "certainty", "group"];
   const chip = (on: boolean) =>
     [
-      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-all active:scale-95",
+      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-[scale,background-color,color] duration-150 ease-out active:scale-[0.97] [touch-action:manipulation]",
       on
         ? "bg-umber-900 text-paper-50 dark:bg-paper-100 dark:text-umber-900"
         : "bg-paper-100 text-ink-700 ring-1 ring-paper-200 hover:bg-paper-200 dark:bg-umber-800 dark:text-paper-100 dark:ring-umber-700 dark:hover:bg-umber-700",
@@ -7182,7 +7190,7 @@ function GuestFilterBar({
       </div>
 
       {open && (
-        <div className="space-y-3 rounded-xl border border-paper-200 bg-white p-3 dark:border-umber-700 dark:bg-umber-900/40">
+        <div className="filter-panel-in space-y-3 rounded-xl border border-paper-200 bg-white p-3 dark:border-umber-700 dark:bg-umber-900/40">
           <FilterGroup label={t("guests.filter_group_rsvp")}>
             {rsvpOptions
               .filter((s) => rsvpSet.has(s) || (guestCountByRsvp.get(s) ?? 0) > 0)
@@ -7215,6 +7223,19 @@ function GuestFilterBar({
               </button>
             ))}
           </FilterGroup>
+          {(invited || guestCountInvited > 0) && (
+            <FilterGroup label={t("guests.filter_group_invited")}>
+              <button
+                type="button"
+                className={chip(invited)}
+                aria-pressed={invited}
+                onClick={onToggleInvited}
+              >
+                <Send size={13} aria-hidden /> {t("guests.filter_invited_chip")}
+                <span className="opacity-70">({guestCountInvited})</span>
+              </button>
+            </FilterGroup>
+          )}
           <FilterGroup label={t("guests.filter_group_side")}>
             {GROUPS.filter((g) => groupSet.has(g) || (guestCountByGroup.get(g) ?? 0) > 0).map(
               (g) => (
@@ -7233,14 +7254,6 @@ function GuestFilterBar({
             )}
           </FilterGroup>
           <FilterGroup label={t("guests.filter_group_more")}>
-            <button
-              type="button"
-              className={chip(invited)}
-              aria-pressed={invited}
-              onClick={onToggleInvited}
-            >
-              <Send size={13} aria-hidden /> {t("guests.filter_invited_chip")}
-            </button>
             <button
               type="button"
               className={chip(accommodation)}

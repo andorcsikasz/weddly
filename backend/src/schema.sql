@@ -983,6 +983,25 @@ CREATE TABLE IF NOT EXISTS accommodation_rooms (
 CREATE INDEX IF NOT EXISTS idx_accommodation_rooms_accommodation ON accommodation_rooms(accommodation_id);
 CREATE INDEX IF NOT EXISTS idx_accommodation_rooms_couple ON accommodation_rooms(couple_id);
 
+-- Paid-for extras on a stay (early check-in, late check-out, breakfast, or a
+-- free-text "other"). Attached to a room when the lodging has rooms, else to the
+-- flat lodging (room_id NULL). `payer` = 'unit' means "whoever pays for the
+-- room/lodging it sits on", resolved on read, so one payer edit moves them all.
+-- No price on purpose: an extra's cost is not budgeted from here.
+CREATE TABLE IF NOT EXISTS accommodation_extras (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  couple_id INTEGER NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+  accommodation_id INTEGER NOT NULL REFERENCES accommodations(id) ON DELETE CASCADE,
+  room_id INTEGER REFERENCES accommodation_rooms(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  label TEXT,
+  payer TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_accommodation_extras_accommodation ON accommodation_extras(accommodation_id);
+CREATE INDEX IF NOT EXISTS idx_accommodation_extras_room ON accommodation_extras(room_id);
+
 -- Logistics: transfer trips between airport/lodging/venue. A guest can sit in
 -- one transfer at a time (1:N via `guests.transfer_id`). v1 is intentionally
 -- "basic" per product spec — a flat list with a label + optional time/capacity;

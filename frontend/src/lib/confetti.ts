@@ -14,7 +14,7 @@ const COLORS = ["#FFD000", "#2f9c52", "#d35d42", "#4F6D7A", "#bfae7b"];
  *  Kahoot colours) burst in it; omitted, the festive default stands. */
 export function fireConfetti(
   origin?: { x: number; y: number },
-  opts?: { colors?: readonly string[]; count?: number },
+  opts?: { colors?: readonly string[]; count?: number; angle?: number; spread?: number },
 ): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -39,7 +39,8 @@ export function fireConfetti(
   const palette = opts?.colors?.length ? opts.colors : COLORS;
   const particles = Array.from({ length: opts?.count ?? 28 }, () => {
     // Upward fan: centred on straight-up (-90°) with a ~160° spread.
-    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;
+    const angle =
+      (opts?.angle ?? -Math.PI / 2) + (Math.random() - 0.5) * (opts?.spread ?? Math.PI * 0.9);
     const speed = 4 + Math.random() * 6;
     return {
       x: ox,
