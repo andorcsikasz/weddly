@@ -37,13 +37,13 @@ describe("email shell follows the app UI system", () => {
     expect(html).not.toContain("#1c1714"); // old espresso ink
   });
 
-  test("neutral ground, white card, near-black button with a 12px radius", () => {
+  test("neutral ground, white card, near-black button with a pill radius", () => {
     const html = render();
     expect(html).toContain("background-color:#f5f5f5"); // paper-200 ground
     expect(html).toContain("background-color:#ffffff"); // white card
-    expect(html).toContain("border-radius:16px"); // rounded-2xl card
+    expect(html).toContain("border-radius:24px"); // card, 24px: the Apple-style softness
     expect(html).toContain("background-color:#0a0a0a"); // btn-primary fill
-    expect(html).toContain("border-radius:12px;background-color:#0a0a0a");
+    expect(html).toContain("border-radius:999px;background-color:#0a0a0a"); // pill CTA
   });
 
   test("hairlines carry a hex fallback before the alpha value", () => {
@@ -69,7 +69,7 @@ describe("email shell follows the app UI system", () => {
 
   test("the footer sits on the ground, after the letter card", () => {
     const html = render();
-    const cardAt = html.indexOf('border-radius:16px;">');
+    const cardAt = html.indexOf('border-radius:24px;">');
     const footerAt = html.indexOf('class="wd-footer"');
     expect(cardAt).toBeGreaterThan(0);
     expect(footerAt).toBeGreaterThan(cardAt);

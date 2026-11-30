@@ -357,9 +357,9 @@ export function renderEmail(input: RenderInput): RenderedEmail {
          gain width on a 360-375px screen, and the CTA keeps a tap target of
          about 50px. */
       @media (max-width: 480px) {
-        .wd-card { padding: 30px 24px 4px 24px !important; }
-        .wd-h1 { font-size: 24px !important; line-height: 1.22 !important; }
-        .wd-cta { padding: 15px 28px !important; font-size: 16px !important; line-height: 1.2 !important; }
+        .wd-card { padding: 34px 24px 4px 24px !important; }
+        .wd-h1 { font-size: 26px !important; line-height: 1.22 !important; }
+        .wd-cta { padding: 16px 32px !important; font-size: 16px !important; line-height: 1.2 !important; }
         .wd-secondary { padding: 18px 24px 0 24px !important; }
         .wd-header { padding: 0 4px 18px 4px !important; }
         .wd-footer { padding: 24px 4px 0 4px !important; }
@@ -389,7 +389,7 @@ export function renderEmail(input: RenderInput): RenderedEmail {
             </tr>
             <tr>
               <td>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${COLOR.card};${HAIRLINE.box}border-radius:16px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${COLOR.card};${HAIRLINE.box}border-radius:24px;">
                   ${cards}
                   <tr><td style="padding:0 0 32px 0;font-size:0;line-height:0;height:0;">&nbsp;</td></tr>
                 </table>
@@ -439,17 +439,17 @@ export function renderEmail(input: RenderInput): RenderedEmail {
       // minimalist-precision "one statement, one action" rhythm. The dark
       // button is the single high-contrast element on the warm-white field.
       return `<tr>
-              <td class="wd-card" align="left" style="padding:36px 40px 4px 40px;">
-                <h1 class="wd-h1" style="margin:0 0 18px 0;color:${COLOR.ink};font-family:${FONT};font-size:26px;font-weight:600;line-height:1.2;letter-spacing:-0.02em;word-break:break-word;hyphens:auto;">
+              <td class="wd-card" align="left" style="padding:44px 44px 4px 44px;">
+                <h1 class="wd-h1" style="margin:0 0 18px 0;color:${COLOR.ink};font-family:${FONT};font-size:30px;font-weight:600;line-height:1.18;letter-spacing:-0.03em;word-break:break-word;hyphens:auto;">
                   ${escapeHtml(block.greeting)}
                 </h1>
                 ${block.suppressOutreachChrome ? "" : renderOutreachOrientation(category, locale)}
                 ${paras}
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0 0;">
                   <tr>
-                    <td style="border-radius:12px;background-color:${COLOR.cta};">
+                    <td style="border-radius:999px;background-color:${COLOR.cta};">
                       <a href="${escapeAttr(ctaUrl)}" class="wd-cta"
-                         style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:600;color:${COLOR.accentInk};text-decoration:none;border-radius:12px;letter-spacing:0.01em;line-height:1.2;">
+                         style="display:inline-block;padding:16px 34px;font-size:16px;font-weight:600;color:${COLOR.accentInk};text-decoration:none;border-radius:999px;letter-spacing:0.01em;line-height:1.2;">
                         ${escapeHtml(block.cta)}
                       </a>
                     </td>
