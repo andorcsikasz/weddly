@@ -4063,13 +4063,18 @@ function HouseholdCard({
                 />
               )}
               <InviteChip guest={g} onToggle={() => onToggleGuestInvited(g)} />
-              <p className="flex min-w-0 flex-1 items-center gap-1 truncate text-sm text-ink-900 dark:text-paper-50">
-                <PartnerRoleIcon role={g.partner_role} />
-                <KindIcon kind={g.kind} />
-                <SupplierIcon show={g.is_supplier} />
-                <PlusOneBadge show={g.is_plus_one} />
+              {/* On phones the row is the name and its RSVP: the type, role,
+               *  supplier and meal glyphs are shown from sm up (the table and the
+               *  guest drawer carry the same facts), and the name is table-sized. */}
+              <p className="flex min-w-0 flex-1 items-center gap-1 truncate text-xs text-ink-900 sm:text-sm dark:text-paper-50">
+                <span className="hidden sm:contents">
+                  <PartnerRoleIcon role={g.partner_role} />
+                  <KindIcon kind={g.kind} />
+                  <SupplierIcon show={g.is_supplier} />
+                  <PlusOneBadge show={g.is_plus_one} />
+                </span>
                 <span className="truncate">{g.full_name}</span>
-                <span className="inline-flex shrink-0">
+                <span className="hidden shrink-0 sm:inline-flex">
                   <MealIcons meal={g.meal_choice} dietary={g.dietary} />
                 </span>
               </p>
@@ -4573,7 +4578,7 @@ function HouseholdLabelEditor({
        * tight, so long names wrapped one word per line instead of
        * reflowing like a normal paragraph. `break-words` still guards
        * the pathological case of one long unbroken token. */
-      className={`max-w-full break-words rounded text-left text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-400 dark:focus-visible:outline-umber-600 ${
+      className={`max-w-full break-words rounded text-left text-sm font-semibold sm:text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-400 dark:focus-visible:outline-umber-600 ${
         onDark
           ? "text-paper-50 hover:text-paper-200"
           : "text-ink-900 hover:text-ink-700 dark:text-paper-50 dark:hover:text-paper-100"
@@ -7100,7 +7105,7 @@ function GuestFilterBar({
           `mx-auto` because the right group changes width (the collapse toggle
           only exists in the card lens), and a centred-in-leftover-space switch
           jumped every time the couple flipped views. */}
-      <div className="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3">
         <ExpandingSearch
           tourTarget="guests-search"
           value={query}
@@ -7145,7 +7150,7 @@ function GuestFilterBar({
             <TableIcon size={14} aria-hidden />
           </button>
         </div>
-        <div className="flex items-center gap-2 sm:justify-end">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2">
           <ViewSelect
             value={sortKey}
             options={sortOptions.map((k) => ({
