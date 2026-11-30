@@ -6,6 +6,14 @@ import { createHash } from "node:crypto";
 import { log } from "./logger";
 import { EMAIL_LOGO_CID, EMAIL_LOGO_FILENAME, EMAIL_LOGO_PNG_BASE64 } from "./email_logo";
 
+/** A file travelling with the message. `contentBase64` because that is the
+ *  shape the Resend API takes. */
+export interface EmailAttachment {
+  filename: string;
+  contentType?: string;
+  contentBase64: string;
+}
+
 export interface SendEmailInput {
   to: string;
   subject: string;
@@ -25,6 +33,9 @@ export interface SendEmailInput {
    *  one-click unsubscribe — required by Gmail's 2024 bulk-sender rules
    *  once volume picks up. */
   headers?: Record<string, string>;
+  /** Files sent with the message (e.g. the wedding-day .ics). The inline logo
+   *  is added separately by `buildResendPayload`; callers never pass it. */
+  attachments?: EmailAttachment[];
 }
 
 // Headers attached to every outgoing message:
@@ -79,6 +90,22 @@ export function buildResendPayload(input: SendEmailInput): Record<string, unknow
   const html = embedLogo
     ? input.html.split(`src="${logoUrl}"`).join(`src="cid:${EMAIL_LOGO_CID}"`)
     : input.html;
+  const attachments = [
+    ...(embedLogo
+      ? [
+          {
+            filename: EMAIL_LOGO_FILENAME,
+            content: EMAIL_LOGO_PNG_BASE64,
+            content_id: EMAIL_LOGO_CID,
+          },
+        ]
+      : []),
+    ...(input.attachments ?? []).map((a) => ({
+      filename: a.filename,
+      content: a.contentBase64,
+      ...(a.contentType ? { content_type: a.contentType } : {}),
+    })),
+  ];
   return {
     from: input.from ?? CONFIG.emailFrom,
     to: input.to,
@@ -87,17 +114,7 @@ export function buildResendPayload(input: SendEmailInput): Record<string, unknow
     html,
     text: input.text,
     headers,
-    ...(embedLogo
-      ? {
-          attachments: [
-            {
-              filename: EMAIL_LOGO_FILENAME,
-              content: EMAIL_LOGO_PNG_BASE64,
-              content_id: EMAIL_LOGO_CID,
-            },
-          ],
-        }
-      : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
   };
 }
 

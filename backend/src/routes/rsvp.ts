@@ -447,8 +447,21 @@ function notifyCouple(
   }
 }
 
+/** Where the wedding is, one line, for a guest's calendar. The street address
+ *  when the couple typed one (it is what navigation needs), the town when
+ *  that is all there is. Null when no venue was entered at all. */
+function weddingLocationLine(couple: CoupleRow): string | null {
+  const place = couple.venue_address?.trim() || couple.venue_city?.trim() || "";
+  const parts = [couple.venue_name?.trim() ?? "", place].filter((x) => x.length > 0);
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
 function notifyGuests(couple: CoupleRow, members: GuestRow[]) {
   const rsvpPageUrl = `${CONFIG.frontendBaseUrl}/rsvp`;
+  const location = weddingLocationLine(couple);
+  // One UID per couple: the calendar entry a guest already added is updated
+  // by a later "yes", not duplicated.
+  const calendarUid = `wedding-${couple.id}@tryweddly.com`;
   // Dedup by email — one thank-you per unique inbox so a family sharing a
   // single Gmail doesn't get N copies.
   const emailed = new Set<string>();
@@ -465,6 +478,8 @@ function notifyGuests(couple: CoupleRow, members: GuestRow[]) {
         weddingDate: couple.wedding_date,
         rsvpStatus: status as "yes" | "no" | "maybe",
         rsvpPageUrl,
+        location,
+        calendarUid,
       },
       {
         user: null,

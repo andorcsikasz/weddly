@@ -6,6 +6,8 @@
 import { VENDOR_EARLY_CAP, VENDOR_FOUNDING_CAP } from "@shared/vendor_billing";
 import type { UiLocale } from "@shared/locales";
 import { CONFIG } from "../../config";
+import type { EmailAttachment } from "../../lib/mailer";
+import { calendarInviteAttachment } from "../../lib/calendar_invite";
 import { type EmailCategory, type EmailKind, KIND_CATEGORY } from "./kinds";
 import {
   type LocaleBlock,
@@ -43,6 +45,8 @@ export interface BuiltEmail {
    *  directly while we wait on the v1.5 inbound webhook + reply.weddly.xyz
    *  MX setup. */
   replyTo?: string;
+  /** Files sent with the mail (the wedding-day .ics on a "yes" RSVP). */
+  attachments?: EmailAttachment[];
 }
 
 // ─── Per-kind input shapes, each kind has its own narrow payload. ──────────
@@ -216,6 +220,12 @@ export interface RsvpThanksForGuestPayload {
   weddingDate: string | null;
   rsvpStatus: "yes" | "no" | "maybe";
   rsvpPageUrl: string;
+  /** One line of where the wedding is (venue name + address), for the
+   *  calendar invite. Null when the couple has not typed a venue. */
+  location?: string | null;
+  /** Stable per couple: a re-sent invite replaces the same calendar entry.
+   *  The invite is only attached when this and `weddingDate` are both set. */
+  calendarUid?: string | null;
 }
 export interface GuestPhotosReadyPayload {
   /** "Mia & Lucas", used in the subject + body. */
@@ -1214,7 +1224,12 @@ export function buildEmail<K extends EmailKind>(
     trackingPixelUrl: context.trackingPixelUrl,
     whyLine: built.whyLine,
   });
-  return { subject: built.subject, rendered, replyTo: built.replyTo };
+  return {
+    subject: built.subject,
+    rendered,
+    replyTo: built.replyTo,
+    attachments: built.attachments,
+  };
 }
 
 interface RawTemplate {
@@ -1243,6 +1258,8 @@ interface RawTemplate {
    *  `RenderInput.whyLine`. Use it whenever the stock category line would
    *  misstate the relationship between Weddly and the recipient. */
   whyLine?: WhyLineOverride;
+  /** See `BuiltEmail.attachments`. */
+  attachments?: EmailAttachment[];
 }
 
 type Builder<K extends EmailKind> = (payload: KindPayload[K], ctx: BuildContext) => RawTemplate;
@@ -2463,6 +2480,7 @@ const BUILDERS: { [K in EmailKind]: Builder<K> } = {
       `RSVP confirmed, ${p.coupleDisplayName}`,
     ),
     ctaUrl: p.rsvpPageUrl,
+    attachments: rsvpCalendarAttachments(p, ctx.recipientLocale),
     hu: {
       preheader: `Elküldtük a válaszodat ${p.coupleDisplayName} esküvőjére.`,
       greeting: `Szia ${ctx.recipientName || ""}!`.trim(),
@@ -5990,6 +6008,30 @@ function rsvpHouseholdSubject(
         ? `${yesCount}/${p.guests.length} in`
         : "response";
   return localeSubject(locale, `${headHu}: ${tallyHu}`, `${headHu}: ${tallyEn}`);
+}
+
+/** The wedding day as a calendar entry, attached only to a "yes": a "no" or
+ *  "maybe" must not put a wedding in a guest's diary. Null when the date or
+ *  the stable UID is missing, because an event without a date is dropped by
+ *  every client and an event without a UID duplicates on every re-send. */
+function rsvpCalendarAttachments(
+  p: RsvpThanksForGuestPayload,
+  locale: RecipientLocale | undefined,
+): EmailAttachment[] | undefined {
+  if (p.rsvpStatus !== "yes" || !p.weddingDate || !p.calendarUid) return undefined;
+  const isHu = locale === "hu";
+  return [
+    calendarInviteAttachment({
+      uid: p.calendarUid,
+      date: p.weddingDate,
+      summary: isHu ? `${p.coupleDisplayName} esküvője` : `${p.coupleDisplayName}'s wedding`,
+      location: p.location ?? null,
+      description: isHu
+        ? `Válaszod a meghívóra: igen. Módosítás: ${p.rsvpPageUrl}`
+        : `Your RSVP: yes. Change it any time: ${p.rsvpPageUrl}`,
+      url: p.rsvpPageUrl,
+    }),
+  ];
 }
 
 function rsvpThanksDetailHu(p: RsvpThanksForGuestPayload): string {

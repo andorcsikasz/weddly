@@ -362,6 +362,7 @@ async function sendKindInner<K extends EmailKind>(
       text: built.rendered.text,
       replyTo,
       headers: unsubscribeHeaders,
+      attachments: built.attachments,
     });
     return { status: "skipped_no_provider" };
   }
@@ -375,6 +376,7 @@ async function sendKindInner<K extends EmailKind>(
       text: built.rendered.text,
       replyTo,
       headers: unsubscribeHeaders,
+      attachments: built.attachments,
     });
     recordEmailAttempt({
       user_id: target.user?.id ?? null,
