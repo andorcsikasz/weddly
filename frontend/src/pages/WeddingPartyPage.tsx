@@ -15,7 +15,20 @@ import {
   type WeddingPartyRole,
   type WeddingPartyStatus,
 } from "@shared/types";
-import { Mail, Pencil, Phone, Plus, Trash2, Users } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleHelp,
+  CircleX,
+  Mail,
+  Pencil,
+  Phone,
+  Plus,
+  Send,
+  Trash2,
+  Users,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { type ComboOption, Combobox } from "../components/Combobox";
 import { Button, Dialog, Skeleton, useConfirm, useToast } from "../components/ui";
@@ -37,6 +50,15 @@ const STATUS_TONE: Record<WeddingPartyStatus, string> = {
   said_yes: "bg-sage-100 text-sage-800 dark:bg-sage-900/40 dark:text-sage-200",
   maybe: "bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-300",
   declined: "bg-paper-200 text-ink-500 line-through dark:bg-umber-800 dark:text-umber-300",
+};
+
+// One glyph per status, so the state reads at a glance without the label.
+const STATUS_ICON: Record<WeddingPartyStatus, LucideIcon> = {
+  not_asked: CircleDashed,
+  asked: Send,
+  said_yes: CircleCheck,
+  maybe: CircleHelp,
+  declined: CircleX,
 };
 
 export default function WeddingPartyPage() {
@@ -151,7 +173,13 @@ export default function WeddingPartyPage() {
                 key={s}
                 className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_TONE[s]}`}
               >
-                {t(`party.status_names.${s}`)} · {counts[s]}
+                <span className="inline-flex items-center gap-1">
+                  {(() => {
+                    const Icon = STATUS_ICON[s];
+                    return <Icon size={12} strokeWidth={1.5} aria-hidden />;
+                  })()}
+                  {t(`party.status_names.${s}`)} · {counts[s]}
+                </span>
               </li>
             ))}
           </ul>
@@ -259,19 +287,27 @@ function MemberRow({
       </div>
 
       <div className="flex items-center gap-2">
-        <select
-          aria-label={t("party.status_aria").replace("{name}", member.name)}
-          value={member.status}
-          disabled={busy}
-          onChange={(e) => onStatus(e.target.value as WeddingPartyStatus)}
-          className={`input min-h-9 w-auto rounded-full text-base sm:text-sm ${STATUS_TONE[member.status]}`}
+        <div
+          className={`inline-flex items-center gap-1.5 rounded-full pl-2.5 ${STATUS_TONE[member.status]}`}
         >
-          {WEDDING_PARTY_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`party.status_names.${s}`)}
-            </option>
-          ))}
-        </select>
+          {(() => {
+            const Icon = STATUS_ICON[member.status];
+            return <Icon size={14} strokeWidth={1.5} aria-hidden className="shrink-0" />;
+          })()}
+          <select
+            aria-label={t("party.status_aria").replace("{name}", member.name)}
+            value={member.status}
+            disabled={busy}
+            onChange={(e) => onStatus(e.target.value as WeddingPartyStatus)}
+            className="input min-h-9 w-auto rounded-full border-0 bg-transparent text-base sm:text-sm"
+          >
+            {WEDDING_PARTY_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`party.status_names.${s}`)}
+              </option>
+            ))}
+          </select>
+        </div>
         <button
           type="button"
           onClick={onEdit}
@@ -512,17 +548,29 @@ function PartyDialog({
         </div>
 
         <Field label={t("party.field_status")}>
-          <select
-            className="input text-base sm:text-sm"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as WeddingPartyStatus)}
-          >
-            {WEDDING_PARTY_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`party.status_names.${s}`)}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            {(() => {
+              const Icon = STATUS_ICON[status];
+              return (
+                <span
+                  className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full ${STATUS_TONE[status]}`}
+                >
+                  <Icon size={16} strokeWidth={1.5} aria-hidden />
+                </span>
+              );
+            })()}
+            <select
+              className="input text-base sm:text-sm"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as WeddingPartyStatus)}
+            >
+              {WEDDING_PARTY_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`party.status_names.${s}`)}
+                </option>
+              ))}
+            </select>
+          </div>
         </Field>
 
         <div className="grid gap-3 sm:grid-cols-2">

@@ -801,31 +801,39 @@ export function CostPlanningCard({
        *  The lock occupied layout width even while invisible, so making it
        *  permanent costs no shift in where the number sits. */}
       <div className="relative mt-3 text-center sm:-mt-3">
-        <div className="inline-flex items-center gap-2 px-2 py-0.5">
+        {/* The size sits on this wrapper, not only the input: the global mobile
+         *  input floor (index.css) is max(16px, 1em) of the PARENT, so a 5xl
+         *  input inside a plain row collapsed to 16px on phones. */}
+        <div className="inline-flex items-center gap-2 px-2 py-0.5 text-5xl leading-none">
           {/* Tap the number to type it. Typing saves on Enter or blur, not per
            *  keystroke, and Escape puts the old value back, so a stray tap or a
            *  half-typed number never reprices the budget. A pinned headcount is
            *  read-only: unpin first, which is the deliberate step. */}
-          <HeadcountInput
-            value={count}
-            max={HEADCOUNT_MAX}
-            onCommit={onCountChange}
-            readOnly={countLocked}
-            ariaLabel={t("budget.cost_planning_count_edit_aria")}
-          />
-          {guestListCount !== null && guestListCount > 0 && guestListCount !== count && (
-            <span
-              className="absolute right-0 top-0 text-xs font-medium tabular-nums text-ink-400 dark:text-umber-400"
-              title={t("budget.cost_planning_guest_list_aria", {
-                count: formatNumber(guestListCount, locale),
-              })}
-              aria-label={t("budget.cost_planning_guest_list_aria", {
-                count: formatNumber(guestListCount, locale),
-              })}
-            >
-              {formatNumber(guestListCount, locale)}
-            </span>
-          )}
+          <span className="relative inline-flex">
+            <HeadcountInput
+              value={count}
+              max={HEADCOUNT_MAX}
+              onCommit={onCountChange}
+              readOnly={countLocked}
+              ariaLabel={t("budget.cost_planning_count_edit_aria")}
+            />
+            {guestListCount !== null && guestListCount > 0 && guestListCount !== count && (
+              <button
+                type="button"
+                onClick={() => onCountChange(guestListCount)}
+                disabled={countLocked}
+                className="touch-hit absolute left-full top-0 -ml-1 rounded px-0.5 text-xs font-medium tabular-nums text-ink-400 transition hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-200 disabled:cursor-default disabled:hover:text-ink-400 dark:text-umber-400 dark:hover:text-paper-100 dark:focus-visible:ring-paper-50"
+                title={t("budget.cost_planning_guest_list_aria", {
+                  count: formatNumber(guestListCount, locale),
+                })}
+                aria-label={t("budget.cost_planning_guest_list_aria", {
+                  count: formatNumber(guestListCount, locale),
+                })}
+              >
+                {formatNumber(guestListCount, locale)}
+              </button>
+            )}
+          </span>
           {onCountLockToggle && (
             <button
               type="button"
