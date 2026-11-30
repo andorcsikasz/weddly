@@ -1902,6 +1902,9 @@ export interface Accommodation {
    *  so. When at least one lodging is offered, the RSVP's accommodation
    *  question stops being a yes/no and becomes "which of these?". */
   offer_on_rsvp: boolean;
+  /** The planned budget line this lodging's price is mirrored into, or null
+   *  when there is no price. Read-only to the client: the server owns it. */
+  budget_line_id: number | null;
   created_at: UnixMs;
   updated_at: UnixMs;
 }

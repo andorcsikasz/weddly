@@ -895,12 +895,18 @@ export default function LogisticsPage() {
       {editingAccommodation !== null && (
         <AccommodationDialog
           initial={editingAccommodation === "new" ? null : editingAccommodation}
+          rooms={
+            editingAccommodation === "new"
+              ? []
+              : (roomsByAccommodation.get(editingAccommodation.id) ?? [])
+          }
           currency={couple?.currency ?? "HUF"}
           onClose={() => setEditingAccommodation(null)}
           onSaved={async () => {
             setEditingAccommodation(null);
             await refresh();
           }}
+          onRoomsChanged={refresh}
         />
       )}
 
@@ -2004,17 +2010,29 @@ function suggestDepartAt(
 
 function AccommodationDialog({
   initial,
+  rooms,
   currency,
   onClose,
   onSaved,
+  onRoomsChanged,
 }: {
   initial: Accommodation | null;
+  /** This lodging's rooms. Only meaningful when editing: a new lodging has no
+   *  id yet, so its rooms are added once it exists. */
+  rooms: AccommodationRoom[];
   currency: Currency;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
+  /** Refreshes the board after a room is added or removed here, without
+   *  closing the dialog. */
+  onRoomsChanged: () => void | Promise<void>;
 }) {
   const { t, locale } = useT();
   const toast = useToast();
+  const confirm = useConfirm();
+  const [roomName, setRoomName] = useState("");
+  const [roomCapacity, setRoomCapacity] = useState<number>(2);
+  const [roomBusy, setRoomBusy] = useState(false);
   const [name, setName] = useState(initial?.name ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
   const [capacity, setCapacity] = useState<number>(initial?.capacity ?? 2);
@@ -2064,6 +2082,55 @@ function AccommodationDialog({
       toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function addRoom() {
+    if (!initial) return;
+    const trimmed = roomName.trim();
+    if (!trimmed) {
+      toast.error(t("logistics.room_name_required"));
+      return;
+    }
+    if (!Number.isInteger(roomCapacity) || roomCapacity < 1) {
+      toast.error(t("logistics.capacity_invalid"));
+      return;
+    }
+    setRoomBusy(true);
+    try {
+      await accommodationRoomApi.create({
+        accommodation_id: initial.id,
+        name: trimmed,
+        capacity: roomCapacity,
+      });
+      setRoomName("");
+      setRoomCapacity(2);
+      await onRoomsChanged();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
+    } finally {
+      setRoomBusy(false);
+    }
+  }
+
+  async function removeRoom(room: AccommodationRoom) {
+    const ok = await confirm({
+      title: t("logistics.delete_room_title"),
+      body: t("logistics.delete_room_body").replace("{name}", room.name),
+      confirmLabel: t("common.delete"),
+      cancelLabel: t("common.cancel"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setRoomBusy(true);
+    try {
+      await accommodationRoomApi.remove(room.id);
+      await onRoomsChanged();
+      toast.success(t("logistics.room_deleted"));
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t("logistics.save_failed"));
+    } finally {
+      setRoomBusy(false);
     }
   }
 
@@ -2159,6 +2226,58 @@ function AccommodationDialog({
             placeholder={t("logistics.notes_placeholder")}
           />
         </Field>
+        {/* Rooms live under the lodging, so they are added here once it exists
+          (the card's own "Add room" keeps working too). Each room is a real
+          row the moment it is added: no second save button for it. */}
+        {initial && (
+          <div className="space-y-2">
+            {rooms.length > 0 && (
+              <ul className="divide-y divide-paper-300 rounded-xl border border-paper-300 dark:divide-umber-700 dark:border-umber-700">
+                {rooms.map((room) => (
+                  <li key={room.id} className="flex min-h-tap items-center gap-3 px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink-900 dark:text-paper-50">
+                      {room.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-ink-500 dark:text-umber-300">
+                      {room.capacity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeRoom(room)}
+                      disabled={roomBusy}
+                      aria-label={t("common.delete")}
+                      className="btn-ghost btn-sm shrink-0"
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+              <Field label={t("logistics.room_name")}>
+                <input
+                  type="text"
+                  className="input"
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                  placeholder={t("logistics.room_name_placeholder")}
+                />
+              </Field>
+              <Field label={t("logistics.capacity")} help={t("logistics.room_capacity_help")}>
+                <CapacityStepper value={roomCapacity} onChange={setRoomCapacity} />
+              </Field>
+              <button
+                type="button"
+                onClick={addRoom}
+                disabled={roomBusy}
+                className="btn-outline btn-sm"
+              >
+                <Plus size={14} aria-hidden /> {t("logistics.add_room")}
+              </button>
+            </div>
+          </div>
+        )}
         {/* Publishing to guests is its own decision, deliberately last and
           deliberately off by default: this board started as the couple's own
           private logistics, and the name, address, price and booking link

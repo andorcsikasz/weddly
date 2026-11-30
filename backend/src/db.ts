@@ -1040,6 +1040,14 @@ addColumnIfMissing(
   "accommodation_room_id",
   "accommodation_room_id INTEGER REFERENCES accommodation_rooms(id) ON DELETE SET NULL",
 );
+// The lodging's price mirrored into the budget as one planned line
+// (domain/accommodations.ts). NULL = no line: no price, or the price was
+// cleared. Deleting that budget line clears this column via the FK.
+addColumnIfMissing(
+  "accommodations",
+  "budget_line_id",
+  "budget_line_id INTEGER REFERENCES budget_lines(id) ON DELETE SET NULL",
+);
 db.exec("CREATE INDEX IF NOT EXISTS idx_guests_accommodation ON guests(accommodation_id)");
 db.exec("CREATE INDEX IF NOT EXISTS idx_guests_transfer ON guests(transfer_id)");
 db.exec(
