@@ -276,6 +276,12 @@ function isPendingDecisionPrompt(
   return Boolean(item.seed_key) && item.decision_status !== "promoted";
 }
 
+/** Open tasks first, struck-through (done) ones after. Array#sort is stable,
+ *  so each half keeps the position order it arrived in. */
+function sinkDoneTasks(items: PlanningItem[]): PlanningItem[] {
+  return [...items].sort((a, b) => Number(a.done) - Number(b.done));
+}
+
 function taskGroupOf(item: PlanningItem, weddingDate: string | null): TaskGroupOrOther {
   const templateGroup = TASK_TITLE_TO_GROUP.get(item.title);
   // Honeymoon is already an explicit phase and should not be swallowed by the
@@ -498,7 +504,11 @@ export default function PlanningPage() {
     };
     for (const i of scoped) byGroup[taskGroupOf(i, weddingDate)].push(i);
     const order: TaskGroupOrOther[] = ["wedding", "after_wedding", "honeymoon", "other"];
-    return order.map((g) => ({ group: g, items: byGroup[g] })).filter((s) => s.items.length > 0);
+    // Struck-through (done) tasks sink to the bottom of their section; the
+    // open ones keep their position order above them.
+    return order
+      .map((g) => ({ group: g, items: sinkDoneTasks(byGroup[g]) }))
+      .filter((s) => s.items.length > 0);
   }, [activeKind, scoped, weddingDate]);
 
   /** Counts per priority level for the filter-pill badges. Computed once
@@ -643,7 +653,7 @@ export default function PlanningPage() {
    *  the first honeymoon row and vice versa. Ideas use kind-wide scope. */
   async function onMove(item: PlanningItem, direction: "up" | "down") {
     const itemGroup = item.kind === "task" ? taskGroupOf(item, weddingDate) : null;
-    const list = items
+    const ordered = items
       .filter((i) => {
         if (i.kind !== item.kind) return false;
         if (item.kind === "task") return taskGroupOf(i, weddingDate) === itemGroup;
@@ -653,10 +663,16 @@ export default function PlanningPage() {
         if (a.position !== b.position) return a.position - b.position;
         return a.created_at - b.created_at;
       });
+    // Same order the rows are drawn in (done tasks sink), so an arrow always
+    // swaps with the row it visibly sits next to.
+    const list = item.kind === "task" ? sinkDoneTasks(ordered) : ordered;
     const idx = list.findIndex((i) => i.id === item.id);
     if (idx === -1) return;
     const swapIdx = direction === "up" ? idx - 1 : idx + 1;
     if (swapIdx < 0 || swapIdx >= list.length) return;
+    // Never swap across the open/done boundary: a done task is not reordered
+    // past an open one (and vice versa) because the render would put it back.
+    if (list[swapIdx]?.done !== item.done) return;
 
     const reordered = [...list];
     const a = reordered[idx];
@@ -1340,8 +1356,11 @@ export default function PlanningPage() {
                             key={item.id}
                             item={item}
                             assigneeSuggestions={assigneeSuggestions}
-                            canMoveUp={idx > 0}
-                            canMoveDown={idx < section.items.length - 1}
+                            canMoveUp={idx > 0 && section.items[idx - 1]?.done === item.done}
+                            canMoveDown={
+                              idx < section.items.length - 1 &&
+                              section.items[idx + 1]?.done === item.done
+                            }
                             onToggleDone={() => onToggleDone(item)}
                             onPatch={(patch) => onPatch(item, patch)}
                             onCyclePriority={() => onCyclePriority(item)}

@@ -246,6 +246,7 @@ export default function LandingPage() {
         <div aria-hidden="true" className="hero-media">
           <div className="hero-photo-img" />
           <div className="hero-overlay" />
+          <div className="hero-veil" />
         </div>
 
         {/* Content layer */}
@@ -576,7 +577,7 @@ export default function LandingPage() {
             {/* Kept fully on screen (no right-edge bleed): it is a live,
                 tappable demo now, and a table cut off by the viewport edge
                 is a button nobody can press. */}
-            <div className="reveal-slide">
+            <div className="reveal-tilt">
               <LazyMount aspectRatio={MOCKUP_AR_FEATURE}>
                 <SeatingDemo className="w-full drop-shadow-[0_30px_50px_rgba(16,24,48,0.15)]" />
               </LazyMount>
@@ -742,8 +743,8 @@ export default function LandingPage() {
             size="md"
             className="absolute inset-x-0 bottom-full mb-8 text-paper-400 dark:text-umber-600"
           />
-          <h2 className="reveal-closing whitespace-pre-line font-grotesk text-5xl font-semibold leading-[0.96] tracking-tight text-umber-900 dark:text-paper-50 sm:text-6xl lg:text-7xl">
-            {t("landing.closing_title")}
+          <h2 className="whitespace-pre-line font-grotesk text-5xl font-semibold leading-[0.96] tracking-tight text-umber-900 dark:text-paper-50 sm:text-6xl lg:text-7xl">
+            <ScrollWords text={t("landing.closing_title")} />
           </h2>
           {/* Closing CTA shown on desktop only. On mobile/tablet the persistent
               MobileStickySignup bar already keeps "Start planning" a thumb-tap
@@ -1140,6 +1141,33 @@ function StatCounter({
  *  overshoot. Uses an ease-out cubic so the number decelerates into its
  *  final value and lands exactly on `target`. Honours prefers-reduced-motion
  *  (renders the target immediately). */
+/** Headline split into words that each blur in as they pass the middle of the
+ *  screen (Apple-style). Whitespace is kept as-is, so `pre-line` line breaks
+ *  survive. Each word's `--w` index staggers its scroll window; the animation
+ *  itself lives in index.css, so without scroll timelines the words render
+ *  whole and visible. */
+function ScrollWords({ text }: { text: string }) {
+  let w = 0;
+  return (
+    <>
+      {text.split(/(\s+)/).map((part) => {
+        if (!part) return null;
+        if (/^\s+$/.test(part)) return part;
+        const idx = w++;
+        return (
+          <span
+            key={`word-${idx}`}
+            className="scroll-word"
+            style={{ "--w": idx } as React.CSSProperties}
+          >
+            {part}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 function useFlipTo(target: number, run = true, duration = 1800): number {
   const [display, setDisplay] = useState(0);
 
@@ -2139,13 +2167,18 @@ function CoupleCardsTeaser() {
                 : "lg:grid-cols-4"
           }`}
         >
-          {visibleDecks.map((deck) => {
+          {visibleDecks.map((deck, i) => {
             const isLemonade = deck.id === "lemonade";
             const isFirstDate = deck.id === "firstdate";
             const isAccent = isAccentDeck(deck.id);
             const hasCards = deckHasCards(deck);
             return (
-              <li key={deck.id} className="h-full">
+              // Alternate columns drift against each other while the grid
+              // passes the viewport (the CSS only runs with scroll timelines).
+              <li
+                key={deck.id}
+                className={`h-full ${i % 2 ? "reveal-drift-up" : "reveal-drift-down"}`}
+              >
                 <Link
                   to={`${toolPath}?deck=${deck.id}`}
                   className={`group flex aspect-[2/3] h-full flex-col items-center justify-between overflow-hidden rounded-2xl px-3 py-4 text-center transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:aspect-[3/4] sm:px-5 sm:py-6 lg:px-6 lg:py-7 ${

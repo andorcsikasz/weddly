@@ -2911,8 +2911,7 @@ html.dark .trace-frame {
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .reveal,
-    .reveal-settle,
-    .reveal-slide {
+    .reveal-settle {
       animation: landing-rise linear both;
       animation-timeline: view();
       /* `--reveal-i` staggers siblings (cards in one row) by sliding each
@@ -2923,10 +2922,6 @@ html.dark .trace-frame {
        than it ends with, settling into the -2deg the markup gives it. */
     .reveal-settle {
       animation-name: landing-settle;
-    }
-    /* The seating plan bleeds off the right edge, so it arrives from there. */
-    .reveal-slide {
-      animation-name: landing-slide;
     }
 
     /* Reading-progress hairline under the header. Driven by the root scroller,
@@ -2974,16 +2969,6 @@ html.dark .trace-frame {
     opacity: 1;
     translate: 0 0;
     rotate: 0deg;
-  }
-}
-@keyframes landing-slide {
-  from {
-    opacity: 0;
-    translate: 64px 0;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 @keyframes landing-progress {
@@ -3192,11 +3177,45 @@ html.dark .trace-frame {
       animation-range: entry 0% cover 35%;
     }
 
-    /* Closing line focuses in as it reaches the middle of the screen. */
-    .reveal-closing {
-      animation: landing-closing linear both;
+    /* Closing headline: each word blurs in as the line reaches the middle of
+       the screen, one after another (ScrollWords sets --w per word). */
+    .scroll-word {
+      display: inline-block;
+      animation: landing-word linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 50%;
+      animation-range:
+        entry calc(var(--w, 0) * 6%) cover calc(50% + var(--w, 0) * 6%);
+    }
+
+    /* The seating demo tips up into place like a device lifted onto a table. */
+    .reveal-tilt {
+      animation: landing-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+
+    /* Alternate columns of the couple-card grid drift against each other. */
+    .reveal-drift-up,
+    .reveal-drift-down {
+      animation: landing-drift linear both;
+      animation-timeline: view();
+      animation-range: cover;
+    }
+    .reveal-drift-down {
+      animation-direction: reverse;
+    }
+
+    /* The hero photo darkens under a veil as you scroll away from it. The veil
+       is only drawn here, so without scroll timelines the hero is unchanged. */
+    .hero-veil {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: #0a0806;
+      opacity: 0;
+      animation: hero-veil linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 90vh;
     }
   }
 }
@@ -3329,16 +3348,39 @@ html.dark .trace-frame {
     scale: 1;
   }
 }
-@keyframes landing-closing {
+@keyframes landing-word {
   from {
     opacity: 0;
-    scale: 0.82;
     filter: blur(10px);
+    translate: 0 0.25em;
   }
   to {
     opacity: 1;
-    scale: 1;
     filter: blur(0);
+    translate: 0 0;
+  }
+}
+@keyframes landing-tilt {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) rotateX(24deg) translateY(90px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1400px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+@keyframes landing-drift {
+  from {
+    translate: 0 36px;
+  }
+  to {
+    translate: 0 -36px;
+  }
+}
+@keyframes hero-veil {
+  to {
+    opacity: 0.55;
   }
 }
 

@@ -271,13 +271,16 @@ export default function TimelinePage() {
     [items],
   );
 
+  // Struck-through (done) tasks leave the timeline entirely: it is the plan
+  // ahead, and a finished task only adds noise to every view and the wand.
+  const openTasks = useMemo(() => tasks.filter((t) => !t.done), [tasks]);
   const datedTasks = useMemo(
-    () => tasks.filter((t) => t.start_date !== null && t.due_date !== null),
-    [tasks],
+    () => openTasks.filter((t) => t.start_date !== null && t.due_date !== null),
+    [openTasks],
   );
   const undatedTasks = useMemo(
-    () => tasks.filter((t) => t.start_date === null || t.due_date === null),
-    [tasks],
+    () => openTasks.filter((t) => t.start_date === null || t.due_date === null),
+    [openTasks],
   );
 
   // Partners lead (one-click picks), then every other assignee already used.
