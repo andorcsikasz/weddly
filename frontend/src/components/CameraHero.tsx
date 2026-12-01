@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useT } from "../lib/i18n";
-import { Wordmark } from "./Wordmark";
 import { ANALOG_PREVIEW_FILTER } from "../lib/analog";
 
 export const DEMO_STRIP = ["/demo/film-01.jpg", "/demo/film-02.jpg", "/demo/film-03.jpg"] as const;
@@ -117,25 +116,6 @@ export function CameraPreview({
   );
 }
 
-/** The Wordmark + camera-icon eyebrow row shared by both hero states.
- *  `bare` drops the Wordmark for pages whose own header already carries it. */
-function HeroEyebrow({ label, bare = false }: { label: string; bare?: boolean }) {
-  return (
-    <div className="flex items-center gap-3 text-paper-200">
-      {!bare && (
-        <>
-          <Wordmark size="sm" className="text-paper-50" />
-          <span className="h-4 w-px bg-paper-50/20" aria-hidden="true" />
-        </>
-      )}
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em]">
-        <Camera size={13} strokeWidth={1.7} aria-hidden="true" />
-        {label}
-      </span>
-    </div>
-  );
-}
-
 /** "Test", "asdf", or a single token of three letters or fewer: a title typed to
  *  get past the form rather than one meant for guests. */
 export function isPlaceholderTitle(raw: string): boolean {
@@ -179,7 +159,6 @@ export function CameraHero({
   accent = "blush",
   minimal = false,
   title,
-  subtitle,
   finePrint,
   secondaryAction,
   tryQr,
@@ -209,7 +188,6 @@ export function CameraHero({
   /** Overrides for the marketing state's copy; default to the media.* keys.
    *  In `minimal`, the fine-print line only renders when `finePrint` is set. */
   title?: string;
-  subtitle?: string;
   finePrint?: string;
   /** Rendered beside the primary CTA (the /camera page's "Try the camera"). */
   secondaryAction?: ReactNode;
@@ -261,8 +239,7 @@ export function CameraHero({
         />
         <div className="relative flex flex-col gap-6 px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-9 lg:px-12">
           <div className="min-w-0">
-            <HeroEyebrow label={t("media.film_title")} />
-            <div className="mb-3 mt-5 inline-flex items-center gap-2 rounded-full border border-sage-400/30 bg-sage-500/15 px-3 py-1.5 text-xs font-semibold text-sage-200">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-sage-400/30 bg-sage-500/15 px-3 py-1.5 text-xs font-semibold text-sage-200">
               <span className="h-1.5 w-1.5 rounded-full bg-sage-300" aria-hidden="true" />
               {t("media.film_header_active").replace("{count}", String(album.photoCount))}
             </div>
@@ -333,12 +310,6 @@ export function CameraHero({
         }`}
       >
         <div className="relative z-10 max-w-2xl">
-          {!minimal && (
-            <div className={`mb-6 ${rise(0).className}`} style={rise(0).style}>
-              <HeroEyebrow label={t("media.film_title")} />
-            </div>
-          )}
-
           <h1
             className={`font-semibold !text-paper-50 ${
               minimal
@@ -349,13 +320,6 @@ export function CameraHero({
           >
             {title ?? t("media.hero_title")}
           </h1>
-          <p
-            className={`mt-5 max-w-md text-base leading-relaxed text-paper-200 sm:text-lg ${rise(2).className}`}
-            style={rise(2).style}
-          >
-            {subtitle ?? t("media.hero_sub")}
-          </p>
-
           <div
             className={`mt-8 flex flex-col gap-3 sm:flex-row ${rise(3).className}`}
             style={rise(3).style}
@@ -490,48 +454,23 @@ export function CameraHero({
           ))}
         </ol>
       ) : (
-        <div className="relative grid border-t border-paper-50/10 bg-paper-50/[0.03] sm:grid-cols-3 sm:divide-x sm:divide-paper-50/10">
+        <div className="grid gap-7 border-t border-paper-50/10 px-6 pb-7 pt-6 sm:grid-cols-3 sm:gap-10 sm:px-10 lg:px-12 xl:px-16">
           {[
-            {
-              n: "01",
-              icon: QrCode,
-              title: t("media.film_how_1_title"),
-              body: t("media.film_how_1_body"),
-            },
-            {
-              n: "02",
-              icon: Camera,
-              title: t("media.film_how_2_title"),
-              body: t("media.film_how_2_body"),
-            },
-            {
-              n: "03",
-              icon: GalleryHorizontalEnd,
-              title: t("media.film_how_3_title"),
-              body: t("media.film_how_3_body"),
-            },
+            { n: "01", title: t("media.film_how_1_title"), body: t("media.film_how_1_body") },
+            { n: "02", title: t("media.film_how_2_title"), body: t("media.film_how_2_body") },
+            { n: "03", title: t("media.film_how_3_title"), body: t("media.film_how_3_body") },
           ].map((step) => (
-            <div
-              key={step.n}
-              className="grid grid-cols-[2.75rem_1fr] gap-3 border-t border-paper-50/10 px-6 py-5 first:border-t-0 sm:block sm:border-t-0 sm:px-7 sm:py-6"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-paper-50/10 bg-paper-50/[0.07] text-paper-300">
-                <step.icon size={17} strokeWidth={1.7} aria-hidden="true" />
+            <div key={step.n}>
+              <span className="font-grotesk text-[11px] font-semibold tabular-nums tracking-[0.2em] text-paper-400">
+                {step.n}
               </span>
-              <div className="sm:mt-4">
-                <span className="font-grotesk text-[9px] font-semibold tracking-[0.2em] text-paper-300">
-                  {step.n}
-                </span>
-                {/* `!` forced: inside [data-app-shell] (the /app/media dashboard)
-                  an unlayered light-mode rule repaints every bare h1/h2 to
-                  umber-900, which otherwise wins over a plain text-paper-50
-                  utility and reads as dark-on-dark against this card. The
-                  /camera public page has no [data-app-shell] ancestor, so it
-                  never showed the bug — this hero is the only place both
-                  contexts share the markup. */}
-                <h2 className="font-grotesk text-sm font-semibold !text-paper-50">{step.title}</h2>
-                <p className="mt-1 text-xs leading-relaxed text-paper-300">{step.body}</p>
-              </div>
+              {/* `!` forced: inside [data-app-shell] (the /app/media dashboard) an
+                  unlayered light-mode rule repaints bare h2s to umber-900, which
+                  would win over a plain text-paper-50 utility. */}
+              <h2 className="mt-2 font-grotesk text-base font-semibold !text-paper-50">
+                {step.title}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-paper-300">{step.body}</p>
             </div>
           ))}
         </div>

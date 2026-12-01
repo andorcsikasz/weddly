@@ -2459,7 +2459,6 @@ const de: LocaleMessages = {
     nav_feedback: "Feedback",
     nav_feedback_subject: "Weddly · Feedback",
     feedback_title: "Sagen Sie uns, was Sie denken",
-    feedback_intro: "Jedes Feld ist optional. Auch ein paar Worte helfen.",
     feedback_preface_invited:
       "Danke, dass Sie zurückkommen, um es uns zu sagen. Was hat gefehlt, oder was wäre nützlicher gewesen?",
     feedback_message_label: "Was beschäftigt Sie?",
@@ -3663,8 +3662,6 @@ const de: LocaleMessages = {
     collect_removed: "Link entfernt.",
     collect_delete: "Link entfernen",
     hero_title: "Haltet jeden Blickwinkel fest",
-    hero_sub:
-      "Erstellen Sie einen privaten QR-Code, damit Gäste Fotos von Ihrer Hochzeit teilen können. Keine App, kein Konto, kein Chaos.",
     hero_cta_create: "Gäste-Fotolink erstellen",
     hero_cta_preview: "Gästeseite ansehen",
     from_guests_title: "Gästekamera",
@@ -3707,7 +3704,6 @@ const de: LocaleMessages = {
     feedback_submitting: "Wird gesendet…",
     feedback_success: "Danke, angekommen. Wir lesen jede Nachricht.",
     feedback_empty_error: "Schreiben Sie ein paar Worte, bevor Sie senden.",
-    film_title: "Hochzeitsfilm",
     film_sub: "Eine Einwegkamera für jeden Gast, enthüllt nach der Hochzeit.",
     film_cta_create: "Hochzeitsfilm erstellen",
     film_cta_view: "Gästekamera-Link ansehen",

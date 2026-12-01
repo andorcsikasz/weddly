@@ -2404,7 +2404,6 @@ const hr: LocaleMessages = {
     nav_feedback: "Povratne informacije",
     nav_feedback_subject: "Weddly · povratne informacije",
     feedback_title: "Recite nam što mislite",
-    feedback_intro: "Svako je polje neobavezno. Pomaže i nekoliko riječi.",
     feedback_preface_invited:
       "Hvala što ste se vratili da nam kažete. Što je nedostajalo ili što bi bilo korisnije?",
     feedback_message_label: "Što vam je na umu?",
@@ -3586,8 +3585,6 @@ const hr: LocaleMessages = {
     collect_removed: "Poveznica je uklonjena.",
     collect_delete: "Uklonite poveznicu",
     hero_title: "Zabilježite pogled svakog gosta",
-    hero_sub:
-      "Stvorite privatni QR kod da gosti mogu dijeliti fotografije s vašeg vjenčanja. Bez aplikacije, bez računa, bez kaosa.",
     hero_cta_create: "Stvorite poveznicu za fotografije",
     hero_cta_preview: "Pregledajte stranicu za goste",
     from_guests_title: "Kamera za goste",
@@ -3630,7 +3627,6 @@ const hr: LocaleMessages = {
     feedback_submitting: "Slanje…",
     feedback_success: "Hvala, stiglo je. Čitamo svaku poruku.",
     feedback_empty_error: "Napišite nekoliko riječi prije slanja.",
-    film_title: "Vjenčani film",
     film_sub: "Jednokratni fotoaparat za svakog gosta, otkriven nakon vjenčanja.",
     film_cta_create: "Stvorite vjenčani film",
     film_cta_view: "Pogledajte poveznicu kamere",

@@ -154,12 +154,11 @@ export function FeedbackDialog({
         </div>
       ) : (
         <form id="feedback-form" onSubmit={onSubmit} className="space-y-7" noValidate>
-          <div className="space-y-1">
-            {preface && <p className="text-base text-ink-900 dark:text-paper-50">{preface}</p>}
-            <p className="text-sm text-ink-500 dark:text-umber-300">
-              {t("landing.feedback_intro")}
-            </p>
-          </div>
+          {preface && (
+            <div className="space-y-1">
+              <p className="text-base text-ink-900 dark:text-paper-50">{preface}</p>
+            </div>
+          )}
 
           {/* Segment 1 — free text */}
           <div className="space-y-2">

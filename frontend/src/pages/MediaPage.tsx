@@ -748,7 +748,7 @@ function FilmModal({
 
   const [title, setTitle] = useState(album?.title ?? "");
   const [shots, setShots] = useState<string>(
-    album?.shotsPerGuest != null ? String(album.shotsPerGuest) : "24",
+    album?.shotsPerGuest != null ? String(album.shotsPerGuest) : "27",
   );
   const [eventEndsAt, setEventEndsAt] = useState<string>(
     album?.eventEndsAt ? snapToQuarterHour(toDatetimeLocal(album.eventEndsAt)) : "",
@@ -761,7 +761,7 @@ function FilmModal({
   useEffect(() => {
     if (!open) return;
     setTitle(album?.title ?? "");
-    setShots(album?.shotsPerGuest != null ? String(album.shotsPerGuest) : "24");
+    setShots(album?.shotsPerGuest != null ? String(album.shotsPerGuest) : "27");
     setRevealAt(album?.revealAt ? snapToQuarterHour(toDatetimeLocal(album.revealAt)) : "");
     setPromptsEnabled(album?.promptsEnabled ?? true);
     if (!isEdit) {
@@ -839,8 +839,9 @@ function FilmModal({
 
   const shotsNum = parseInt(shots, 10) || 0;
   const stepShots = (delta: number) =>
-    setShots(String(Math.min(500, Math.max(1, (shotsNum || 24) + delta))));
-  const tile = "rounded-2xl bg-paper-100 px-4 py-3.5 text-center dark:bg-umber-700/60";
+    setShots(String(Math.min(500, Math.max(1, (shotsNum || 27) + delta))));
+  const tile =
+    "rounded-2xl bg-paper-100 dark:bg-umber-800 px-4 py-3.5 text-center dark:bg-umber-700/60";
   const tileLabel =
     "block text-[11px] font-semibold uppercase tracking-[0.14em] text-umber-600 dark:text-paper-300";
   const stepBtn =

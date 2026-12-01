@@ -2435,7 +2435,6 @@ const es: LocaleMessages = {
     nav_feedback: "Opiniones",
     nav_feedback_subject: "Weddly · opiniones",
     feedback_title: "Cuéntanos qué te parece",
-    feedback_intro: "Todos los campos son opcionales. Con unas pocas palabras ya nos ayudas.",
     feedback_preface_invited:
       "Gracias por volver para contárnoslo. ¿Qué faltaba, o qué habría sido más útil?",
     feedback_message_label: "¿Qué tienes en mente?",
@@ -3651,8 +3650,6 @@ const es: LocaleMessages = {
     collect_removed: "Enlace eliminado.",
     collect_delete: "Eliminar enlace",
     hero_title: "Captura la mirada de todos",
-    hero_sub:
-      "Crea un código QR privado para que los invitados compartan las fotos de tu boda. Sin app, sin cuenta, sin caos.",
     hero_cta_create: "Crear enlace de fotos para invitados",
     hero_cta_preview: "Previsualizar página de invitados",
     from_guests_title: "Cámara de invitados",
@@ -3695,7 +3692,6 @@ const es: LocaleMessages = {
     feedback_submitting: "Enviando…",
     feedback_success: "Gracias, recibido. Leemos todos los mensajes.",
     feedback_empty_error: "Escribe unas palabras antes de enviar.",
-    film_title: "Película de boda",
     film_sub: "Una cámara desechable para cada invitado, revelada después de la boda.",
     film_cta_create: "Crear película de boda",
     film_cta_view: "Ver enlace de la cámara de invitados",

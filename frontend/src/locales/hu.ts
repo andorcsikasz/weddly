@@ -2405,7 +2405,6 @@ const hu: LocaleMessages = {
     nav_feedback: "Visszajelzés",
     nav_feedback_subject: "Wēddly · visszajelzés",
     feedback_title: "Mondd el, mit gondolsz",
-    feedback_intro: "Minden mező opcionális. Pár szó is sokat segít.",
     feedback_preface_invited:
       "Köszönjük, hogy visszajöttél elmondani. Mi hiányzott, vagy mi lett volna hasznosabb?",
     feedback_message_label: "Mi van a fejedben?",
@@ -3616,8 +3615,6 @@ const hu: LocaleMessages = {
     collect_removed: "Link törölve.",
     collect_delete: "Link eltávolítása",
     hero_title: "Örökítsd meg mindenki nézőpontját",
-    hero_sub:
-      "Hozz létre egy privát QR-kódot, hogy a vendégek megoszthassák fotóikat. App nélkül, regisztráció nélkül, káosz nélkül.",
     hero_cta_create: "Vendég fotólink létrehozása",
     hero_cta_preview: "Vendégoldal előnézete",
     from_guests_title: "Vendégkamera",
@@ -3660,7 +3657,6 @@ const hu: LocaleMessages = {
     feedback_submitting: "Küldés…",
     feedback_success: "Köszönjük, megérkezett. Minden visszajelzést elolvasunk.",
     feedback_empty_error: "Írj pár szót a küldés előtt.",
-    film_title: "Esküvői film",
     film_sub: "Egyszer-használatos fényképező minden vendégnek, az esküvő után feltárva.",
     film_cta_create: "Esküvői film létrehozása",
     film_cta_view: "Vendég kameralinkje",

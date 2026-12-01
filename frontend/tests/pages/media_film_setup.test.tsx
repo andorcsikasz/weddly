@@ -110,7 +110,7 @@ describe("<MediaPage> Wedding Film setup", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Set up your guest photo album" });
     expect(dialog).toBeVisible();
-    expect(screen.getByDisplayValue("24")).toHaveAttribute("type", "number");
+    expect(screen.getByDisplayValue("27")).toHaveAttribute("type", "number");
     // Matched on the line, not on the exact string. The number and the unit are
     // separate JSX text nodes, so WHICH element testing-library resolves them into
     // depends on the footer's layout — and a selector that silently depended on
@@ -135,7 +135,7 @@ describe("<MediaPage> Wedding Film setup", () => {
     expect(requests[0]).toMatchObject({
       title: "Sari & Andor POV",
       film_aesthetic: "analog",
-      shots_per_guest: 24,
+      shots_per_guest: 27,
       event_ends_at: new Date("2099-01-02T10:00").getTime(),
       reveal_at: new Date("2099-01-02T12:00").getTime(),
     });

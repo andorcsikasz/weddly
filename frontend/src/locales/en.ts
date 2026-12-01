@@ -2388,7 +2388,6 @@ const en: LocaleMessages = {
     nav_feedback: "Feedback",
     nav_feedback_subject: "Weddly · feedback",
     feedback_title: "Tell us what you think",
-    feedback_intro: "Every field is optional. Even a few words helps.",
     feedback_preface_invited:
       "Thanks for coming back to tell us. What was missing, or what would have been more useful?",
     feedback_message_label: "What's on your mind?",
@@ -3586,8 +3585,6 @@ const en: LocaleMessages = {
     collect_removed: "Link removed.",
     collect_delete: "Remove link",
     hero_title: "Capture everyone’s perspective",
-    hero_sub:
-      "Create a private QR code so guests can share photos from your wedding. No app, no account, no chaos.",
     hero_cta_create: "Create guest photo link",
     hero_cta_preview: "Preview guest page",
     from_guests_title: "Guest Camera",
@@ -3630,7 +3627,6 @@ const en: LocaleMessages = {
     feedback_submitting: "Sending…",
     feedback_success: "Thanks, got it. We read every message.",
     feedback_empty_error: "Write a couple of words before sending.",
-    film_title: "Wedding Film",
     film_sub: "A disposable camera for every guest, revealed after the wedding.",
     film_cta_create: "Create Wedding Film",
     film_cta_view: "View guest camera link",

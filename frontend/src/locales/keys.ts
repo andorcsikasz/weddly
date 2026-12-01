@@ -3000,7 +3000,6 @@ export interface LocaleMessages {
     /** Subject line preserved on the email the backend forwards. */
     nav_feedback_subject: string;
     feedback_title: string;
-    feedback_intro: string;
     /** Shown above the form when the dialog was opened from a link we mailed to
      *  a known address (the pause follow-up), so the page answers the question
      *  the email asked instead of restarting the conversation. */
@@ -4223,7 +4222,6 @@ export interface LocaleMessages {
     collect_removed: string;
     collect_delete: string;
     hero_title: string;
-    hero_sub: string;
     hero_cta_create: string;
     hero_cta_preview: string;
     from_guests_title: string;
@@ -4263,7 +4261,6 @@ export interface LocaleMessages {
     feedback_submitting: string;
     feedback_success: string;
     feedback_empty_error: string;
-    film_title: string;
     film_sub: string;
     film_cta_create: string;
     film_cta_view: string;
