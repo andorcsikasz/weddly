@@ -178,6 +178,11 @@ process.env.ANTHROPIC_API_KEY = "test-anthropic-key";
 process.env.AI_FAKE = "1";
 process.env.AI_FAKE_FAIL = "";
 
+// Bring-your-own-agent runs (domain/user_agents.ts): AGENT_FAKE=1 replaces the
+// model with a scripted one that calls list_guests and answers from the result,
+// so the full tool loop runs with no network and no key on the platform.
+process.env.AGENT_FAKE = "1";
+
 // Google Places ratings (browse-teaser ranking input): key pinned NON-empty so
 // placesConfigured() is true, GOOGLE_PLACES_FAKE=1 so the stub answers instead
 // of the billed API. Same shape as the DeepL gate above.

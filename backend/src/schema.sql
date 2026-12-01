@@ -3179,3 +3179,44 @@ CREATE TABLE IF NOT EXISTS listing_review_qr (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- Bring-your-own-agent: each user may store their OWN Anthropic API key and run
+-- agents on it. The key is AES-256-GCM encrypted at rest (lib/google_calendar.ts
+-- encryptToken), is never returned by any endpoint, and is billed to the user's
+-- own account, so the platform carries no model cost for these runs.
+CREATE TABLE IF NOT EXISTS user_agent_keys (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  key_enc TEXT NOT NULL,                                       -- encryptToken(sk-ant-...)
+  key_hint TEXT NOT NULL,                                      -- last 4 characters, for display only
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+-- A named agent the user configured: instructions plus the model it runs on.
+-- Tools are NOT stored per agent; every agent gets the same read-only tool set,
+-- always scoped to the user's own couple (domain/user_agents.ts).
+CREATE TABLE IF NOT EXISTS user_agents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  instructions TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_agents_user ON user_agents(user_id);
+
+-- One row per run: what was asked, what came back, and which tools were used.
+-- Kept so a user can see what an agent did with their data.
+CREATE TABLE IF NOT EXISTS user_agent_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id INTEGER NOT NULL REFERENCES user_agents(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  prompt TEXT NOT NULL,
+  output TEXT,
+  status TEXT NOT NULL,                                        -- 'ok' | 'error'
+  error_code TEXT,
+  tools_used TEXT NOT NULL DEFAULT '[]',                       -- JSON array of tool names
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_agent_runs_agent ON user_agent_runs(agent_id, created_at);

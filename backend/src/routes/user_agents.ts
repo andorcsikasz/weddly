@@ -1,0 +1,101 @@
+// Bring-your-own-agent endpoints. A user stores their own Anthropic key, creates
+// agents, and runs them. All routes are per-user (requireAuth); nothing here is
+// couple-shared, because the key belongs to one person.
+//
+//   GET    /api/agents/key              { configured, hint }   (never the key)
+//   PUT    /api/agents/key              body { api_key }
+//   DELETE /api/agents/key
+//   GET    /api/agents                  list
+//   POST   /api/agents                  body { name, instructions?, model? }
+//   PATCH  /api/agents/:id              partial update
+//   DELETE /api/agents/:id
+//   GET    /api/agents/:id/runs         last 50 runs
+//   POST   /api/agents/:id/run          body { prompt }  -> { runId, output, toolsUsed }
+//
+// Run rate limit is per user: every run is the user's own money, but a loop in
+// their own script should still not hammer the API under our hostname.
+
+import {
+  agentKeyStatus,
+  createAgent,
+  deleteAgent,
+  deleteAgentKey,
+  listAgents,
+  listRuns,
+  runAgent,
+  saveAgentKey,
+  updateAgent,
+} from "../domain/user_agents";
+import { type Ctx, HttpError, json, readJson, requireAuth, type Router } from "../lib/http";
+import { rateLimit } from "../lib/rate_limit";
+
+const AGENT_RUN_BUCKET = { capacity: 20, refillRate: 1 / 30 };
+
+function parseId(raw: string | undefined): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "Invalid agent id");
+  return n;
+}
+
+async function handleKeyStatus(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  return json(agentKeyStatus(userId));
+}
+
+async function handleKeySave(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const body = await readJson<{ api_key?: unknown }>(ctx.req);
+  return json(saveAgentKey(userId, body.api_key));
+}
+
+async function handleKeyDelete(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  return json(deleteAgentKey(userId));
+}
+
+async function handleList(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  return json({ agents: listAgents(userId) });
+}
+
+async function handleCreate(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const body = await readJson<{ name?: unknown; instructions?: unknown; model?: unknown }>(ctx.req);
+  return json(createAgent(userId, body), { status: 201 });
+}
+
+async function handlePatch(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const body = await readJson<{ name?: unknown; instructions?: unknown; model?: unknown }>(ctx.req);
+  return json(updateAgent(userId, parseId(ctx.params.id), body));
+}
+
+async function handleDelete(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  deleteAgent(userId, parseId(ctx.params.id));
+  return json({ ok: true });
+}
+
+async function handleRuns(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  return json({ runs: listRuns(userId, parseId(ctx.params.id)) });
+}
+
+async function handleRun(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  rateLimit(`user:${userId}`, "agent_run", AGENT_RUN_BUCKET);
+  const body = await readJson<{ prompt?: unknown }>(ctx.req);
+  return json(await runAgent(userId, parseId(ctx.params.id), body.prompt));
+}
+
+export function registerUserAgentRoutes(router: Router) {
+  router.get("/api/agents/key", handleKeyStatus, true);
+  router.put("/api/agents/key", handleKeySave, true);
+  router.delete("/api/agents/key", handleKeyDelete, true);
+  router.get("/api/agents", handleList, true);
+  router.post("/api/agents", handleCreate, true);
+  router.patch("/api/agents/:id", handlePatch, true);
+  router.delete("/api/agents/:id", handleDelete, true);
+  router.get("/api/agents/:id/runs", handleRuns, true);
+  router.post("/api/agents/:id/run", handleRun, true);
+}
