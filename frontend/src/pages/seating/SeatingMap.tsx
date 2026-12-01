@@ -8,6 +8,7 @@
 
 import type { SeatAssignment, SeatingObstacle, SeatingTable } from "@shared/types";
 import {
+  CHAIR_BACK_DEPTH_MM,
   MAX_ROOM_MM,
   MAX_TABLE_DIM_MM,
   MAX_TABLE_SEATS,
@@ -2370,9 +2371,12 @@ function TableShape({
                 itself rather than only in the side panel. */}
             {(() => {
               const usable = table.seats - (table.disabled_seats?.length ?? 0);
-              const seatsText = tFull("seating.seats_usable_of_total")
-                .replace("{usable}", String(usable))
-                .replace("{total}", String(table.seats));
+              const seatsText =
+                usable === table.seats
+                  ? tFull("seating.seats_count").replace("{n}", String(table.seats))
+                  : tFull("seating.seats_usable_of_total")
+                      .replace("{usable}", String(usable))
+                      .replace("{total}", String(table.seats));
               const metres = (mm: number) =>
                 new Intl.NumberFormat(intlLocale(locale), {
                   minimumFractionDigits: 2,
@@ -2384,18 +2388,25 @@ function TableShape({
                   : tFull("seating.size_readout")
                       .replace("{a}", metres(table.length_mm))
                       .replace("{b}", metres(table.width_mm));
-              const metaSize = labelSize * 0.42;
-              const bottomY = baseY + labelSize * 0.55 * (lines.length - 1);
+              // The caption sits BELOW the chair ring, so it never collides with
+              // the name. It is sized from its own screen size, never below 8
+              // px: at fit-to-screen the full "seats · size" line is too small to
+              // read, so only the seat count is drawn there; the full line comes
+              // back once the room is zoomed in enough to read it.
+              const fullMm = labelSize * 0.42;
+              const full = fullMm * pxPerMm >= 7;
+              const metaSize = full ? fullMm : Math.max(fullMm, 8 / pxPerMm);
+              const ringBottom = ry + CHAIR_BACK_DEPTH_MM;
               return (
                 <text
                   x={0}
-                  y={bottomY + labelSize * 0.95}
+                  y={ringBottom + metaSize * 1.2}
                   textAnchor="middle"
                   fontSize={metaSize}
                   fontWeight={500}
                   className={`font-grotesk tabular-nums ${isSelected ? "fill-paper-50 dark:fill-ink-900" : "fill-ink-500 dark:fill-umber-300"}`}
                 >
-                  {`${seatsText} · ${sizeText}`}
+                  {full ? `${seatsText} · ${sizeText}` : seatsText}
                 </text>
               );
             })()}
