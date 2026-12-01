@@ -6045,6 +6045,7 @@ const de: LocaleMessages = {
     obstacle_kind_cake: "Tortentisch",
     obstacle_kind_gifts: "Geschenketisch",
     obstacle_kind_photo: "Fotoecke",
+    obstacle_duplicate: "Hindernis duplizieren",
     obstacle_label_placeholder: "Name (Bar, Bühne …)",
     obstacle_rotate: "Drehen",
     obstacle_delete: "Hindernis löschen",

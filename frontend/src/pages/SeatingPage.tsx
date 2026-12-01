@@ -1292,6 +1292,32 @@ export default function SeatingPage() {
     }
   }
 
+  // Copy an obstacle with the same kind, name, size and turn. The copy is
+  // nudged half a metre sideways so it does not sit exactly on the original;
+  // it flips to the other side if the room edge is in the way.
+  async function duplicateObstacle(o: SeatingObstacle) {
+    const OFFSET_MM = 500;
+    const x_mm = o.x_mm + OFFSET_MM <= roomWidthMm ? o.x_mm + OFFSET_MM : o.x_mm - OFFSET_MM;
+    try {
+      const res = await runSaving(() =>
+        seatingApi.createObstacle({
+          kind: o.kind,
+          label: o.label,
+          x_mm,
+          y_mm: o.y_mm,
+          width_mm: o.width_mm,
+          length_mm: o.length_mm,
+          rotation_deg: o.rotation_deg,
+        }),
+      );
+      setObstacles((prev) => [...prev, res.obstacle]);
+      selectObstacle(res.obstacle.id);
+      publish("seating:changed");
+    } catch {
+      toast.error(t("seating.save_failed"));
+    }
+  }
+
   // Optimistic: the map drops the obstacle where it was released, so the
   // response never has to race a visual snap back to the old spot.
   async function moveObstacle(id: number, x_mm: number, y_mm: number) {
@@ -2127,6 +2153,7 @@ export default function SeatingPage() {
                 obstacle={selectedObstacle}
                 onPatch={(patch) => void patchObstacle(selectedObstacle, patch)}
                 onDelete={() => void deleteObstacle(selectedObstacle)}
+                onDuplicate={() => void duplicateObstacle(selectedObstacle)}
                 t={t}
               />
             ) : (
@@ -3535,11 +3562,13 @@ function ObstacleEditor({
   obstacle,
   onPatch,
   onDelete,
+  onDuplicate,
   t,
 }: {
   obstacle: SeatingObstacle;
   onPatch: (patch: Partial<SeatingObstacle>) => void;
   onDelete: () => void;
+  onDuplicate: () => void;
   t: ReturnType<typeof useT>["t"];
 }) {
   const isPillar = obstacle.kind === "pillar";
@@ -3628,6 +3657,15 @@ function ObstacleEditor({
           title={t("seating.obstacle_rotate")}
         >
           <RotateCw size={13} aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="grid h-9 w-9 place-items-center rounded-lg border border-paper-200 bg-paper-50 text-ink-700 transition-colors hover:bg-paper-100 md:h-7 md:w-7 dark:border-umber-700 dark:bg-umber-800 dark:text-paper-100 dark:hover:bg-umber-700"
+          onClick={onDuplicate}
+          aria-label={t("seating.obstacle_duplicate")}
+          title={t("seating.obstacle_duplicate")}
+        >
+          <Copy size={13} aria-hidden />
         </button>
         <button
           type="button"

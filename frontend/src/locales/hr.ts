@@ -5922,6 +5922,7 @@ const hr: LocaleMessages = {
     obstacle_kind_cake: "Stol za tortu",
     obstacle_kind_gifts: "Stol za poklone",
     obstacle_kind_photo: "Fotokutak",
+    obstacle_duplicate: "Dupliciraj prepreku",
     obstacle_label_placeholder: "Naziv (šank, pozornica…)",
     obstacle_rotate: "Rotiraj",
     obstacle_delete: "Obriši prepreku",

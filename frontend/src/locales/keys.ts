@@ -6890,6 +6890,7 @@ export interface LocaleMessages {
     obstacle_kind_cake: string;
     obstacle_kind_gifts: string;
     obstacle_kind_photo: string;
+    obstacle_duplicate: string;
     obstacle_label_placeholder: string;
     obstacle_rotate: string;
     obstacle_delete: string;

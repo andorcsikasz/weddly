@@ -5933,6 +5933,7 @@ const hu: LocaleMessages = {
     obstacle_kind_cake: "Tortaasztal",
     obstacle_kind_gifts: "Ajándékasztal",
     obstacle_kind_photo: "Fotósarok",
+    obstacle_duplicate: "Akadály duplikálása",
     obstacle_label_placeholder: "Név (bár, színpad…)",
     obstacle_rotate: "Forgatás",
     obstacle_delete: "Akadály törlése",

@@ -5990,6 +5990,7 @@ const es: LocaleMessages = {
     obstacle_kind_cake: "Mesa de tarta",
     obstacle_kind_gifts: "Mesa de regalos",
     obstacle_kind_photo: "Rincón de fotos",
+    obstacle_duplicate: "Duplicar obstáculo",
     obstacle_label_placeholder: "Nombre (barra, escenario…)",
     obstacle_rotate: "Girar",
     obstacle_delete: "Eliminar obstáculo",

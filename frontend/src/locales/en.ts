@@ -5887,6 +5887,7 @@ const en: LocaleMessages = {
     obstacle_kind_cake: "Cake table",
     obstacle_kind_gifts: "Gift table",
     obstacle_kind_photo: "Photo corner",
+    obstacle_duplicate: "Duplicate obstacle",
     obstacle_label_placeholder: "Name (bar, stage…)",
     obstacle_rotate: "Rotate",
     obstacle_delete: "Delete obstacle",
