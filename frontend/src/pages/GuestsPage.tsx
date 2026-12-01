@@ -67,7 +67,6 @@ import {
   Link2,
   Lock,
   Mail,
-  MessageSquareQuote,
   Milk,
   Minus,
   MoreHorizontal,
@@ -110,6 +109,7 @@ import { useSearchParams } from "react-router-dom";
 import { Dialog, Skeleton, useConfirm, useToast, ViewSelect } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { GuestInvitesCenter } from "./GuestInvitesPage";
+import WeddingPartyPage from "./WeddingPartyPage";
 import {
   type GuestUpsert,
   coupleApi,
@@ -399,21 +399,6 @@ function sortHouseholds(list: Household[], sort: SortKey): Household[] {
   // whole household, so they keep the A–Z order too.
   return [...list].sort(byHouseholdLabel);
 }
-
-// Collapsed icon-tool group (Sablon / CSV / Étkezés / Meghívók). Each segment
-// shows only its icon until hovered, when its label slides open (max-width +
-// opacity) and the native `title` tooltip appears. Below sm: each segment is
-// a 44px square (icon + aria-label), since there is no hover to reveal the
-// label on a phone. Literal class strings so Tailwind's JIT picks them up.
-const GUEST_TOOL_BTN =
-  "group flex min-h-tap min-w-tap items-center justify-center px-3 py-2 text-sm sm:min-h-0 sm:min-w-0 font-medium text-ink-700 transition-colors hover:bg-ink-700/5 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper-100 dark:hover:bg-paper-100/10";
-const GUEST_TOOL_LABEL =
-  "max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-[14rem] group-hover:opacity-100";
-// Meal segment keeps a distinct warm caramel/espresso fill (coffee palette),
-// with its own hover shade so it doesn't collide with the default segment's
-// hover overlay.
-const GUEST_TOOL_BTN_MEAL =
-  "group flex min-h-tap min-w-tap items-center justify-center px-3 py-2 text-sm sm:min-h-0 sm:min-w-0 font-medium text-umber-900 transition-colors bg-umber-300 hover:bg-umber-400 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper-50 dark:bg-umber-600 dark:hover:bg-umber-500";
 
 interface DrawerInit {
   guest: Guest | null;
@@ -718,42 +703,6 @@ export default function GuestsPage() {
       refresh();
     }
   }
-
-  // Mass invite send breakdown, computed from the loaded data so the confirm
-  // dialog shows exactly who gets a letter before anything goes out. The
-  // backend re-derives and re-checks `invited_at`, so this is a preview, not
-  // the source of truth. Three buckets:
-  //   • eligible        — has a contact email AND not yet invited → will send
-  //   • alreadyInvited  — invited_at set → skipped (no double send)
-  //   • noEmail         — no member has an email → can't send, surfaced so the
-  //                       couple can add an address (no silent 0x)
-  // Suppliers and the hosts' own household are never invitees.
-  const inviteBreakdown = useMemo(() => {
-    const membersByHh = new Map<number, Guest[]>();
-    for (const g of guests) {
-      if (g.household_id == null) continue;
-      const arr = membersByHh.get(g.household_id);
-      if (arr) arr.push(g);
-      else membersByHh.set(g.household_id, [g]);
-    }
-    const eligible: Household[] = [];
-    const eligibleContacts: Guest[] = [];
-    const alreadyInvited: Household[] = [];
-    const noEmail: Household[] = [];
-    for (const hh of households) {
-      if (hh.is_supplier_household || hh.is_couple_household) continue;
-      const contact = (membersByHh.get(hh.id) ?? [])
-        .filter((m) => !m.is_supplier && m.email && m.email.trim().length > 0)
-        .sort((a, b) => a.id - b.id)[0];
-      if (!contact) noEmail.push(hh);
-      else if (hh.invited_at != null) alreadyInvited.push(hh);
-      else {
-        eligible.push(hh);
-        eligibleContacts.push(contact);
-      }
-    }
-    return { eligible, eligibleContacts, alreadyInvited, noEmail };
-  }, [households, guests]);
 
   async function onRenameHousehold(id: number, label: string) {
     const trimmed = label.trim();
@@ -1469,88 +1418,11 @@ export default function GuestsPage() {
             yet, so the toolbar would only repeat it with less to say. */}
         {!listEmpty && (
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            <div className="flex flex-col items-start gap-1 self-start">
-              {/* Icon-only segmented group: collapsed to icons, each expands its
-              label on hover (max-width + opacity transition) and surfaces a
-              native tooltip via title. Keeps the toolbar compact while the
-              primary "Add" CTA stays full beside it. */}
-              <div
-                data-tour-target="guests-tools"
-                className="inline-flex items-stretch divide-x divide-ink-300 overflow-hidden rounded-lg border border-ink-700 dark:divide-umber-600 dark:border-paper-100"
-              >
-                {/* In the invited lens the template becomes a link under the
-                  import (below the group) instead of a third icon. */}
-                {!invitedFilter && (
-                  <button
-                    type="button"
-                    className={GUEST_TOOL_BTN}
-                    onClick={() => downloadCsvTemplate(locale)}
-                    title={t("guests.download_template_hint")}
-                    aria-label={t("guests.download_template")}
-                  >
-                    <Download size={16} aria-hidden />
-                    <span className={GUEST_TOOL_LABEL}>{t("guests.download_template")}</span>
-                  </button>
-                )}
-                <label
-                  className={`${GUEST_TOOL_BTN} cursor-pointer`}
-                  title={t("guests.import_csv_hint")}
-                  aria-label={t("guests.import_csv")}
-                >
-                  <Upload size={16} aria-hidden />
-                  <span className={GUEST_TOOL_LABEL}>{t("guests.import_csv")}</span>
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) onImport(f);
-                      e.target.value = "";
-                    }}
-                    disabled={importing}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className={GUEST_TOOL_BTN_MEAL}
-                  onClick={() => setMealsOpen(true)}
-                  title={t("guests.meals_hint")}
-                  aria-label={t("guests.meals_button")}
-                >
-                  <Utensils size={16} aria-hidden />
-                  <span className={GUEST_TOOL_LABEL}>{t("guests.meals_button")}</span>
-                </button>
-                {/* Hidden in the invited lens: the invitations center is already
-                  on screen there, and each guest row has its own invite toggle. */}
-                {!invitedFilter && (
-                  <button
-                    type="button"
-                    className={GUEST_TOOL_BTN}
-                    onClick={openInvites}
-                    title={t("guests.invite_send_hint")}
-                    aria-label={t("guests.invite_send")}
-                  >
-                    <Send size={16} aria-hidden />
-                    <span className={GUEST_TOOL_LABEL}>
-                      {inviteBreakdown.eligible.length > 0
-                        ? t("guests.invite_send_count", { count: inviteBreakdown.eligible.length })
-                        : t("guests.invite_send")}
-                    </span>
-                  </button>
-                )}
-              </div>
-              {invitedFilter && (
-                <button
-                  type="button"
-                  onClick={() => downloadCsvTemplate(locale)}
-                  title={t("guests.download_template_hint")}
-                  className="px-1 text-sm text-ink-600 underline underline-offset-[0.2em] transition-colors hover:text-ink-900 dark:text-umber-300 dark:hover:text-paper-100"
-                >
-                  {t("guests.download_template")}
-                </button>
-              )}
-            </div>
+            <GuestImportMenu
+              onImport={onImport}
+              onDownloadTemplate={() => downloadCsvTemplate(locale)}
+              importing={importing}
+            />
             <button
               type="button"
               className="btn-primary"
@@ -1974,6 +1846,15 @@ export default function GuestsPage() {
         </div>
       )}
 
+      {/* VIP: the helpers and special roles, under the guest list. Its own
+       *  add/status flow, so it mounts as a section rather than a lens. */}
+      <section
+        id="vip"
+        className="mt-12 scroll-mt-24 border-t border-paper-300 pt-10 dark:border-umber-700"
+      >
+        <WeddingPartyPage embedded />
+      </section>
+
       {importResult && (
         <ImportResultDialog result={importResult} onClose={() => setImportResult(null)} />
       )}
@@ -2013,6 +1894,92 @@ export default function GuestsPage() {
         />
       )}
     </>
+  );
+}
+
+/** The guests toolbar's one menu. The CSV template sits inside it, because the
+ *  template is the thing you need before a file you can import. */
+function GuestImportMenu({
+  onImport,
+  onDownloadTemplate,
+  importing,
+}: {
+  onImport: (file: File) => void;
+  onDownloadTemplate: () => void;
+  importing: boolean;
+}) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const itemClass =
+    "flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink-800 transition-colors hover:bg-ink-700/5 disabled:cursor-not-allowed disabled:opacity-40 dark:text-paper-100 dark:hover:bg-paper-100/10";
+
+  return (
+    <div ref={rootRef} data-tour-target="guests-tools" className="relative self-start">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-tap items-center gap-2 rounded-lg border border-ink-700 px-3 py-2 text-sm font-medium text-ink-700 transition-colors hover:bg-ink-700/5 dark:border-paper-100 dark:text-paper-100 dark:hover:bg-paper-100/10 sm:min-h-0 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] [touch-action:manipulation]"
+      >
+        <Upload size={16} aria-hidden />
+        {t("guests.import_menu")}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute left-0 z-20 mt-2 w-56 rounded-xl border border-paper-300 bg-white p-1.5 shadow-lg dark:border-umber-700 dark:bg-umber-800"
+        >
+          <label role="menuitem" className={itemClass} title={t("guests.import_csv_hint")}>
+            <Upload size={16} aria-hidden />
+            {t("guests.import_csv")}
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              disabled={importing}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                setOpen(false);
+                if (f) onImport(f);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            role="menuitem"
+            className={itemClass}
+            title={t("guests.download_template_hint")}
+            onClick={() => {
+              setOpen(false);
+              onDownloadTemplate();
+            }}
+          >
+            <Download size={16} aria-hidden />
+            {t("guests.download_template")}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -4008,8 +3975,7 @@ function HouseholdCard({
         styled as a field: these are the guest's words, not a data point. */}
       {household.guest_message && (
         <div className="border-t border-paper-200 bg-paper-50 px-3 py-2.5 dark:border-umber-700 dark:bg-umber-800/40">
-          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-ink-400 dark:text-umber-400">
-            <MessageSquareQuote size={12} aria-hidden />
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-ink-400 dark:text-umber-400">
             {t("guests.household_guest_message")}
           </p>
           <p className="whitespace-pre-wrap text-sm text-ink-700 dark:text-paper-100">

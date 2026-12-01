@@ -209,10 +209,10 @@ function ShareSheet({
   }
 
   const channelClass =
-    "group flex flex-col items-center gap-2 rounded-2xl border border-paper-200 px-3 py-4 text-center transition-colors hover:bg-paper-50";
+    "group flex flex-col items-center gap-2 rounded-2xl border border-paper-200 dark:border-paper-50/10 px-3 py-4 text-center transition-colors hover:bg-paper-50";
   const circleClass =
-    "flex h-12 w-12 items-center justify-center rounded-full bg-paper-100 text-umber-900 transition-colors group-hover:bg-paper-200";
-  const channelLabel = "text-xs font-medium text-umber-700";
+    "flex h-12 w-12 items-center justify-center rounded-full bg-paper-100 dark:bg-umber-800 text-umber-900 dark:text-paper-100 transition-colors group-hover:bg-paper-200";
+  const channelLabel = "text-xs font-medium text-umber-700 dark:text-paper-300";
 
   return (
     <Dialog
@@ -347,15 +347,15 @@ function ParticipantDashboard({
         className="flex w-full items-center justify-between py-1 text-left"
         onClick={() => setExpanded((v) => !v)}
       >
-        <span className="flex items-center gap-2 text-xs text-umber-500">
+        <span className="flex items-center gap-2 text-xs text-umber-500 dark:text-paper-500">
           <Users size={12} aria-hidden="true" />
           {t("media.film_participants_joined").replace("{{n}}", String(displayCount))}
         </span>
-        <span className="text-xs text-umber-600">{expanded ? "▲" : "▼"}</span>
+        <span className="text-xs text-umber-600 dark:text-paper-400">{expanded ? "▲" : "▼"}</span>
       </button>
       <Link
         to="/app/guests"
-        className="mt-1 inline-flex text-xs font-medium text-umber-700 underline decoration-umber-300 underline-offset-2 hover:text-umber-900"
+        className="mt-1 inline-flex text-xs font-medium text-umber-700 dark:text-paper-300 underline decoration-umber-300 underline-offset-2 hover:text-umber-900"
       >
         {t("media.film_full_guest_list_link")}
       </Link>
@@ -365,7 +365,7 @@ function ParticipantDashboard({
             devices.map((d) => (
               <li
                 key={d.deviceId}
-                className="group flex items-center justify-between gap-2 text-xs text-umber-500"
+                className="group flex items-center justify-between gap-2 text-xs text-umber-500 dark:text-paper-500"
               >
                 <span className="min-w-0 truncate">
                   {d.guestName ?? t("media.film_anonymous")}
@@ -375,7 +375,7 @@ function ParticipantDashboard({
                     </span>
                   )}
                 </span>
-                <span className="ml-auto shrink-0 tabular-nums text-umber-500">
+                <span className="ml-auto shrink-0 tabular-nums text-umber-500 dark:text-paper-500">
                   {t("media.film_shots_short").replace("{{n}}", String(d.shotCount))}
                 </span>
                 <button
@@ -384,14 +384,16 @@ function ParticipantDashboard({
                   disabled={removingId !== null}
                   aria-label={`${t("media.participant_remove_title")}: ${d.guestName ?? t("media.film_anonymous")}`}
                   title={`${t("media.participant_remove_title")}: ${d.guestName ?? t("media.film_anonymous")}`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-umber-500 transition-colors hover:bg-paper-100 hover:text-umber-900 disabled:opacity-50"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-umber-500 dark:text-paper-500 transition-colors hover:bg-paper-100 hover:text-umber-900 disabled:opacity-50"
                 >
                   <Trash2 size={16} aria-hidden="true" />
                 </button>
               </li>
             ))
           ) : (
-            <li className="text-xs text-umber-500">{t("media.film_no_participants")}</li>
+            <li className="text-xs text-umber-500 dark:text-paper-500">
+              {t("media.film_no_participants")}
+            </li>
           )}
         </ul>
       )}
@@ -480,10 +482,10 @@ function Lightbox({
       className="fixed inset-0 z-[60] flex flex-col bg-black/95 backdrop-blur-sm"
     >
       <div className="flex items-center gap-2 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))]">
-        <span className="flex-1 truncate font-space text-[15px] font-bold text-white">
+        <span className="flex-1 truncate font-grotesk text-[15px] font-bold text-white">
           {contributor}
         </span>
-        <span className="shrink-0 font-space text-[13px] font-medium tabular-nums text-white/45">
+        <span className="shrink-0 font-grotesk text-[13px] font-medium tabular-nums text-white/45">
           {index + 1}/{uploads.length}
         </span>
         <a
@@ -606,7 +608,7 @@ export function FilmGallery({
   }
 
   return (
-    <div className="border-t border-paper-200 px-4 pb-4 pt-3">
+    <div className="border-t border-paper-200 dark:border-paper-50/10 px-4 pb-4 pt-3">
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}
@@ -619,14 +621,14 @@ export function FilmGallery({
           <ChevronRight
             size={14}
             aria-hidden="true"
-            className={`shrink-0 text-umber-500 transition-transform ${collapsed ? "" : "rotate-90"}`}
+            className={`shrink-0 text-umber-500 dark:text-paper-500 transition-transform ${collapsed ? "" : "rotate-90"}`}
           />
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.22em] text-umber-600">
+          <h3 className="text-[10px] font-semibold uppercase tracking-[0.22em] text-umber-600 dark:text-paper-400">
             {t("media.gallery_title")}
           </h3>
         </span>
         {uploads.length > 0 && (
-          <span className="font-space text-[13px] font-bold tabular-nums text-umber-900">
+          <span className="font-grotesk text-[13px] font-bold tabular-nums text-umber-900 dark:text-paper-100">
             {uploads.length}
           </span>
         )}
@@ -637,11 +639,14 @@ export function FilmGallery({
           {loading ? (
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="aspect-square animate-pulse rounded-xl bg-paper-100" />
+                <div
+                  key={i}
+                  className="aspect-square animate-pulse rounded-xl bg-paper-100 dark:bg-umber-800"
+                />
               ))}
             </div>
           ) : uploads.length === 0 ? (
-            <p className="px-1 py-3 text-[15px] font-medium text-umber-600">
+            <p className="px-1 py-3 text-[15px] font-medium text-umber-600 dark:text-paper-400">
               {t("media.gallery_empty")}
             </p>
           ) : (
@@ -664,7 +669,7 @@ export function FilmGallery({
                         type="button"
                         onClick={() => setOpenIndex(i)}
                         aria-label={photoLabel}
-                        className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-umber-700 focus-visible:ring-offset-2"
+                        className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-paper-100 dark:bg-umber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-umber-700 focus-visible:ring-offset-2"
                       >
                         <img
                           src={u.fileUrl}
@@ -677,10 +682,10 @@ export function FilmGallery({
                           aria-hidden="true"
                           className="absolute inset-x-0 bottom-0 translate-y-1 bg-gradient-to-t from-black/85 via-black/60 to-transparent px-2 pb-2 pt-7 text-left opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
                         >
-                          <span className="block truncate font-space text-[11px] font-semibold text-white">
+                          <span className="block truncate font-grotesk text-[11px] font-semibold text-white">
                             {contributor}
                           </span>
-                          <span className="block truncate font-space text-[10px] text-white/80">
+                          <span className="block truncate font-grotesk text-[10px] text-white/80">
                             {uploaded}
                           </span>
                         </span>
@@ -694,7 +699,7 @@ export function FilmGallery({
                   type="button"
                   onClick={() => setShowAll((currentValue) => !currentValue)}
                   aria-expanded={showAll}
-                  className="mt-2 w-full rounded-2xl border border-paper-300 py-3 font-space text-[14px] font-semibold text-umber-700 transition-colors hover:bg-paper-50"
+                  className="mt-2 w-full rounded-2xl border border-paper-300 dark:border-paper-50/15 py-3 font-grotesk text-[14px] font-semibold text-umber-700 dark:text-paper-300 transition-colors hover:bg-paper-50"
                 >
                   {showAll
                     ? t("media.gallery_show_less")
@@ -757,6 +762,7 @@ function FilmModal({
     album?.revealAt ? snapToQuarterHour(toDatetimeLocal(album.revealAt)) : "",
   );
   const [promptsEnabled, setPromptsEnabled] = useState<boolean>(album?.promptsEnabled ?? true);
+  const [welcome, setWelcome] = useState<string>(album?.welcomeMessage ?? "");
 
   useEffect(() => {
     if (!open) return;
@@ -764,6 +770,7 @@ function FilmModal({
     setShots(album?.shotsPerGuest != null ? String(album.shotsPerGuest) : "27");
     setRevealAt(album?.revealAt ? snapToQuarterHour(toDatetimeLocal(album.revealAt)) : "");
     setPromptsEnabled(album?.promptsEnabled ?? true);
+    setWelcome(album?.welcomeMessage ?? "");
     if (!isEdit) {
       setTitle(defaultFilmTitle(couple));
       // LOCAL wall-clock times, or "10:00" is noon in Budapest and 04:00 in New York.
@@ -807,6 +814,7 @@ function FilmModal({
           title: title.trim() || null,
           shotsPerGuest: spg,
           promptsEnabled,
+          welcomeMessage: welcome.trim() || null,
           ...(endsMs !== null ? { eventEndsAt: endsMs } : {}),
           ...(revealMs !== null ? { revealAt: revealMs } : {}),
         });
@@ -845,7 +853,7 @@ function FilmModal({
   const tileLabel =
     "block text-[11px] font-semibold uppercase tracking-[0.14em] text-umber-600 dark:text-paper-300";
   const stepBtn =
-    "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-umber-900 shadow-sm transition-colors hover:bg-paper-200 disabled:opacity-40 dark:bg-umber-800 dark:text-paper-100 dark:hover:bg-umber-600";
+    "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white dark:bg-umber-900 text-umber-900 dark:text-paper-100 shadow-sm transition-colors hover:bg-paper-200 disabled:opacity-40 dark:bg-umber-800 dark:text-paper-100 dark:hover:bg-umber-600";
 
   return (
     <Dialog
@@ -870,7 +878,7 @@ function FilmModal({
                 : t("media.create_modal_submit")}
           </button>
           {!isEdit && (
-            <span className="flex items-center gap-1 font-space text-[13px] font-semibold text-sage-700 dark:text-sage-300">
+            <span className="flex items-center gap-1 font-grotesk text-[13px] font-semibold text-sage-700 dark:text-sage-300">
               <Check size={13} aria-hidden="true" />
               {includedGuestCap} {t("media.film_stat_people")} · {t("media.film_price_free")}
             </span>
@@ -882,6 +890,21 @@ function FilmModal({
           their own preview, then grey tiles that each answer one question. The
           close button is the cancel, so the footer carries a single action. */}
       <form id="film-modal-form" onSubmit={handleSubmit} className="space-y-5 pt-1">
+        {isEdit && (
+          <label className="block">
+            <span className="mb-1.5 block px-1 text-xs font-semibold text-umber-600 dark:text-paper-300">
+              {t("media.film_welcome_label")}
+            </span>
+            <textarea
+              value={welcome}
+              onChange={(e) => setWelcome(e.target.value)}
+              maxLength={1000}
+              rows={4}
+              placeholder={t("media.film_welcome_placeholder")}
+              className="input w-full resize-none rounded-2xl border-transparent bg-paper-100 px-4 py-3 text-base leading-relaxed dark:bg-umber-800"
+            />
+          </label>
+        )}
         <div>
           <input
             type="text"
@@ -890,7 +913,7 @@ function FilmModal({
             maxLength={200}
             placeholder={t("media.film_settings_name_placeholder")}
             aria-label={t("media.film_settings_name")}
-            className="input w-full rounded-2xl border-transparent bg-paper-100 px-4 py-4 text-center font-space text-lg font-semibold dark:bg-umber-700/60"
+            className="input w-full rounded-2xl border-transparent bg-paper-100 dark:bg-umber-800 px-4 py-4 text-center font-grotesk text-lg font-semibold dark:bg-umber-700/60"
           />
           {isPlaceholderTitle(title) && (
             <div className="mt-2 flex items-start justify-center gap-2.5 rounded-2xl bg-amber-50 px-3.5 py-2.5 dark:bg-amber-400/10">
@@ -931,7 +954,7 @@ function FilmModal({
                   value={shots}
                   onChange={(e) => setShots(e.target.value)}
                   aria-label={t("media.film_settings_shots")}
-                  className="w-12 bg-transparent text-center font-space text-2xl font-semibold tabular-nums text-umber-900 [appearance:textfield] focus:outline-none dark:text-paper-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="w-12 bg-transparent text-center font-grotesk text-2xl font-semibold tabular-nums text-umber-900 dark:text-paper-100 [appearance:textfield] focus:outline-none dark:text-paper-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
                 <button
                   type="button"
@@ -952,7 +975,7 @@ function FilmModal({
               title={t("media.film_settings_cap_hint", { n: FILM_TIER_CAPS.free })}
             >
               <span className={tileLabel}>{t("media.film_settings_cap")}</span>
-              <span className="mt-2 block font-space text-2xl font-semibold leading-9 tabular-nums text-umber-900 dark:text-paper-100">
+              <span className="mt-2 block font-grotesk text-2xl font-semibold leading-9 tabular-nums text-umber-900 dark:text-paper-100">
                 {album?.guestCap ?? includedGuestCap}
               </span>
               <span className="mt-1 block text-[11px] text-umber-600 dark:text-paper-300">
@@ -1470,7 +1493,7 @@ export default function MediaPage() {
     : null;
 
   return (
-    <div className="flex flex-col">
+    <div className="dark flex min-h-full flex-col bg-umber-950 font-grotesk text-paper-100">
       <FilmGrain />
 
       <CameraHero
@@ -1486,7 +1509,7 @@ export default function MediaPage() {
       {/* ── Photographer gallery: its own card at the very top, apart from
           the guest film. The professional gallery is a link out, and it
           should not read as a section of the film. ── */}
-      <div className="order-first mb-6 overflow-hidden rounded-3xl border border-paper-200 bg-white shadow-soft">
+      <div className="order-first mb-6 overflow-hidden rounded-3xl border border-paper-200 dark:border-paper-50/10 bg-white dark:bg-umber-900 shadow-soft">
         {/* ── Photographer row ──────────────────────────────────────── */}
         <div ref={photographerRowRef}>
           {/* Saved gallery links (up to MAX_PHOTOGRAPHER_LINKS). Each is a
@@ -1496,12 +1519,16 @@ export default function MediaPage() {
             <ul>
               {photographerUrls.map((url) => (
                 <li key={url} className="flex items-center gap-4 px-5 py-3">
-                  <Camera size={17} className="shrink-0 text-umber-500" aria-hidden="true" />
+                  <Camera
+                    size={17}
+                    className="shrink-0 text-umber-500 dark:text-paper-500"
+                    aria-hidden="true"
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[15px] font-medium text-umber-900">
+                    <span className="truncate text-[15px] font-medium text-umber-900 dark:text-paper-100">
                       {url.replace(/^https?:\/\//, "").split("/")[0]}
                     </span>
-                    <span className="flex items-center gap-1 text-[12px] text-umber-600">
+                    <span className="flex items-center gap-1 text-[12px] text-umber-600 dark:text-paper-400">
                       <Link2 size={11} aria-hidden="true" className="shrink-0" />
                       <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
                     </span>
@@ -1512,7 +1539,7 @@ export default function MediaPage() {
                     rel="noopener noreferrer"
                     aria-label={t("media.photographer_open")}
                     title={t("media.photographer_open")}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-umber-500 transition-colors hover:bg-paper-100 hover:text-umber-900"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-umber-500 dark:text-paper-500 transition-colors hover:bg-paper-100 hover:text-umber-900"
                   >
                     <ExternalLink size={15} aria-hidden="true" />
                   </a>
@@ -1550,7 +1577,7 @@ export default function MediaPage() {
               <div className="flex items-center gap-2">
                 <input
                   type="url"
-                  className="flex-1 rounded-2xl border border-paper-300 bg-white px-4 py-3 text-sm text-umber-900 placeholder-umber-400 outline-none transition-colors focus:border-umber-900"
+                  className="flex-1 rounded-2xl border border-paper-300 dark:border-paper-50/15 bg-white dark:bg-umber-900 px-4 py-3 text-sm text-umber-900 dark:text-paper-100 placeholder-umber-400 outline-none transition-colors focus:border-umber-900"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => {
@@ -1572,7 +1599,7 @@ export default function MediaPage() {
                   type="button"
                   onClick={cancelEdit}
                   disabled={saving}
-                  className="shrink-0 px-2 text-sm text-umber-600 hover:text-umber-900"
+                  className="shrink-0 px-2 text-sm text-umber-600 dark:text-paper-400 hover:text-umber-900"
                 >
                   {t("common.cancel")}
                 </button>
@@ -1582,7 +1609,7 @@ export default function MediaPage() {
                   {linkError}
                 </p>
               )}
-              <p className="mt-1.5 text-xs leading-snug text-umber-600">
+              <p className="mt-1.5 text-xs leading-snug text-umber-600 dark:text-paper-400">
                 {t("media.gallery_link_note")}
               </p>
             </form>
@@ -1604,20 +1631,20 @@ export default function MediaPage() {
                     <Camera size={18} aria-hidden="true" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[15px] font-semibold text-umber-900">
+                    <span className="text-[15px] font-semibold text-umber-900 dark:text-paper-100">
                       {t("media.photographer_cta")}
                     </span>
-                    <span className="truncate text-[13px] text-umber-600">
+                    <span className="truncate text-[13px] text-umber-600 dark:text-paper-400">
                       {t("media.photographer_services")}
                     </span>
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dashed border-umber-300 text-umber-500 transition-colors group-hover:border-umber-900 group-hover:text-umber-900">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dashed border-umber-300 text-umber-500 dark:text-paper-500 transition-colors group-hover:border-umber-900 group-hover:text-umber-900">
                     <Plus size={18} aria-hidden="true" />
                   </span>
-                  <span className="flex-1 text-[15px] font-medium text-umber-700 transition-colors group-hover:text-umber-900">
+                  <span className="flex-1 text-[15px] font-medium text-umber-700 dark:text-paper-300 transition-colors group-hover:text-umber-900">
                     {t("media.photographer_add_another")}
                   </span>
                 </>
@@ -1636,34 +1663,34 @@ export default function MediaPage() {
           empty state would be redundant: the hero above already carries the
           "create your film" moment. ─────────────────────────────────── */}
       {album && (
-        <div className="order-3 mt-4 overflow-hidden rounded-3xl border border-paper-200 bg-white shadow-soft">
+        <div className="order-3 mt-4 overflow-hidden rounded-3xl border border-paper-200 dark:border-paper-50/10 bg-white dark:bg-umber-900 shadow-soft">
           <>
             <>
               {/* ── Stats row ─────────────────────────────────────────── */}
-              <div className="grid grid-cols-3 border-b border-paper-200">
+              <div className="grid grid-cols-3 border-b border-paper-200 dark:border-paper-50/10">
                 <div className="flex flex-col items-center gap-1 py-5 text-center">
-                  <span className="font-space text-[28px] font-bold leading-none tabular-nums text-umber-900">
+                  <span className="font-grotesk text-[28px] font-bold leading-none tabular-nums text-umber-900 dark:text-paper-100">
                     {album.photoCount.toLocaleString()}
                   </span>
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-umber-600">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-umber-600 dark:text-paper-400">
                     {t("media.film_stat_moments")}
                   </span>
                 </div>
-                <div className="flex flex-col items-center gap-1 border-x border-paper-200 py-5 text-center">
+                <div className="flex flex-col items-center gap-1 border-x border-paper-200 dark:border-paper-50/10 py-5 text-center">
                   <span
-                    className="flex min-h-7 items-center font-space text-[28px] font-bold leading-none tabular-nums text-umber-900"
+                    className="flex min-h-7 items-center font-grotesk text-[28px] font-bold leading-none tabular-nums text-umber-900 dark:text-paper-100"
                     aria-label={filmExpired ? t("media.film_stat_closed") : undefined}
                   >
                     {filmExpired ? <Lock size={24} aria-hidden="true" /> : (countdownStr ?? "--")}
                   </span>
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-umber-600">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-umber-600 dark:text-paper-400">
                     {filmExpired ? t("media.film_stat_closed") : t("media.film_stat_left")}
                   </span>
                   {album.eventEndsAt && (
                     // Show the close date even once the window has closed, so
                     // the "Closed" stat's bare "-" has context (closed as of
                     // this date) instead of reading as a stat yet to populate.
-                    <span className="mt-0.5 text-[11px] font-medium leading-tight text-umber-600">
+                    <span className="mt-0.5 text-[11px] font-medium leading-tight text-umber-600 dark:text-paper-400">
                       {formatRevealDate(album.eventEndsAt, locale)}
                     </span>
                   )}
@@ -1675,10 +1702,10 @@ export default function MediaPage() {
                   aria-controls="film-participants"
                   className="flex flex-col items-center gap-1 py-5 text-center transition-colors hover:bg-paper-50"
                 >
-                  <span className="font-space text-[28px] font-bold leading-none tabular-nums text-umber-900">
+                  <span className="font-grotesk text-[28px] font-bold leading-none tabular-nums text-umber-900 dark:text-paper-100">
                     {album.participantCount}
                   </span>
-                  <span className="flex items-center gap-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-umber-600">
+                  <span className="flex items-center gap-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-umber-600 dark:text-paper-400">
                     {t("media.film_stat_people")}
                     <ChevronRight
                       size={11}
@@ -1693,7 +1720,7 @@ export default function MediaPage() {
                 <div
                   id="film-participants"
                   tabIndex={-1}
-                  className="scroll-mt-24 border-b border-paper-200 px-4 py-3"
+                  className="scroll-mt-24 border-b border-paper-200 dark:border-paper-50/10 px-4 py-3"
                 >
                   <ParticipantDashboard
                     albumToken={album.uploadToken}
@@ -1714,16 +1741,16 @@ export default function MediaPage() {
               {/* ── Action toolbar ────────────────────────────────────── */}
               {uploadUrl && (
                 <>
-                  <div className="flex items-start justify-around gap-2 border-b border-paper-200 px-4 py-5">
+                  <div className="flex items-start justify-around gap-2 border-b border-paper-200 dark:border-paper-50/10 px-4 py-5">
                     <a
                       href={photoAlbumApi.qrUrl(album.uploadToken)}
                       download="guest-qr.png"
                       className="group flex flex-1 flex-col items-center gap-2"
                     >
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-100 text-umber-900 transition-colors group-hover:bg-paper-200">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-100 dark:bg-umber-800 text-umber-900 dark:text-paper-100 transition-colors group-hover:bg-paper-200">
                         <QrCode size={22} aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-medium text-umber-700">
+                      <span className="text-xs font-medium text-umber-700 dark:text-paper-300">
                         {t("media.film_save_qr")}
                       </span>
                     </a>
@@ -1732,10 +1759,10 @@ export default function MediaPage() {
                       onClick={() => setShowShare(true)}
                       className="group flex flex-1 flex-col items-center gap-2"
                     >
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-100 text-umber-900 transition-colors group-hover:bg-paper-200">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-100 dark:bg-umber-800 text-umber-900 dark:text-paper-100 transition-colors group-hover:bg-paper-200">
                         <Share2 size={22} aria-hidden="true" />
                       </span>
-                      <span className="text-xs font-medium text-umber-700">
+                      <span className="text-xs font-medium text-umber-700 dark:text-paper-300">
                         {t("media.film_share_btn")}
                       </span>
                     </button>
@@ -1750,10 +1777,10 @@ export default function MediaPage() {
                           disabled={emailingGuests}
                           className="group flex flex-1 flex-col items-center gap-2 disabled:opacity-50"
                         >
-                          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-100 text-umber-900 transition-colors group-hover:bg-paper-200">
+                          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-paper-100 dark:bg-umber-800 text-umber-900 dark:text-paper-100 transition-colors group-hover:bg-paper-200">
                             <Mail size={22} aria-hidden="true" />
                           </span>
-                          <span className="text-xs font-medium text-umber-700">
+                          <span className="text-xs font-medium text-umber-700 dark:text-paper-300">
                             {t("media.film_email_guests")}
                           </span>
                         </button>
@@ -1763,17 +1790,17 @@ export default function MediaPage() {
                         "guests can't see any of this yet" is genuinely
                         surprising. Retires once the reveal has passed. */}
                   {(album.revealAt === null || Date.now() < album.revealAt) && (
-                    <div className="mx-4 mb-2 mt-3 flex items-start gap-3 rounded-2xl border border-paper-200 bg-paper-50 px-4 py-3">
+                    <div className="mx-4 mb-2 mt-3 flex items-start gap-3 rounded-2xl border border-paper-200 dark:border-paper-50/10 bg-paper-50 dark:bg-umber-900/60 px-4 py-3">
                       <Lock
                         size={14}
-                        className="mt-0.5 shrink-0 text-umber-500"
+                        className="mt-0.5 shrink-0 text-umber-500 dark:text-paper-500"
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-umber-900">
+                        <h3 className="text-sm font-semibold text-umber-900 dark:text-paper-100">
                           {t("media.reveal_explainer_title")}
                         </h3>
-                        <p className="mt-0.5 text-xs leading-relaxed text-umber-500">
+                        <p className="mt-0.5 text-xs leading-relaxed text-umber-500 dark:text-paper-500">
                           {album.revealAt
                             ? t("media.reveal_explainer_body").replace(
                                 "{{date}}",
@@ -1805,7 +1832,7 @@ export default function MediaPage() {
                         <button
                           type="button"
                           onClick={() => setShowFilmModal(true)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white dark:bg-umber-900 px-2.5 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100"
                         >
                           <CalendarDays size={11} aria-hidden="true" />
                           {t("media.film_expired_action")}
@@ -1870,7 +1897,7 @@ export default function MediaPage() {
                     type="button"
                     onClick={handleUpgradeFilm}
                     disabled={filmAccess?.checkoutEnabled === false}
-                    className="shrink-0 rounded-xl bg-amber-800 px-3.5 py-2 font-space text-[13px] font-semibold text-white transition-colors hover:bg-amber-900"
+                    className="shrink-0 rounded-xl bg-amber-800 px-3.5 py-2 font-grotesk text-[13px] font-semibold text-white transition-colors hover:bg-amber-900"
                   >
                     {filmAccess?.checkoutEnabled === false
                       ? t("media.film_upgrade_unavailable")
@@ -1882,14 +1909,14 @@ export default function MediaPage() {
               {/* ── Settings list (Uber-style rows) ───────────────────── */}
               {/* Collapsed by default: the numbers are set once at creation and
                   rarely revisited, so they should not push the guest link down. */}
-              <div className="border-t border-paper-200">
+              <div className="border-t border-paper-200 dark:border-paper-50/10">
                 <div className="flex items-center justify-between py-1 pl-5 pr-5">
                   <button
                     type="button"
                     onClick={() => setShowSettings((v) => !v)}
                     aria-expanded={showSettings}
                     aria-controls="film-settings"
-                    className="flex min-h-11 flex-1 items-center gap-1 text-left text-[10px] font-semibold uppercase tracking-[0.22em] text-umber-600 transition-colors hover:text-umber-900"
+                    className="flex min-h-11 flex-1 items-center gap-1 text-left text-[10px] font-semibold uppercase tracking-[0.22em] text-umber-600 dark:text-paper-400 transition-colors hover:text-umber-900"
                   >
                     {t("media.film_settings_title")}
                     <ChevronRight
@@ -1902,30 +1929,32 @@ export default function MediaPage() {
                     type="button"
                     onClick={() => setShowFilmModal(true)}
                     aria-label={t("media.film_settings_title")}
-                    className="flex h-11 w-11 items-center justify-center rounded-full text-umber-600 transition-colors hover:bg-paper-100 hover:text-umber-900"
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-umber-600 dark:text-paper-400 transition-colors hover:bg-paper-100 hover:text-umber-900"
                   >
                     <Pencil size={13} aria-hidden="true" />
                   </button>
                 </div>
                 {showSettings && (
                   <div id="film-settings">
-                    <div className="divide-y divide-paper-200 border-t border-paper-200">
+                    <div className="divide-y divide-paper-200 border-t border-paper-200 dark:border-paper-50/10">
                       {settingsRows.map((row) => {
                         const editable = row.editable !== false || row.onClick !== undefined;
                         const inner = (
                           <>
-                            <span className="shrink-0 text-umber-500">{row.icon}</span>
+                            <span className="shrink-0 text-umber-500 dark:text-paper-500">
+                              {row.icon}
+                            </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block text-sm font-medium text-umber-900">
+                              <span className="block text-sm font-medium text-umber-900 dark:text-paper-100">
                                 {row.label}
                               </span>
                               {row.hint && (
-                                <span className="block text-xs leading-snug text-umber-600">
+                                <span className="block text-xs leading-snug text-umber-600 dark:text-paper-400">
                                   {row.hint}
                                 </span>
                               )}
                             </span>
-                            <span className="shrink truncate text-right text-sm text-umber-500">
+                            <span className="shrink truncate text-right text-sm text-umber-500 dark:text-paper-500">
                               {row.value}
                             </span>
                             {row.actionLabel && (
@@ -1955,13 +1984,13 @@ export default function MediaPage() {
                       })}
                     </div>
                     {/* Early-close upload toggle */}
-                    <div className="flex items-start justify-between gap-3 border-t border-paper-200 px-5 py-3.5">
+                    <div className="flex items-start justify-between gap-3 border-t border-paper-200 dark:border-paper-50/10 px-5 py-3.5">
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-umber-900">
+                        <p className="text-sm font-medium text-umber-900 dark:text-paper-100">
                           {uploadsOpen ? t("media.early_close") : t("media.early_close_reopen")}
                         </p>
                         {uploadsOpen && (
-                          <p className="mt-0.5 text-xs leading-snug text-umber-500">
+                          <p className="mt-0.5 text-xs leading-snug text-umber-500 dark:text-paper-500">
                             {t("media.early_close_hint")}
                           </p>
                         )}
@@ -1981,7 +2010,7 @@ export default function MediaPage() {
                         }}
                         className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                           uploadsOpen
-                            ? "border border-paper-300 text-umber-700 hover:bg-paper-100"
+                            ? "border border-paper-300 dark:border-paper-50/15 text-umber-700 dark:text-paper-300 hover:bg-paper-100"
                             : "bg-umber-900 text-paper-50 hover:bg-umber-800"
                         }`}
                       >
@@ -1994,23 +2023,23 @@ export default function MediaPage() {
 
               {/* ── Guest link ────────────────────────────────────────── */}
               {uploadUrl && guestLinkUrl && (
-                <div className="border-t border-paper-200 px-5 py-4">
+                <div className="border-t border-paper-200 dark:border-paper-50/10 px-5 py-4">
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <h3 className="text-[10px] font-semibold uppercase tracking-[0.22em] text-umber-600">
+                    <h3 className="text-[10px] font-semibold uppercase tracking-[0.22em] text-umber-600 dark:text-paper-400">
                       {t("media.film_guest_link")}
                     </h3>
                     <button
                       type="button"
                       onClick={openSlugEditor}
                       disabled={rotatingGuestLink}
-                      className="flex items-center gap-1 text-[11px] font-medium text-umber-500 transition-colors hover:text-umber-900 disabled:opacity-50"
+                      className="flex items-center gap-1 text-[11px] font-medium text-umber-500 dark:text-paper-500 transition-colors hover:text-umber-900 disabled:opacity-50"
                     >
                       <Pencil size={11} aria-hidden="true" />
                       {t("media.slug_label")}
                     </button>
                   </div>
-                  <div className="flex items-center gap-2 rounded-2xl bg-paper-100 py-1.5 pl-4 pr-1.5">
-                    <span className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed text-umber-600 sm:truncate sm:text-sm">
+                  <div className="flex items-center gap-2 rounded-2xl bg-paper-100 dark:bg-umber-800 py-1.5 pl-4 pr-1.5">
+                    <span className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed text-umber-600 dark:text-paper-400 sm:truncate sm:text-sm">
                       {guestLinkUrl.replace(/^https?:\/\//, "")}
                     </span>
                     <button
@@ -2055,15 +2084,17 @@ export default function MediaPage() {
                       }}
                       noValidate
                     >
-                      <div className="flex items-center gap-2 rounded-2xl border border-paper-300 bg-white py-1.5 pl-3 pr-1.5">
-                        <span className="shrink-0 font-mono text-xs text-umber-600">…/photos/</span>
+                      <div className="flex items-center gap-2 rounded-2xl border border-paper-300 dark:border-paper-50/15 bg-white dark:bg-umber-900 py-1.5 pl-3 pr-1.5">
+                        <span className="shrink-0 font-mono text-xs text-umber-600 dark:text-paper-400">
+                          …/photos/
+                        </span>
                         <input
                           type="text"
                           value={slugDraft}
                           onChange={(e) => setSlugDraft(e.target.value)}
                           placeholder={t("media.slug_placeholder")}
                           aria-label={t("media.slug_label")}
-                          className="min-w-0 flex-1 bg-transparent font-mono text-sm text-umber-900 placeholder-umber-400 outline-none"
+                          className="min-w-0 flex-1 bg-transparent font-mono text-sm text-umber-900 dark:text-paper-100 placeholder-umber-400 outline-none"
                           autoFocus
                         />
                         <button
@@ -2077,12 +2108,12 @@ export default function MediaPage() {
                           type="button"
                           onClick={closeSlugEditor}
                           disabled={savingSlug}
-                          className="shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold text-umber-700 transition-colors hover:bg-paper-100 disabled:opacity-50"
+                          className="shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold text-umber-700 dark:text-paper-300 transition-colors hover:bg-paper-100 disabled:opacity-50"
                         >
                           {t("common.cancel")}
                         </button>
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-umber-600">
+                      <p className="mt-1 text-[11px] leading-snug text-umber-600 dark:text-paper-400">
                         {t("media.slug_hint")}
                       </p>
                       {slugError && (
@@ -2167,7 +2198,7 @@ function FilmTierDialog({
                 setBusy(tier.cap);
                 onPick(tier.cap);
               }}
-              className="flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border border-paper-300 px-4 py-3 text-left transition-colors hover:border-umber-700 disabled:opacity-60 dark:border-umber-700 dark:hover:border-paper-300"
+              className="flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border border-paper-300 dark:border-paper-50/15 px-4 py-3 text-left transition-colors hover:border-umber-700 disabled:opacity-60 dark:border-umber-700 dark:hover:border-paper-300"
             >
               <span className="text-sm font-semibold">
                 {t("media.film_tier_label", { n: tier.cap })}
@@ -2182,7 +2213,7 @@ function FilmTierDialog({
       <button
         type="button"
         onClick={onHaveCode}
-        className="mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-medium text-umber-700 underline-offset-4 hover:underline dark:text-paper-300"
+        className="mt-4 flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-medium text-umber-700 dark:text-paper-300 underline-offset-4 hover:underline dark:text-paper-300"
       >
         <Ticket size={15} strokeWidth={1.5} aria-hidden="true" />
         {t("camera.code_toggle")}

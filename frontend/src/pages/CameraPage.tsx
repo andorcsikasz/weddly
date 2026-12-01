@@ -19,10 +19,9 @@ import {
   filmTierPriceCents,
   formatEurCents,
 } from "@shared/film_pricing";
-import { useAuth } from "../lib/auth";
 import { CameraPreview } from "../components/CameraHero";
+import { CameraFooter, CameraHeader } from "../components/CameraChrome";
 import { CameraShare } from "../components/CameraShare";
-import { PublicShell } from "../components/PublicShell";
 import { WeddlyDove } from "../components/WeddlyDove";
 import { useT } from "../lib/i18n";
 import { useDocumentMeta } from "../lib/seo";
@@ -32,52 +31,59 @@ import "./camera_scroll.css";
 /** What a guest's roll looks like: wedding shots through the in-app camera's
  *  own analog looks, each with the orange date print a disposable burns in. */
 const ROLL: { src: string; filter: string; stamp: string; position?: string }[] = [
-  { src: "/demo/film-01.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 12" },
+  { src: "/demo/sara-andor.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 12 15:12" },
   {
-    src: "/design-photos/12-ceremony-aisle.jpg",
+    src: "/demo/sara-andor-10.jpg",
     filter: ANALOG_PREVIEW_FILTER,
-    stamp: "'26 09 12",
+    stamp: "'26 09 12 15:14",
   },
-  { src: "/design-photos/04-greenery-arch.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 12" },
   {
-    src: "/demo/wedding-party-hero.jpg",
+    src: "/design-photos/04-greenery-arch.jpg",
     filter: ANALOG_PREVIEW_FILTER,
-    stamp: "'26 09 12",
+    stamp: "'26 09 12 15:31",
+  },
+  {
+    src: "/demo/sara-andor-6.jpg",
+    filter: ANALOG_PREVIEW_FILTER,
+    stamp: "'26 09 12 15:40",
     position: "60% 50%",
   },
-  { src: "/demo/film-02.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 12" },
+  { src: "/demo/sara-andor-7.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 12 16:05" },
   {
-    src: "/design-photos/01-reception-pergola.jpg",
+    src: "/demo/sara-andor-11.jpg",
     filter: ANALOG_PREVIEW_FILTER,
-    stamp: "'26 09 12",
+    stamp: "'26 09 12 16:22",
   },
-  { src: "/design-photos/05-draped-arch.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 12" },
+  {
+    src: "/design-photos/05-draped-arch.jpg",
+    filter: ANALOG_PREVIEW_FILTER,
+    stamp: "'26 09 12 17:48",
+  },
   {
     src: "/design-photos/02-reception-candlelit.jpg",
     filter: ANALOG_PREVIEW_FILTER,
-    stamp: "'26 09 13",
+    stamp: "'26 09 13 09:03",
   },
-  { src: "/demo/film-03.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 13" },
-  { src: "/design-photos/11-wedding-cake.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 13" },
+  { src: "/demo/sara-andor-8.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 13 09:27" },
+  { src: "/demo/sara-andor-12.jpg", filter: ANALOG_PREVIEW_FILTER, stamp: "'26 09 13 10:11" },
   {
     src: "/design-photos/06-pampas-candles.jpg",
     filter: ANALOG_PREVIEW_FILTER,
-    stamp: "'26 09 13",
+    stamp: "'26 09 13 10:56",
   },
 ];
-
 /** The three phones that rise out of the hero. */
 const HERO_PHONES: { src: string; position?: string }[] = [
-  { src: "/demo/film-01.jpg" },
-  { src: "/demo/wedding-party-hero.jpg", position: "60% 50%" },
-  { src: "/demo/film-03.jpg" },
+  { src: "/demo/sara-andor-9.jpg" },
+  { src: "/demo/sara-andor-2.jpg", position: "60% 50%" },
+  { src: "/demo/sara-andor-3.jpg" },
 ];
 
 /** The gallery mosaic in the "One reveal" chapter. */
 const REVEAL_SHOTS = [
-  "/design-photos/02-reception-candlelit.jpg",
-  "/design-photos/11-wedding-cake.jpg",
-  "/design-photos/04-greenery-arch.jpg",
+  "/demo/reveal-1.jpg",
+  "/demo/reveal-2.jpg",
+  "/demo/sara-andor-5.jpg",
 ] as const;
 
 /** Whether the browser scrubs `.cam-reveal` with the scroll on its own. */
@@ -137,7 +143,8 @@ function Reveal({
 function ChapterTitle({ a, b, center = false }: { a: string; b: string; center?: boolean }) {
   return (
     <h2
-      className={`text-5xl font-bold leading-[0.95] tracking-[-0.045em] sm:text-6xl lg:text-7xl ${center ? "text-center" : ""}`}
+      style={{ fontSize: "clamp(2rem, 1rem + 5vw, 4rem)" }}
+      className={`font-bold leading-[0.95] tracking-[-0.045em] ${center ? "text-center" : ""}`}
     >
       <span className="block text-paper-50">{a}</span>
       <span className="block text-paper-500">{b}</span>
@@ -221,7 +228,6 @@ export default function CameraPage() {
   // TIERS[1] as the fallback: the picker only offers to [0, TIERS.length - 1]
   // so this only ever matters to the type checker, never at runtime.
   const tier = TIERS[tierIndex] ?? (TIERS[1] as FilmPriceTier);
-  const { user } = useAuth();
   const [frontCard, setFrontCard] = useState<"couple" | "standalone">("couple");
   const backCard = frontCard === "couple" ? "standalone" : "couple";
   const guestCap = t("camera.pricing_guest_cap", { n: tier.cap });
@@ -241,9 +247,6 @@ export default function CameraPage() {
   // The stand-alone card is a door, not a toggle: it leads straight to naming
   // the wedding and paying for the chosen tier (CameraStartPage).
   const standaloneStart = `/camera/start?cap=${tier.cap}`;
-  // The main CTA is the Weddly-couple path: an existing workspace buys the film
-  // from its film page, everyone else signs up first.
-  const coupleStart = user?.couple_id ? "/app/media" : "/signup";
   // The roll animates in once, the first time it scrolls into view.
   const rollRef = useRef<HTMLElement>(null);
   const [rollIn, setRollIn] = useState(false);
@@ -345,13 +348,14 @@ export default function CameraPage() {
   ];
 
   return (
-    <PublicShell flushFooter>
+    <>
       <div className="dark overflow-x-clip bg-umber-950 font-grotesk text-paper-100" lang={locale}>
         {/* Hero: one full-bleed photo, one line, one button. The photo dims
             and the copy lifts away as the page scrolls (camera_scroll.css). */}
         <section className="relative isolate flex min-h-[88svh] items-center justify-center overflow-hidden px-4 pb-48 pt-24 text-center sm:pb-56">
+          <CameraHeader overlay />
           <img
-            src="/design-photos/20-vineyard-dusk.jpg"
+            src="/demo/hero-day.jpg"
             alt=""
             className="cam-zoom absolute inset-0 -z-20 h-full w-full object-cover"
             style={{ filter: ANALOG_PREVIEW_FILTER, objectPosition: "50% 40%" }}
@@ -359,23 +363,23 @@ export default function CameraPage() {
           <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/60 via-black/40 to-umber-950" />
           <div className="cam-dim absolute inset-0 -z-10 bg-umber-950" />
           <div className="cam-hero-copy mx-auto max-w-4xl">
-            <h1 className="text-5xl font-bold leading-[0.95] tracking-[-0.045em] text-paper-50 sm:text-7xl lg:text-8xl">
+            <h1
+              className="font-bold leading-[0.95] tracking-[-0.045em] text-paper-50"
+              style={{ fontSize: "clamp(3rem, 1.5rem + 6vw, 6rem)" }}
+            >
               {t("camera.hero_title")}
             </h1>
-            <p className="mx-auto mt-6 max-w-md text-base text-paper-200 sm:text-lg">
-              {t("camera.hero_sub")}
-            </p>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Link
-                to={coupleStart}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-paper-50 px-7 py-3.5 text-sm font-semibold text-umber-950 transition-[transform,background-color] duration-150 ease-out hover:bg-paper-100 active:scale-[0.97]"
+                to={standaloneStart}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-paper-50 px-7 py-3.5 text-sm font-semibold text-umber-950 touch-manipulation transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-100 active:scale-[0.97]"
               >
                 {t("camera.create_event_cta")}
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
               <Link
                 to="/camera/try"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-paper-50/25 px-7 py-3.5 text-sm font-semibold text-paper-50 backdrop-blur-sm transition-[transform,background-color] duration-150 ease-out hover:bg-paper-50/10 active:scale-[0.97]"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-paper-50/25 px-7 py-3.5 text-sm font-semibold text-paper-50 backdrop-blur-sm touch-manipulation transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-50/10 active:scale-[0.97]"
               >
                 <Camera size={16} aria-hidden="true" />
                 {t("camera.try_cta")}
@@ -430,7 +434,7 @@ export default function CameraPage() {
               <CameraPreview
                 inline
                 live
-                src="/demo/film-02.jpg"
+                src="/demo/sara-andor-4.jpg"
                 filter={ANALOG_PREVIEW_FILTER}
                 stamp="'26 09 12"
                 filmName={t("camera.roll_film_name")}
@@ -513,20 +517,20 @@ export default function CameraPage() {
           {/* Stand-alone product */}
           <section id="standalone" className="mt-28 scroll-mt-20 pb-28 sm:mt-40 sm:pb-36">
             <div className="flex flex-col items-center text-center">
-              <h2 className="text-5xl font-bold leading-[0.95] tracking-[-0.045em] text-paper-50 sm:text-6xl lg:text-7xl">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-paper-400">
                 {t("camera.standalone_title")}
               </h2>
 
               {/* Uber-style: a segmented headcount picker, then the price as
                   an option row, label left and number right. */}
-              <div className="mt-12 w-full max-w-lg text-left">
+              <div className="mt-8 w-full max-w-md text-left">
                 {/* The fill always runs from the start of the track to the
                     chosen stop and grows or shrinks as the headcount changes,
                     so "how many guests" reads as an amount, not a tab. */}
                 <div
                   role="radiogroup"
                   aria-label={t("camera.standalone_title")}
-                  className="relative grid grid-cols-6 gap-1 rounded-full bg-paper-50/[0.06] p-1"
+                  className="relative grid grid-cols-6 gap-1 rounded-full bg-paper-50/[0.04] p-1 ring-1 ring-paper-50/10"
                 >
                   <span
                     aria-hidden="true"
@@ -566,7 +570,7 @@ export default function CameraPage() {
                 <div className="group mt-3 [perspective:700px]">
                   <div
                     key={frontCard}
-                    className="relative z-10 animate-card-lift rounded-2xl bg-umber-900 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.85)] ring-2 ring-paper-50 motion-reduce:animate-none"
+                    className="relative z-10 animate-card-lift rounded-3xl bg-umber-900 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.85)] ring-1 ring-paper-50/25 motion-reduce:animate-none"
                   >
                     <PriceRow {...priceCards[frontCard]} />
                   </div>
@@ -582,8 +586,8 @@ export default function CameraPage() {
                   </button>
                 </div>
                 <Link
-                  to={frontCard === "standalone" ? standaloneStart : coupleStart}
-                  className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-paper-50 px-7 py-3.5 text-base font-semibold text-umber-950 transition-[transform,background-color] duration-150 ease-out hover:bg-paper-100 active:scale-[0.98]"
+                  to={standaloneStart}
+                  className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-paper-50 px-7 py-3.5 text-sm font-semibold text-umber-950 touch-manipulation transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-100 active:scale-[0.98]"
                 >
                   {t("camera.create_event_cta")}
                   <ArrowRight size={18} aria-hidden="true" />
@@ -596,8 +600,10 @@ export default function CameraPage() {
               </p>
             </div>
           </section>
+
+          <CameraFooter />
         </div>
       </div>
-    </PublicShell>
+    </>
   );
 }

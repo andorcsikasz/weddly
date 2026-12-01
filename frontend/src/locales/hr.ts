@@ -2958,7 +2958,7 @@ const hr: LocaleMessages = {
     budget: "Proračun",
     seating: "Raspored sjedenja",
     logistics: "Logistika",
-    party: "Svadbeni tim",
+    party: "VIP",
     schedule: "Raspored dana",
     suppliers: "Dobavljači",
     messages: "Poruke",
@@ -3753,6 +3753,8 @@ const hr: LocaleMessages = {
     shared_gallery_teaser:
       "Fotografije gostiju i vaša profi galerija na jednom mjestu, automatski posložene.",
     film_settings_name_placeholder: "Naziv filma, npr. Ana i Marko, ljeto 2026.",
+    film_welcome_label: "Poruka dobrodošlice za goste",
+    film_welcome_placeholder: "Nekoliko riječi za goste, prikazano iznad okidača.",
     film_price_free: "Uključeno",
     film_not_set: "Nije postavljeno",
     film_anonymous: "Gost",
@@ -5186,6 +5188,7 @@ const hr: LocaleMessages = {
     add_hint: "Dodajte jednog gosta ručno",
     import_csv: "Uvezite CSV",
     import_csv_hint: "Skupni uvoz gostiju iz CSV datoteke",
+    import_menu: "Uvoz",
     download_template_hint: "Preuzmite CSV predložak, ispunite ga pa uvezite",
     meals_hint: "Postavite opcije jela i vidite zbroj po jelu",
     csv_help:
@@ -5778,7 +5781,7 @@ const hr: LocaleMessages = {
     per_guest_actual: "Stvarno · {amount}/gost · na temelju {confirmed} potvrda",
   },
   party: {
-    title: "Svadbeni tim",
+    title: "VIP",
     sub: "Tko ima ulogu na dan vjenčanja i na čemu je s pozivom.",
     add: "Dodaj osobu",
     add_title: "Dodaj u svadbeni tim",
@@ -9766,6 +9769,8 @@ const hr: LocaleMessages = {
     pricing_standard: "Bez Weddly računa",
     pricing_note: "Rezervacije se otvaraju uskoro.",
     create_event_cta: "Kreirajte događaj",
+    choice_camera_title: "Samo kamera",
+    choice_weddly_title: "Wēddly račun",
     roll_film_name: "Ana & Bruno",
     chapter_shoot_a: "Skeniraj.",
     chapter_shoot_b: "Snimaj.",

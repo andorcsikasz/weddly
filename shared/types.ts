@@ -769,6 +769,8 @@ export interface PhotoAlbum {
    *  §4). Content is a curated, localised set picked client-side — this flag
    *  is the only thing the couple controls. Defaults on. */
   promptsEnabled: boolean;
+  /** The couple's note to guests, shown above the shutter. Null = none. */
+  welcomeMessage: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -787,6 +789,8 @@ export interface PhotoAlbumPublic {
   filmAesthetic: FilmAesthetic;
   coverImageUrl: string | null;
   promptsEnabled: boolean;
+  /** The couple's note to guests, shown above the shutter. Null = none. */
+  welcomeMessage: string | null;
 }
 
 export interface FilmDevice {

@@ -228,128 +228,132 @@ export default function LandingPage() {
 
   return (
     <PublicShell>
-      {/* Reading-progress hairline, pure CSS (see `.landing-progress` in
+      <div className="dark bg-umber-950 font-grotesk text-paper-100">
+        {/* Reading-progress hairline, pure CSS (see `.landing-progress` in
           index.css). Renders nothing where scroll timelines are unsupported
           or reduced motion is on. */}
-      <div className="landing-progress" aria-hidden="true" />
-      {/* ════════════════════════ 01 · HERO ════════════════════════
+        <div className="landing-progress" aria-hidden="true" />
+        {/* ════════════════════════ 01 · HERO ════════════════════════
           Uber-Eats-style: bold white title straight on a full-bleed photo
           under a dark scrim (see .hero-overlay), not a cream panel the photo
           peeks out from. The title itself is a single clean line in every
           locale on purpose — sized and worded to match the proportions of
           Uber Eats' own one-line homepage headline ("Order delivery near
           you"), not the tall, page-dominating stack this used to be. */}
-      <section className="hero-section">
-        {/* Media layer — full-bleed clasped-hands photo (see .hero-photo-img
+        <section className="hero-section">
+          {/* Media layer — full-bleed clasped-hands photo (see .hero-photo-img
             for the desktop/mobile crop split), with .hero-overlay laid on
             top as the dark scrim the title sits on. */}
-        <div aria-hidden="true" className="hero-media">
-          <div className="hero-photo-img" />
-          <div className="hero-overlay" />
-          <div className="hero-veil" />
-        </div>
+          <div aria-hidden="true" className="hero-media">
+            <div className="hero-photo-img" />
+            <div className="hero-overlay" />
+            <div className="hero-veil" />
+          </div>
 
-        {/* Content layer */}
-        <div className="hero-content-wrap">
-          {/* The phone min-height carries the same +5rem the CTA row adds to its
+          {/* Content layer */}
+          <div className="hero-content-wrap">
+            {/* The phone min-height carries the same +5rem the CTA row adds to its
               top margin below: content and box grow together, so the centred
               headline stays put and only the buttons travel down, clear of
               the clasped-hands focal point at the frame's vertical middle.
               From sm up the block is bottom-anchored instead of centred, so
               it lands at the same height as the clasped hands rather than
               floating above them. */}
-          <div className="mx-auto flex min-h-[calc(75svh+5rem)] max-w-7xl flex-col justify-center px-4 pt-20 pb-8 sm:min-h-[calc(100dvh-3.5rem)] sm:justify-end sm:px-6 sm:pb-24 lg:pb-28">
-            <div className="grid items-start gap-8 lg:items-center lg:gap-14">
-              <div>
-                <h1 className="hero-in hidden font-grotesk text-4xl font-bold leading-[1.1] tracking-tight text-paper-50 sm:block sm:text-5xl lg:text-6xl">
-                  {t("landing.hero_title")}
-                </h1>
-                {/* Signup + demo sit side by side: sign up, or look around
+            <div className="mx-auto flex min-h-[calc(75svh+5rem)] max-w-7xl flex-col justify-center px-4 pt-20 pb-8 sm:min-h-[calc(100dvh-3.5rem)] sm:justify-end sm:px-6 sm:pb-24 lg:pb-28">
+              <div className="grid items-start gap-8 lg:items-center lg:gap-14">
+                <div>
+                  <h1 className="hero-in hidden font-grotesk text-4xl font-bold leading-[1.1] tracking-tight text-paper-50 sm:block sm:text-5xl lg:text-6xl">
+                    {t("landing.hero_title")}
+                  </h1>
+                  {/* Signup + demo sit side by side: sign up, or look around
                     first. Stacked on phones, inline from sm up. On phones each
                     button is only as wide as its own label — a full-width slab
                     masks the couple behind it, and the photo is the point. The
                     row also sits 5rem lower there (paired with the wrapper's
                     min-height above) so it clears the clasped hands rather
                     than sitting on top of them. */}
-                <div
-                  style={{ "--hero-d": 1 } as React.CSSProperties}
-                  className="hero-in mt-24 flex max-w-[17rem] flex-col items-start gap-3 sm:mt-6 sm:max-w-md sm:flex-row sm:flex-wrap sm:items-center"
-                >
-                  {/* Signed in on a phone: the sign-up and demo pair is for
+                  <div
+                    style={{ "--hero-d": 1 } as React.CSSProperties}
+                    className="hero-in mt-24 flex max-w-[17rem] flex-col items-start gap-3 sm:mt-6 sm:max-w-md sm:flex-row sm:flex-wrap sm:items-center"
+                  >
+                    {/* Signed in on a phone: the sign-up and demo pair is for
                       strangers, so the row collapses to one Bejelentkezés
                       button. From sm up the pair stays as it is. */}
-                  {user && (
-                    <Link
-                      to="/login"
-                      className="btn-primary btn-lifted btn-landing btn-lg w-auto sm:hidden"
-                    >
-                      {t("landing.cta_login")}
-                    </Link>
-                  )}
-                  <div className={user ? "hidden sm:contents" : "contents"}>
-                    <Link to="/signup" className="btn-outline btn-lifted btn-landing btn-lg w-auto">
-                      {t("landing.cta_signup")}
-                    </Link>
-                    <DemoLaunchButton variant="primary" className="w-auto whitespace-nowrap" />
+                    {user && (
+                      <Link
+                        to="/login"
+                        className="btn-primary btn-lifted btn-landing btn-lg w-auto sm:hidden"
+                      >
+                        {t("landing.cta_login")}
+                      </Link>
+                    )}
+                    <div className={user ? "hidden sm:contents" : "contents"}>
+                      <Link
+                        to="/signup"
+                        className="btn-outline btn-lifted btn-landing btn-lg w-auto"
+                      >
+                        {t("landing.cta_signup")}
+                      </Link>
+                      <DemoLaunchButton variant="primary" className="w-auto whitespace-nowrap" />
+                    </div>
                   </div>
-                </div>
-                {/* Role escape-hatch chips: icon-only pills that reveal their
-                 *  label on hover/focus. Same three audiences (+ icons) as the
-                 *  footer who-are-you band; the guest chip opens the invite-code
-                 *  prompt rather than navigating. */}
-                <div
-                  style={{ "--hero-d": 2 } as React.CSSProperties}
-                  className="hero-in mt-4 flex flex-wrap items-center gap-2 sm:mt-5"
-                >
-                  <Link
-                    to="/vendors"
-                    aria-label={t("landing.footer_band_cta_vendor")}
-                    className={roleChipClass}
-                    onClick={(e) => chipTapProceeds(e, "vendor")}
+                  {/* Role escape-hatch chips: icon-only pills that reveal their
+                   *  label on hover/focus. Same three audiences (+ icons) as the
+                   *  footer who-are-you band; the guest chip opens the invite-code
+                   *  prompt rather than navigating. */}
+                  <div
+                    style={{ "--hero-d": 2 } as React.CSSProperties}
+                    className="hero-in mt-4 flex flex-wrap items-center gap-2 sm:mt-5"
                   >
-                    <Store size={16} strokeWidth={1.6} aria-hidden />
-                    <span className={chipTextWrap("vendor")}>
-                      <span className={roleChipText}>{t("landing.footer_band_cta_vendor")}</span>
-                    </span>
-                  </Link>
-                  <Link
-                    to="/planners"
-                    aria-label={t("landing.footer_band_cta_planner")}
-                    className={roleChipClass}
-                    onClick={(e) => chipTapProceeds(e, "planner")}
-                  >
-                    <ClipboardList size={16} strokeWidth={1.6} aria-hidden />
-                    <span className={chipTextWrap("planner")}>
-                      <span className={roleChipText}>{t("landing.footer_band_cta_planner")}</span>
-                    </span>
-                  </Link>
-                  <button
-                    type="button"
-                    aria-label={t("landing.footer_band_cta")}
-                    className={roleChipClass}
-                    onClick={(e) => {
-                      if (chipTapProceeds(e, "guest")) void askGuestCode();
-                    }}
-                  >
-                    <UserCheck size={16} strokeWidth={1.6} aria-hidden />
-                    <span className={chipTextWrap("guest")}>
-                      <span className={roleChipText}>
-                        {/* Full label needs room; on phones use the compact one
-                            so the expanded pill fits the viewport. */}
-                        <span className="sm:hidden">{t("landing.footer_band_cta_short")}</span>
-                        <span className="hidden sm:inline">{t("landing.footer_band_cta")}</span>
+                    <Link
+                      to="/vendors"
+                      aria-label={t("landing.footer_band_cta_vendor")}
+                      className={roleChipClass}
+                      onClick={(e) => chipTapProceeds(e, "vendor")}
+                    >
+                      <Store size={16} strokeWidth={1.6} aria-hidden />
+                      <span className={chipTextWrap("vendor")}>
+                        <span className={roleChipText}>{t("landing.footer_band_cta_vendor")}</span>
                       </span>
-                    </span>
-                  </button>
+                    </Link>
+                    <Link
+                      to="/planners"
+                      aria-label={t("landing.footer_band_cta_planner")}
+                      className={roleChipClass}
+                      onClick={(e) => chipTapProceeds(e, "planner")}
+                    >
+                      <ClipboardList size={16} strokeWidth={1.6} aria-hidden />
+                      <span className={chipTextWrap("planner")}>
+                        <span className={roleChipText}>{t("landing.footer_band_cta_planner")}</span>
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={t("landing.footer_band_cta")}
+                      className={roleChipClass}
+                      onClick={(e) => {
+                        if (chipTapProceeds(e, "guest")) void askGuestCode();
+                      }}
+                    >
+                      <UserCheck size={16} strokeWidth={1.6} aria-hidden />
+                      <span className={chipTextWrap("guest")}>
+                        <span className={roleChipText}>
+                          {/* Full label needs room; on phones use the compact one
+                            so the expanded pill fits the viewport. */}
+                          <span className="sm:hidden">{t("landing.footer_band_cta_short")}</span>
+                          <span className="hidden sm:inline">{t("landing.footer_band_cta")}</span>
+                        </span>
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-        <div aria-hidden="true" className="hero-scroll-cue" />
-      </section>
+          <div aria-hidden="true" className="hero-scroll-cue" />
+        </section>
 
-      {/* ════════════════════════ 02 · Suppliers — THREE DOORS ════════════════════
+        {/* ════════════════════════ 02 · Suppliers — THREE DOORS ════════════════════
           Pulled up from mid-page to the first scroll beat: the directory is
           the one thing a visitor can use before signing up, so it earns the
           slot right under the hero, ahead of the budget demo.
@@ -361,69 +365,69 @@ export default function LandingPage() {
 "Recommend" opens the community submission wizard in place —
           it's the same visitor-verified flow as /vendors, and bouncing a
           motivated recommender to another page to find the button lost them. */}
-      <section id="suppliers" className="relative scroll-mt-20 bg-white dark:bg-umber-900">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:gap-12 sm:px-6 sm:py-24 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-          <div>
-            <h2 className="reveal-wipe whitespace-nowrap font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
-              {t("landing.suppliers_section_title")}
-            </h2>
-            {/* Search first, doors under it: a visitor who knows what they're
+        <section id="suppliers" className="relative scroll-mt-20 bg-white dark:bg-umber-900">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:gap-12 sm:px-6 sm:py-24 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+            <div>
+              <h2 className="reveal-wipe whitespace-nowrap font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
+                {t("landing.suppliers_section_title")}
+              </h2>
+              {/* Search first, doors under it: a visitor who knows what they're
                 after types it; the two rows are for the ones who don't. */}
-            <VendorSearchBar className="mt-8" autoDemo />
-            <div className="reveal-list mt-6 divide-y divide-paper-300 border-y border-paper-300 dark:divide-umber-700 dark:border-umber-700">
-              <SupplierAction
-                icon={<Sparkles size={18} strokeWidth={1.6} />}
-                label={t("landing.suppliers_action_suggest_label")}
-                sub={t("landing.suppliers_action_suggest_sub")}
-                onClick={() => setSuggestOpen(true)}
-              />
-              <SupplierAction
-                icon={<Store size={18} strokeWidth={1.6} />}
-                label={t("landing.suppliers_action_join_label")}
-                sub={t("landing.suppliers_action_join_sub")}
-                to="/vendors"
-              />
+              <VendorSearchBar className="mt-8" autoDemo />
+              <div className="reveal-list mt-6 divide-y divide-paper-300 border-y border-paper-300 dark:divide-umber-700 dark:border-umber-700">
+                <SupplierAction
+                  icon={<Sparkles size={18} strokeWidth={1.6} />}
+                  label={t("landing.suppliers_action_suggest_label")}
+                  sub={t("landing.suppliers_action_suggest_sub")}
+                  onClick={() => setSuggestOpen(true)}
+                />
+                <SupplierAction
+                  icon={<Store size={18} strokeWidth={1.6} />}
+                  label={t("landing.suppliers_action_join_label")}
+                  sub={t("landing.suppliers_action_join_sub")}
+                  to="/vendors"
+                />
+              </div>
             </div>
-          </div>
-          {/* Decorative: the heading and the search box carry the meaning, so
+            {/* Decorative: the heading and the search box carry the meaning, so
               this stays out of the accessibility tree. width/height are the
               real pixels so the row reserves its space before the file lands. */}
-          <picture className="reveal-curtain block overflow-hidden rounded-3xl">
-            <source
-              type="image/avif"
-              srcSet="/suppliers-illustration-400.avif?v=20260825 400w, /suppliers-illustration-665.avif?v=20260825 665w, /suppliers-illustration-900.avif?v=20260825 900w"
-              sizes="(min-width: 1024px) 52vw, calc(100vw - 2rem)"
-            />
-            <img
-              src="/suppliers-illustration.jpg?v=20260825"
-              alt=""
-              aria-hidden="true"
-              width={1100}
-              height={1015}
-              loading="lazy"
-              decoding="async"
-              sizes="(min-width: 1024px) 52vw, calc(100vw - 2rem)"
-              className="h-auto w-full rounded-3xl"
-            />
-          </picture>
-        </div>
-      </section>
+            <picture className="reveal-curtain block overflow-hidden rounded-3xl">
+              <source
+                type="image/avif"
+                srcSet="/suppliers-illustration-400.avif?v=20260825 400w, /suppliers-illustration-665.avif?v=20260825 665w, /suppliers-illustration-900.avif?v=20260825 900w"
+                sizes="(min-width: 1024px) 52vw, calc(100vw - 2rem)"
+              />
+              <img
+                src="/suppliers-illustration.jpg?v=20260825"
+                alt=""
+                aria-hidden="true"
+                width={1100}
+                height={1015}
+                loading="lazy"
+                decoding="async"
+                sizes="(min-width: 1024px) 52vw, calc(100vw - 2rem)"
+                className="h-auto w-full rounded-3xl"
+              />
+            </picture>
+          </div>
+        </section>
 
-      {/* The wizard is ~1200 lines of form; mount it only once someone opens
+        {/* The wizard is ~1200 lines of form; mount it only once someone opens
           it so its chunk never touches the landing payload. `visitor` gates
           the form behind an email verification instead of a session. */}
-      {suggestOpen && (
-        <Suspense fallback={null}>
-          <SubmitSupplierModal
-            open
-            onClose={() => setSuggestOpen(false)}
-            onSubmitted={() => setSuggestOpen(false)}
-            visitor
-          />
-        </Suspense>
-      )}
+        {suggestOpen && (
+          <Suspense fallback={null}>
+            <SubmitSupplierModal
+              open
+              onClose={() => setSuggestOpen(false)}
+              onSubmitted={() => setSuggestOpen(false)}
+              visitor
+            />
+          </Suspense>
+        )}
 
-      {/* ════════════════════════ Checklist — teaser card ════════════════════════
+        {/* ════════════════════════ Checklist — teaser card ════════════════════════
           A single stat card, not the full interactive list: title, live
           progress (reads the same localStorage stash the tool page writes
           to), download. Clicking the card hands the visitor off to the
@@ -432,17 +436,17 @@ export default function LandingPage() {
           nudge actually live (see PublicWeddingChecklist.tsx, WeddingChecklist.tsx).
           Sits above the budget demo so the no-signup, immediately-useful tool
           is the first "try it" beat right under the directory. */}
-      <PublicWeddingChecklist teaser />
+        <PublicWeddingChecklist teaser />
 
-      {/* ════════════════════════ Interactive "Try it" demo ════════════════════════
+        {/* ════════════════════════ Interactive "Try it" demo ════════════════════════
           A no-signup budget calculator using the real DEFAULT_BUDGET_SPLIT.
           The CTA stashes the visitor's numbers into the onboarding draft so
           the wizard picks them up after register + verify. Goal: a visitor
           who plays here will have invested 30s of value before being asked
           to register. */}
-      <InteractiveBudgetDemo />
+        <InteractiveBudgetDemo />
 
-      {/* ═════════════════ Vendor founding round — HOSPITALITY/SCARCITY ═════════
+        {/* ═════════════════ Vendor founding round — HOSPITALITY/SCARCITY ═════════
           The emotional FOMO beat, aimed at the wedding professionals who see
           this page: the first twelve months of Pro are on us, so joining reads
           as being hosted rather than buying. One sentence carries it, and that
@@ -454,310 +458,319 @@ export default function LandingPage() {
           Carries a quick share affordance (native share sheet →
           clipboard fallback) so a couple who loves their photographer can pass
           the offer straight to them. */}
-      <FoundingVendorsBand />
+        <FoundingVendorsBand />
 
-      {/* ════════════════════════ Live counters ════════════════════════
+        {/* ════════════════════════ Live counters ════════════════════════
           Two real numbers — onboarded couples + RSVPs collected — fed by
           GET /api/public/stats (60s server-side cache). Hides itself when
           both are 0 so a freshly-seeded environment doesn't broadcast
 "0 pár". This replaces the earlier fake "Open beta" stats band. */}
-      <LiveStatsBand />
+        <LiveStatsBand />
 
-      {/* ════════════════════════ 03 · Budget — POLAROID ════════════════════════
+        {/* ════════════════════════ 03 · Budget — POLAROID ════════════════════════
           Mockup framed as a tilted polaroid with a watermark "02.1" sitting
           behind it. Copy on the left in a narrow column. The `id="phases"`
           anchor lives here (rather than on a dedicated strip above) so the
           footer "Funkciók" link and the interactive-budget demo's "#phases"
           jump still land on the first feature block. */}
-      <section id="phases" className="relative scroll-mt-20 bg-white dark:bg-umber-900">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-          <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-14">
-            <div className="reveal">
-              <h2 className="font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
-                {t("landing.block_budget_title")}
-              </h2>
-              <ul className="reveal-list mt-7 space-y-1">
-                <IconRow icon={<Wallet size={16} />}>{t("landing.block_budget_bullet_1")}</IconRow>
-                <IconRow icon={<Users size={16} />}>{t("landing.block_budget_bullet_2")}</IconRow>
-                <IconRow icon={<History size={16} />}>{t("landing.block_budget_bullet_3")}</IconRow>
-              </ul>
-            </div>
-            <div className="parallax relative">
-              {/* Just the rounded budget card, no polaroid frame around it. */}
-              <div className="reveal-settle relative rotate-[-2deg]">
-                <LazyMount aspectRatio={MOCKUP_AR_FEATURE}>
-                  <BudgetMockup className="h-auto w-full drop-shadow-[0_30px_50px_rgba(16,24,48,0.15)]" />
-                </LazyMount>
+        <section id="phases" className="relative scroll-mt-20 bg-white dark:bg-umber-900">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+            <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-14">
+              <div className="reveal">
+                <h2 className="font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
+                  {t("landing.block_budget_title")}
+                </h2>
+                <ul className="reveal-list mt-7 space-y-1">
+                  <IconRow icon={<Wallet size={16} />}>
+                    {t("landing.block_budget_bullet_1")}
+                  </IconRow>
+                  <IconRow icon={<Users size={16} />}>{t("landing.block_budget_bullet_2")}</IconRow>
+                  <IconRow icon={<History size={16} />}>
+                    {t("landing.block_budget_bullet_3")}
+                  </IconRow>
+                </ul>
+              </div>
+              <div className="parallax relative">
+                {/* Just the rounded budget card, no polaroid frame around it. */}
+                <div className="reveal-settle relative rotate-[-2deg]">
+                  <LazyMount aspectRatio={MOCKUP_AR_FEATURE}>
+                    <BudgetMockup className="h-auto w-full drop-shadow-[0_30px_50px_rgba(16,24,48,0.15)]" />
+                  </LazyMount>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════ 04 · Guests — TWO-COLUMN ════════════════════════
+        {/* ════════════════════════ 04 · Guests — TWO-COLUMN ════════════════════════
           Title + bullets on the left, the illustration on the right so the
           whole block fits inside one viewport. Mobile stacks (title,
           bullets, CTA, picture) — the picture is wide and reads better below
           the copy at narrow widths. */}
-      <section className="relative bg-paper-100/70 dark:bg-umber-900/70">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-16">
-          <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12">
-            <div className="reveal">
-              <h2 className="font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
-                {t("landing.block_guests_title")}
-              </h2>
-              <ul className="reveal-list mt-7 space-y-1">
-                <IconRow icon={<UserCheck size={16} />}>{t("landing.block_guests_item_1")}</IconRow>
-                <IconRow icon={<Globe size={16} />}>{t("landing.block_guests_item_2")}</IconRow>
-                <IconRow icon={<Gamepad2 size={16} />}>{t("landing.block_guests_item_3")}</IconRow>
-                <IconRow icon={<Camera size={16} />}>{t("landing.block_guests_item_4")}</IconRow>
-              </ul>
-              {/* Three CTAs: a guest who mislaid their invite link searches
+        <section className="relative bg-paper-100/70 dark:bg-umber-900/70">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-16">
+            <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-12">
+              <div className="reveal">
+                <h2 className="font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
+                  {t("landing.block_guests_title")}
+                </h2>
+                <ul className="reveal-list mt-7 space-y-1">
+                  <IconRow icon={<UserCheck size={16} />}>
+                    {t("landing.block_guests_item_1")}
+                  </IconRow>
+                  <IconRow icon={<Globe size={16} />}>{t("landing.block_guests_item_2")}</IconRow>
+                  <IconRow icon={<Gamepad2 size={16} />}>
+                    {t("landing.block_guests_item_3")}
+                  </IconRow>
+                  <IconRow icon={<Camera size={16} />}>{t("landing.block_guests_item_4")}</IconRow>
+                </ul>
+                {/* Three CTAs: a guest who mislaid their invite link searches
                   the couple's wedding and lands on /rsvp, the lookup that
                   gets them there. Games and camera are public, no-login
                   surfaces, so they get their own buttons right beside it
                   rather than sitting mute inside the bullet list above.
                   Outline, not primary: the page's one loud ask stays
 "register". */}
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link to="/rsvp" className="btn-outline btn-lifted btn-landing inline-flex">
-                  {t("landing.block_guests_cta")}
-                </Link>
-                <Link to="/games" className="btn-outline btn-lifted btn-landing inline-flex">
-                  {t("landing.footer_couples_games")}
-                </Link>
-                <Link to="/camera" className="btn-outline btn-lifted btn-landing inline-flex">
-                  {t("landing.footer_couples_camera")}
-                </Link>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Link to="/rsvp" className="btn-outline btn-lifted btn-landing inline-flex">
+                    {t("landing.block_guests_cta")}
+                  </Link>
+                  <Link to="/games" className="btn-outline btn-lifted btn-landing inline-flex">
+                    {t("landing.footer_couples_games")}
+                  </Link>
+                  <Link to="/camera" className="btn-outline btn-lifted btn-landing inline-flex">
+                    {t("landing.footer_couples_camera")}
+                  </Link>
+                </div>
               </div>
-            </div>
-            <div className="reveal" style={{ "--reveal-i": 1 } as React.CSSProperties}>
-              {/* Decorative: the heading and bullets carry the meaning, so this
+              <div className="reveal" style={{ "--reveal-i": 1 } as React.CSSProperties}>
+                {/* Decorative: the heading and bullets carry the meaning, so this
                   stays out of the accessibility tree. width/height are the real
                   pixels so the row reserves its space before the file lands. */}
-              <img
-                src="/guests-illustration.jpg"
-                alt=""
-                aria-hidden="true"
-                width={1200}
-                height={773}
-                loading="lazy"
-                decoding="async"
-                className="parallax h-auto w-full rounded-3xl ring-1 ring-paper-300 dark:ring-umber-700"
-              />
+                <img
+                  src="/guests-illustration.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  width={1200}
+                  height={773}
+                  loading="lazy"
+                  decoding="async"
+                  className="parallax h-auto w-full rounded-3xl ring-1 ring-paper-300 dark:ring-umber-700"
+                />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════ 05 · Seating — EDGE BLEED ════════════════════════
+        {/* ════════════════════════ 05 · Seating — EDGE BLEED ════════════════════════
           Narrow copy column on the left, mockup blown up to bleed off
           the right edge of the viewport. Stationery hairline background
           breaks the paper-50/white monotony with a subtle diagonal
           texture so this mid-page beat reads as a distinct chapter. */}
-      <section className="stationery-light relative overflow-hidden">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
-          <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-10">
-            <div className="reveal max-w-sm">
-              <h2 className="whitespace-pre-line font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
-                {t("landing.block_seating_title")}
-              </h2>
-              <ul className="reveal-list mt-7 space-y-1">
-                <IconRow icon={<LayoutGrid size={16} />}>
-                  {t("landing.block_seating_bullet_1")}
-                </IconRow>
-                <IconRow icon={<AlertTriangle size={16} />}>
-                  {t("landing.block_seating_bullet_2")}
-                </IconRow>
-                <IconRow icon={<Printer size={16} />}>
-                  {t("landing.block_seating_bullet_3")}
-                </IconRow>
-              </ul>
-            </div>
-            {/* Kept fully on screen (no right-edge bleed): it is a live,
+        <section className="stationery-light relative overflow-hidden">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
+            <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-10">
+              <div className="reveal max-w-sm">
+                <h2 className="whitespace-pre-line font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl lg:text-5xl">
+                  {t("landing.block_seating_title")}
+                </h2>
+                <ul className="reveal-list mt-7 space-y-1">
+                  <IconRow icon={<LayoutGrid size={16} />}>
+                    {t("landing.block_seating_bullet_1")}
+                  </IconRow>
+                  <IconRow icon={<AlertTriangle size={16} />}>
+                    {t("landing.block_seating_bullet_2")}
+                  </IconRow>
+                  <IconRow icon={<Printer size={16} />}>
+                    {t("landing.block_seating_bullet_3")}
+                  </IconRow>
+                </ul>
+              </div>
+              {/* Kept fully on screen (no right-edge bleed): it is a live,
                 tappable demo now, and a table cut off by the viewport edge
                 is a button nobody can press. */}
-            <div className="reveal-tilt">
-              <LazyMount aspectRatio={MOCKUP_AR_FEATURE}>
-                <SeatingDemo className="w-full drop-shadow-[0_30px_50px_rgba(16,24,48,0.15)]" />
-              </LazyMount>
+              <div className="reveal-tilt">
+                <LazyMount aspectRatio={MOCKUP_AR_FEATURE}>
+                  <SeatingDemo className="w-full drop-shadow-[0_30px_50px_rgba(16,24,48,0.15)]" />
+                </LazyMount>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════ 08 · Reviews ════════════════════════ */}
-      <section className="relative overflow-hidden bg-paper-50 dark:bg-umber-900">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-          <div className="reveal flex flex-col items-center text-center">
-            <h2 className="max-w-2xl font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl">
-              {t("landing.testimonials_title")}
-            </h2>
-            <div className="mt-6 flex items-center gap-2.5">
-              <span className="font-grotesk text-6xl font-bold tracking-tight text-umber-900 dark:text-paper-50">
-                {t("landing.testimonials_rating")}
-              </span>
-              <Star
-                size={44}
-                aria-hidden="true"
-                fill="currentColor"
-                strokeWidth={0}
-                className="reveal-spin text-umber-900 dark:text-paper-50"
+        {/* ════════════════════════ 08 · Reviews ════════════════════════ */}
+        <section className="relative overflow-hidden bg-paper-50 dark:bg-umber-900">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+            <div className="reveal flex flex-col items-center text-center">
+              <h2 className="max-w-2xl font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl">
+                {t("landing.testimonials_title")}
+              </h2>
+              <div className="mt-6 flex items-center gap-2.5">
+                <span className="font-grotesk text-6xl font-bold tracking-tight text-umber-900 dark:text-paper-50">
+                  {t("landing.testimonials_rating")}
+                </span>
+                <Star
+                  size={44}
+                  aria-hidden="true"
+                  fill="currentColor"
+                  strokeWidth={0}
+                  className="reveal-spin text-umber-900 dark:text-paper-50"
+                />
+              </div>
+              <p className="mt-3 text-sm font-medium text-umber-600 dark:text-umber-300">
+                {t("landing.testimonials_rating_caption")}
+              </p>
+            </div>
+            <ul className="mt-10 grid gap-5 [perspective:1200px] sm:grid-cols-3 sm:gap-6">
+              <TestimonialCard
+                revealIndex={0}
+                quote={t("landing.t1_quote")}
+                name={t("landing.t1_name")}
+                meta={t("landing.t1_meta")}
               />
-            </div>
-            <p className="mt-3 text-sm font-medium text-umber-600 dark:text-umber-300">
-              {t("landing.testimonials_rating_caption")}
-            </p>
+              <TestimonialCard
+                revealIndex={1}
+                quote={t("landing.t2_quote")}
+                name={t("landing.t2_name")}
+                meta={t("landing.t2_meta")}
+              />
+              <TestimonialCard
+                revealIndex={2}
+                quote={t("landing.t3_quote")}
+                name={t("landing.t3_name")}
+                meta={t("landing.t3_meta")}
+              />
+            </ul>
           </div>
-          <ul className="mt-10 grid gap-5 [perspective:1200px] sm:grid-cols-3 sm:gap-6">
-            <TestimonialCard
-              revealIndex={0}
-              quote={t("landing.t1_quote")}
-              name={t("landing.t1_name")}
-              meta={t("landing.t1_meta")}
-            />
-            <TestimonialCard
-              revealIndex={1}
-              quote={t("landing.t2_quote")}
-              name={t("landing.t2_name")}
-              meta={t("landing.t2_meta")}
-            />
-            <TestimonialCard
-              revealIndex={2}
-              quote={t("landing.t3_quote")}
-              name={t("landing.t3_name")}
-              meta={t("landing.t3_meta")}
-            />
-          </ul>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════ 09 · Audience — LEDGER ════════════════════════
+        {/* ════════════════════════ 09 · Audience — LEDGER ════════════════════════
           Replaced 3 cards with a 3-row ledger: row label, body, → link.
           Reads like a directory page in a printed program. */}
-      <section className="relative bg-white dark:bg-umber-900">
-        <div className="reveal mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-20">
-          <h2 className="font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl">
-            {t("landing.audience_title")}
-          </h2>
-          <div className="reveal-list mt-8 divide-y divide-paper-300 dark:divide-umber-700 border-y border-paper-300 dark:border-umber-700">
-            <AudienceRow
-              icon={<Heart size={20} strokeWidth={1.5} />}
-              row={t("landing.card_couples_title")}
-              ctaLabel={t("landing.card_couples_cta")}
-              to="/signup"
-            />
-            <AudienceRow
-              icon={<Store size={20} strokeWidth={1.5} />}
-              row={t("landing.card_vendors_title")}
-              ctaLabel={t("landing.card_vendors_cta")}
-              to="/vendors"
-            />
-            {/* Planners are a paid product with their own portal, so they get
+        <section className="relative bg-white dark:bg-umber-900">
+          <div className="reveal mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-20">
+            <h2 className="font-grotesk text-3xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-4xl">
+              {t("landing.audience_title")}
+            </h2>
+            <div className="reveal-list mt-8 divide-y divide-paper-300 dark:divide-umber-700 border-y border-paper-300 dark:border-umber-700">
+              <AudienceRow
+                icon={<Heart size={20} strokeWidth={1.5} />}
+                row={t("landing.card_couples_title")}
+                ctaLabel={t("landing.card_couples_cta")}
+                to="/signup"
+              />
+              <AudienceRow
+                icon={<Store size={20} strokeWidth={1.5} />}
+                row={t("landing.card_vendors_title")}
+                ctaLabel={t("landing.card_vendors_cta")}
+                to="/vendors"
+              />
+              {/* Planners are a paid product with their own portal, so they get
                 their own row rather than being folded in with vendors. */}
-            <AudienceRow
-              icon={<ClipboardList size={20} strokeWidth={1.5} />}
-              row={t("landing.card_planners_title")}
-              ctaLabel={t("landing.card_planners_cta")}
-              to="/planners"
-            />
-            <AudienceRow
-              icon={<Mail size={20} strokeWidth={1.5} />}
-              row={t("landing.card_guests_title")}
-              ctaLabel={t("landing.card_guests_cta")}
-              onClick={() => {
-                void askGuestCode();
-              }}
-            />
+              <AudienceRow
+                icon={<ClipboardList size={20} strokeWidth={1.5} />}
+                row={t("landing.card_planners_title")}
+                ctaLabel={t("landing.card_planners_cta")}
+                to="/planners"
+              />
+              <AudienceRow
+                icon={<Mail size={20} strokeWidth={1.5} />}
+                row={t("landing.card_guests_title")}
+                ctaLabel={t("landing.card_guests_cta")}
+                onClick={() => {
+                  void askGuestCode();
+                }}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════ 10 · Pricing — STATIONERY ANCHOR ════════════════════════
+        {/* ════════════════════════ 10 · Pricing — STATIONERY ANCHOR ════════════════════════
           Every price on the marketplace, one deck: couples in front, vendors
           and planners peeking out behind. Opens on the value proposition
           rather than on a number, because the number is not the argument. */}
-      <section id="pricing" className="relative stationery scroll-mt-20">
-        <div className="reveal-zoom mx-auto max-w-5xl px-4 py-20 sm:px-6">
-          <PricingDeck />
-        </div>
-      </section>
+        <section id="pricing" className="relative stationery scroll-mt-20">
+          <div className="reveal-zoom mx-auto max-w-5xl px-4 py-20 sm:px-6">
+            <PricingDeck />
+          </div>
+        </section>
 
-      {/* ════════════════════════ 11.5 · Blog teaser ════════════════════════
+        {/* ════════════════════════ 11.5 · Blog teaser ════════════════════════
           Three latest posts from the static catalogue in
           shared/blog_posts.ts. Each card is a Link into /blog/:slug; the
           section also offers a "Browse the magazine" CTA into the /blog
           index for visitors who want to see the full list. */}
-      <LazyMount eagerOnMobile={false} rootMargin="600px 0px" className="min-h-px">
-        <BlogTeaser />
-      </LazyMount>
+        <LazyMount eagerOnMobile={false} rootMargin="600px 0px" className="min-h-px">
+          <BlogTeaser />
+        </LazyMount>
 
-      {/* ════════════════════════ 11.6 · Couple-cards teaser ═══════════════
+        {/* ════════════════════════ 11.6 · Couple-cards teaser ═══════════════
           Four decks of 25 conversation cards. Mini grid mirrors the deck
           picker on the tool page; each tile and the bottom CTA navigate
           to the same tool slug (locale-aware). */}
-      <LazyMount eagerOnMobile={false} rootMargin="600px 0px" className="min-h-px">
-        <CoupleCardsTeaser />
-      </LazyMount>
+        <LazyMount eagerOnMobile={false} rootMargin="600px 0px" className="min-h-px">
+          <CoupleCardsTeaser />
+        </LazyMount>
 
-      {/* ════════════════════════ 11.7 · Extras — Camera & Games ═══════════
+        {/* ════════════════════════ 11.7 · Extras — Camera & Games ═══════════
           Two rows pointing at the other public product pages, same
           SupplierAction row used in the suppliers block above. */}
-      <section className="relative bg-white dark:bg-umber-900">
-        <div className="reveal mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-          <h2 className="text-center font-grotesk text-2xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-3xl">
-            {t("landing.extras_title")}
-          </h2>
-          <div className="reveal-list mt-6 divide-y divide-paper-300 border-y border-paper-300 dark:divide-umber-700 dark:border-umber-700">
-            <SupplierAction
-              icon={<Camera size={18} strokeWidth={1.6} />}
-              label={t("landing.footer_couples_camera")}
-              sub={t("landing.extras_camera_sub")}
-              to="/camera"
-              load={() => import("./CameraPage")}
-            />
-            <SupplierAction
-              icon={<Gamepad2 size={18} strokeWidth={1.6} />}
-              label={t("landing.footer_couples_games")}
-              sub={t("landing.extras_games_sub")}
-              to="/games"
-              load={() => import("./GamesPage")}
-            />
+        <section className="relative bg-white dark:bg-umber-900">
+          <div className="reveal mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+            <h2 className="text-center font-grotesk text-2xl font-semibold leading-[1.1] tracking-tight text-umber-900 dark:text-paper-50 sm:text-3xl">
+              {t("landing.extras_title")}
+            </h2>
+            <div className="reveal-list mt-6 divide-y divide-paper-300 border-y border-paper-300 dark:divide-umber-700 dark:border-umber-700">
+              <SupplierAction
+                icon={<Camera size={18} strokeWidth={1.6} />}
+                label={t("landing.footer_couples_camera")}
+                sub={t("landing.extras_camera_sub")}
+                to="/camera"
+                load={() => import("./CameraPage")}
+              />
+              <SupplierAction
+                icon={<Gamepad2 size={18} strokeWidth={1.6} />}
+                label={t("landing.footer_couples_games")}
+                sub={t("landing.extras_games_sub")}
+                to="/games"
+                load={() => import("./GamesPage")}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ════════════════════════ Closing ════════════════════════
+        {/* ════════════════════════ Closing ════════════════════════
           Stationery texture, faded WĒDDLY watermark, huge 
           headline, signature, eucalyptus stem ornament. */}
-      <section className="stationery relative flex min-h-[40vh] items-center justify-center px-4 py-24 text-center sm:min-h-[50vh] sm:px-6 sm:py-24">
-        {/* Only the dark headline lives in flow, so the section's items-center
+        <section className="stationery relative flex min-h-[40vh] items-center justify-center px-4 py-24 text-center sm:min-h-[50vh] sm:px-6 sm:py-24">
+          {/* Only the dark headline lives in flow, so the section's items-center
             puts the *dark text* at the true vertical middle of the stationery.
             The WĒDDLY wordmark above and the desktop CTA below are both
             absolutely positioned (bottom-full / top-full) so their weight
             doesn't pull the headline off center. py-24 reserves the room those
             absolute elements need (their gap + height stays under the 96px
             pads). */}
-        <div className="reveal relative w-full max-w-4xl">
-          <Wordmark
-            size="md"
-            className="absolute inset-x-0 bottom-full mb-8 text-paper-400 dark:text-umber-600"
-          />
-          <h2 className="whitespace-pre-line font-grotesk text-5xl font-semibold leading-[0.96] tracking-tight text-umber-900 dark:text-paper-50 sm:text-6xl lg:text-7xl">
-            <ScrollWords text={t("landing.closing_title")} />
-          </h2>
-          {/* Closing CTA shown on desktop only. On mobile/tablet the persistent
+          <div className="reveal relative w-full max-w-4xl">
+            <Wordmark
+              size="md"
+              className="absolute inset-x-0 bottom-full mb-8 text-paper-400 dark:text-umber-600"
+            />
+            <h2 className="whitespace-pre-line font-grotesk text-5xl font-semibold leading-[0.96] tracking-tight text-umber-900 dark:text-paper-50 sm:text-6xl lg:text-7xl">
+              <ScrollWords text={t("landing.closing_title")} />
+            </h2>
+            {/* Closing CTA shown on desktop only. On mobile/tablet the persistent
               MobileStickySignup bar already keeps "Start planning" a thumb-tap
               away, so a second button here just duplicates it. */}
-          <div className="absolute inset-x-0 top-full mt-10 hidden justify-center lg:flex">
-            <Link to="/signup" className="btn-sheen btn-primary btn-lifted btn-landing btn-lg">
-              {t("landing.cta_signup")}
-            </Link>
+            <div className="absolute inset-x-0 top-full mt-10 hidden justify-center lg:flex">
+              <Link to="/signup" className="btn-sheen btn-primary btn-lifted btn-landing btn-lg">
+                {t("landing.cta_signup")}
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <MobileStickySignup />
+        <MobileStickySignup />
+      </div>
     </PublicShell>
   );
 }
@@ -1125,7 +1138,7 @@ function StatCounter({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-1/2 z-10 h-px translate-y-px bg-paper-50/12 dark:bg-white/60"
         />
-        <span className="relative translate-y-[0.08em] font-serif text-2xl font-semibold tabular-nums leading-none text-paper-50 sm:text-4xl lg:text-5xl dark:text-umber-900">
+        <span className="relative translate-y-[0.08em] font-grotesk text-2xl font-semibold tabular-nums leading-none text-paper-50 sm:text-4xl lg:text-5xl dark:text-umber-900">
           {fmt.format(display)}
         </span>
       </div>
@@ -1924,10 +1937,10 @@ function PricingTicketBody({
             {t("landing.pricing_from")}
           </span>
         )}
-        <span className="min-w-0 font-serif text-[clamp(3.25rem,16vw,4.5rem)] leading-[0.9] text-umber-900 dark:text-paper-50">
+        <span className="min-w-0 font-grotesk text-[clamp(3.25rem,16vw,4.5rem)] leading-[0.9] text-umber-900 dark:text-paper-50">
           {formatNumber(card.amount, locale)}
         </span>
-        <span className="mb-2 font-serif text-3xl text-umber-600 dark:text-umber-200">
+        <span className="mb-2 font-grotesk text-3xl text-umber-600 dark:text-umber-200">
           {symbol}
         </span>
         <span className="mb-2.5 font-grotesk text-sm text-umber-600 dark:text-umber-300">
@@ -2048,10 +2061,10 @@ function PricingPeek({
           </span>
         )}
         <span className={`flex items-end gap-1.5 ${card.from ? "mt-0.5" : "mt-3"}`}>
-          <span className="font-serif text-4xl leading-none text-umber-900 dark:text-paper-50">
+          <span className="font-grotesk text-4xl leading-none text-umber-900 dark:text-paper-50">
             {formatNumber(card.amount, locale)}
           </span>
-          <span className="font-serif text-xl leading-none text-umber-600 dark:text-umber-200">
+          <span className="font-grotesk text-xl leading-none text-umber-600 dark:text-umber-200">
             {symbol}
           </span>
         </span>

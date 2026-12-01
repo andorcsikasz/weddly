@@ -1893,7 +1893,8 @@ html:not(.dark) [data-app-shell] .outline-ink-400 {
       transparent 8px
     );
   }
-  html.dark .stationery {
+  html.dark .stationery,
+  .dark .stationery {
     background-color: theme("colors.umber.800");
     background-image: repeating-linear-gradient(
       45deg,
@@ -2043,7 +2044,8 @@ html:not(.dark) [data-app-shell] .outline-ink-400 {
       transparent 8px
     );
   }
-  html.dark .stationery-light {
+  html.dark .stationery-light,
+  .dark .stationery-light {
     background-color: theme("colors.umber.800");
     background-image: repeating-linear-gradient(
       45deg,

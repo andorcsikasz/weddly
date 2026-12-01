@@ -37,6 +37,26 @@ export function isSafeDestination(path: unknown): path is string {
   return typeof path === "string" && (VENDOR_PAGE.test(path) || CAMERA_START.test(path));
 }
 
+/** True for the /camera/start shape the backend accepts (tier and code optional). */
+export function isCameraStartPath(path: unknown): path is string {
+  return typeof path === "string" && CAMERA_START.test(path);
+}
+
+/** The remembered camera start page WITHOUT clearing it, for screens that must
+ *  look like the camera before the hand-off happens (the verify step). */
+export function peekCameraStartDestination(now: number = Date.now()): string | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw) as { path?: unknown; at?: unknown };
+    if (typeof parsed.path !== "string" || !CAMERA_START.test(parsed.path)) return null;
+    if (typeof parsed.at !== "number" || now - parsed.at > TTL_MS) return null;
+    return parsed.path;
+  } catch {
+    return null;
+  }
+}
+
 /** The remembered camera start page, cleared as it is read; any other
  *  remembered destination is left in place for the wizard's own hand-off. */
 export function takeCameraStartDestination(now: number = Date.now()): string | null {
@@ -50,6 +70,16 @@ export function takeCameraStartDestination(now: number = Date.now()): string | n
     return parsed.path;
   } catch {
     return null;
+  }
+}
+
+/** Drops whatever is remembered, so a visitor who chose a full Weddly account
+ *  is not later sent back to the camera page by a stale choice. */
+export function forgetDestination(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* blocked storage holds nothing to forget */
   }
 }
 

@@ -254,6 +254,49 @@ describe("photo-albums API", () => {
     expect(invalid.status).toBe(400);
   });
 
+  test("welcome_message is saved trimmed, reaches guests, and clears on blank", async () => {
+    const { token: welcomeToken } = await bootstrapCouple("film-welcome@weddly.test");
+    const created = await req<{ album: { uploadToken: string; welcomeMessage: string | null } }>(
+      "POST",
+      "/api/photo-albums",
+      { title: "Welcome Note Film" },
+      { token: welcomeToken },
+    );
+    expect(created.data.album.welcomeMessage).toBeNull();
+    const welcomeToken2 = created.data.album.uploadToken;
+
+    const saved = await req<{ album: { welcomeMessage: string | null } }>(
+      "PATCH",
+      "/api/photo-albums/current",
+      { welcome_message: "  Pár szó a vendégeknek.  " },
+      { token: welcomeToken },
+    );
+    expect(saved.status).toBe(200);
+    expect(saved.data.album.welcomeMessage).toBe("Pár szó a vendégeknek.");
+
+    const publicGet = await req<{ album: { welcomeMessage: string | null } }>(
+      "GET",
+      `/api/photo-albums/${welcomeToken2}`,
+    );
+    expect(publicGet.data.album.welcomeMessage).toBe("Pár szó a vendégeknek.");
+
+    const cleared = await req<{ album: { welcomeMessage: string | null } }>(
+      "PATCH",
+      "/api/photo-albums/current",
+      { welcome_message: "   " },
+      { token: welcomeToken },
+    );
+    expect(cleared.data.album.welcomeMessage).toBeNull();
+
+    const tooLong = await req<{ detail?: unknown }>(
+      "PATCH",
+      "/api/photo-albums/current",
+      { welcome_message: "x".repeat(1001) },
+      { token: welcomeToken },
+    );
+    expect(tooLong.status).toBe(400);
+  });
+
   test("preview-marked device registration is rejected without mutating the film", async () => {
     const blocked = await req<{ detail?: { code?: string } }>(
       "POST",

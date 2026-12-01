@@ -166,6 +166,7 @@ function demoAlbum(displayName: string): PhotoAlbumPublic {
     filmAesthetic: "analog",
     coverImageUrl: null,
     promptsEnabled: true,
+    welcomeMessage: null,
   };
 }
 
@@ -292,6 +293,10 @@ function PreviewBanner({ label }: { label?: string }) {
 // nothing can be captured until the name step is done and the real viewfinder
 // takes over (permission is already granted by then, so it opens instantly).
 // No camera (blocked, desktop, in-app browser) falls back to the cover photo.
+
+/** The camera top picture, shown on a guest landing whose film has no cover of
+ *  its own yet, so the screen is never a bare black field. */
+const WEDDLY_LANDING_PHOTO = "/demo/hero-day.jpg";
 
 function CameraBackdrop({ coverUrl, enabled }: { coverUrl: string | null; enabled: boolean }) {
   // The couple's ?preview=1 never opens a camera (a look must not prompt).
@@ -2133,10 +2138,18 @@ export default function GuestPhotoPage({ demo = false }: { demo?: boolean }) {
   if (state.kind === "landing") {
     return (
       <CameraPopup preview={preview}>
-        <CameraBackdrop coverUrl={state.album.coverImageUrl} enabled={!preview} />
+        <CameraBackdrop
+          coverUrl={state.album.coverImageUrl ?? WEDDLY_LANDING_PHOTO}
+          enabled={!preview}
+        />
         <PopupCard label={t("photos.landing_heading")}>
           <SheetKicker album={state.album} className="mb-4" />
           <h1 className={POPUP_TITLE}>{t("photos.landing_heading")}</h1>
+          {state.album.welcomeMessage && (
+            <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-paper-50/80">
+              {state.album.welcomeMessage}
+            </p>
+          )}
           <button type="button" onClick={handleOpenCamera} className={`${PRIMARY_BTN} mt-8`}>
             {t("photos.landing_cta")}
           </button>

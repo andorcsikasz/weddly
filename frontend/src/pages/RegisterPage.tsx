@@ -1,16 +1,40 @@
 import { PRIVACY_VERSION, TERMS_VERSION } from "@shared/legal";
+import { FILM_PRICE_TIERS, filmTier, formatEurCents } from "@shared/film_pricing";
 import type { PlannerInvitePublic } from "@shared/types";
 import { Mail } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AppleSignInButton } from "../components/AppleSignInButton";
+import { CameraFooter, CameraFrame, CameraHeader } from "../components/CameraChrome";
 import { GoogleSignInButton } from "../components/GoogleSignInButton";
 import { Shell } from "../components/Shell";
 import { Button, PasswordField, useToast } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { authApi, plannerInviteApi } from "../lib/endpoints";
 import { contentLocale, useT } from "../lib/i18n";
+import { isCameraStartPath, rememberDestination } from "../lib/post_signup_destination";
 import { useDocumentMeta } from "../lib/seo";
+
+/** The camera's own page frame, used when signup was reached from /camera/start
+ *  (the path rides in `camera_next`). Same ground, wordmark and legal footer as
+ *  every other camera screen, so the visitor never leaves the camera to sign up. */
+function CameraSurface({ children }: { children: ReactNode }) {
+  const { locale } = useT();
+  return (
+    <CameraFrame lang={locale}>
+      <CameraHeader />
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
+        {children}
+      </main>
+      <CameraFooter />
+    </CameraFrame>
+  );
+}
+
+const CAMERA_CTA =
+  "flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-paper-50 px-7 py-3.5 text-base font-semibold text-umber-950 transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-100 active:scale-[0.97] disabled:opacity-60";
+const CAMERA_SECONDARY =
+  "inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-full border border-paper-50/30 bg-paper-50/[0.06] px-7 py-3.5 text-sm font-semibold text-paper-50 backdrop-blur-sm transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-50/12 active:scale-[0.97]";
 
 export default function RegisterPage() {
   const { t, locale } = useT();
@@ -32,7 +56,7 @@ export default function RegisterPage() {
   const [resending, setResending] = useState(false);
   const nameRef = useRef<HTMLInputElement | null>(null);
   const errorId = useId();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Set when the signup was reached via a planner email invitation
   // (`?planner_invite=<token>`). Drives the "X invited you" banner + email
   // prefill, and the token is forwarded to /api/auth/register so the backend
@@ -40,6 +64,31 @@ export default function RegisterPage() {
   // approves later).
   const plannerInviteToken = searchParams.get("planner_invite");
   const [plannerInvite, setPlannerInvite] = useState<PlannerInvitePublic | null>(null);
+  // Set when the visitor chose "Weddly Camera only" on /camera/start. The page
+  // then wears the camera and the sign-up hands straight back to that page.
+  const cameraNext = searchParams.get("camera_next");
+  const cameraPath = isCameraStartPath(cameraNext) ? cameraNext : null;
+  const cameraParams = new URLSearchParams(cameraPath?.split("?")[1] ?? "");
+  const cameraTier = cameraPath ? filmTier(Number(cameraParams.get("cap"))) : null;
+  const cameraCode = cameraParams.get("code");
+  const selectedCap = cameraTier?.cap ?? 100;
+
+  /** Picks a guest tier on the sign-up. Rewrites camera_next AND the remembered
+   *  destination, so the hand-off after verification (or Google/Apple) carries
+   *  the tier the visitor is looking at, not the one they arrived with. */
+  function chooseCameraCap(cap: number) {
+    const next = `/camera/start?cap=${cap}${cameraCode ? `&code=${cameraCode}` : ""}`;
+    rememberDestination(next);
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.set("camera_next", next);
+        return p;
+      },
+      { replace: true },
+    );
+  }
+  const Surface = cameraPath ? CameraSurface : Shell;
 
   useEffect(() => {
     // Persist the referral code for the onboarding wizard, which runs after
@@ -166,45 +215,74 @@ export default function RegisterPage() {
 
   if (pendingEmail) {
     return (
-      <Shell>
+      <Surface>
         <div className="mx-auto max-w-md">
-          <div className="card text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center text-umber-800">
+          <div className={cameraPath ? "text-center" : "card text-center"}>
+            <div
+              className={`mx-auto flex h-12 w-12 items-center justify-center ${
+                cameraPath ? "text-paper-300" : "text-umber-800"
+              }`}
+            >
               <Mail size={28} strokeWidth={1.5} />
             </div>
-            <h1 className="mt-5 font-grotesk text-2xl text-umber-900 dark:text-paper-50">
+            <h1
+              className={
+                cameraPath
+                  ? "mt-5 text-3xl font-bold leading-[1] tracking-[-0.04em] text-paper-50"
+                  : "mt-5 font-grotesk text-2xl text-umber-900 dark:text-paper-50"
+              }
+            >
               {t("verify.check_inbox_title")}
             </h1>
-            <p className="mt-3 text-sm text-umber-800">{t("verify.check_inbox_body")}</p>
-            <p className="mt-4 break-all rounded-lg bg-paper-100 px-3 py-2 text-sm font-medium text-umber-900">
+            <p className={`mt-3 text-sm ${cameraPath ? "text-paper-400" : "text-umber-800"}`}>
+              {t("verify.check_inbox_body")}
+            </p>
+            <p
+              className={`mt-4 break-all rounded-lg px-3 py-2 text-sm font-medium ${
+                cameraPath ? "bg-paper-50/[0.06] text-paper-50" : "bg-paper-100 text-umber-900"
+              }`}
+            >
               {pendingEmail}
             </p>
-            <p className="mt-4 text-xs text-umber-600">{t("verify.check_inbox_spam_hint")}</p>
+            <p className={`mt-4 text-xs ${cameraPath ? "text-paper-500" : "text-umber-600"}`}>
+              {t("verify.check_inbox_spam_hint")}
+            </p>
             {/* No "skip into the app" affordance any more: the account doesn't
                 exist until the link is clicked, so there is nothing to skip
                 into. Clicking the link is what creates it and signs them in. */}
             <div className="mt-6 flex flex-col gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                fullWidth
-                loading={resending}
-                loadingLabel={t("verify.banner_resending")}
-                onClick={onResend}
-              >
-                {t("verify.banner_resend")}
-              </Button>
+              {cameraPath ? (
+                <button
+                  type="button"
+                  disabled={resending}
+                  onClick={onResend}
+                  className={CAMERA_SECONDARY}
+                >
+                  {resending ? t("verify.banner_resending") : t("verify.banner_resend")}
+                </button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  fullWidth
+                  loading={resending}
+                  loadingLabel={t("verify.banner_resending")}
+                  onClick={onResend}
+                >
+                  {t("verify.banner_resend")}
+                </Button>
+              )}
             </div>
           </div>
         </div>
-      </Shell>
+      </Surface>
     );
   }
 
   return (
-    <Shell>
+    <Surface>
       <div className="mx-auto max-w-md">
-        <div className="card">
+        <div className={cameraPath ? "" : "card"}>
           {plannerInvite && (
             <div className="mb-5 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10">
               <p className="text-sm font-medium text-amber-950 break-words hyphens-auto dark:text-amber-100">
@@ -215,19 +293,89 @@ export default function RegisterPage() {
               </p>
             </div>
           )}
-          <h1 className="font-grotesk text-2xl text-umber-900 dark:text-paper-50">
-            {t("auth.register_title")}
-          </h1>
+          {/* The camera sign-up carries no heading: the wordmark above and the
+              package picker below already say where the visitor is. */}
+          {!cameraPath && (
+            <h1 className="font-grotesk text-2xl text-umber-900 dark:text-paper-50">
+              {t("auth.register_title")}
+            </h1>
+          )}
+          {cameraPath && (
+            <div className="mt-5">
+              {cameraCode && cameraTier ? (
+                <div className="rounded-2xl bg-umber-900 px-5 py-4 ring-2 ring-paper-50">
+                  <p className="text-base font-semibold text-paper-50">
+                    {t("camera.code_applied", { n: cameraTier.cap })}
+                  </p>
+                  <p className="mt-0.5 font-mono text-sm tracking-wide text-paper-400">
+                    {cameraCode}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* The package is picked here, on the sign-up, so the visitor
+                      never has to go back to /camera/start to change it. Every
+                      change rewrites camera_next, so the hand-off after sign-up
+                      (and Google/Apple) carries the tier they are looking at. */}
+                  <fieldset>
+                    <legend className="mb-1.5 block text-xs font-semibold text-paper-300">
+                      {t("camera.standalone_title")}
+                    </legend>
+                    <div className="grid grid-cols-6 gap-1 rounded-full bg-paper-50/[0.06] p-1">
+                      {FILM_PRICE_TIERS.map((tw) => (
+                        <button
+                          key={tw.cap}
+                          type="button"
+                          aria-pressed={tw.cap === selectedCap}
+                          aria-label={t("camera.pricing_guest_cap", { n: tw.cap })}
+                          onClick={() => chooseCameraCap(tw.cap)}
+                          className={`min-h-10 rounded-full text-sm font-semibold tabular-nums transition-colors ${
+                            tw.cap === selectedCap
+                              ? "bg-paper-50 text-umber-950"
+                              : "text-paper-50/40 hover:text-paper-50/80"
+                          }`}
+                        >
+                          {tw.cap}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div className="mt-3 flex items-center justify-between rounded-2xl bg-umber-900 px-5 py-4 ring-2 ring-paper-50">
+                    <div>
+                      <p className="text-base font-semibold text-paper-50">
+                        {t("camera.pricing_standard")}
+                      </p>
+                      <p className="mt-0.5 text-sm text-paper-400">
+                        {t("camera.pricing_guest_cap", { n: selectedCap })}
+                      </p>
+                    </div>
+                    <span className="stat-num text-2xl font-semibold tabular-nums text-paper-50">
+                      {formatEurCents(filmTier(selectedCap)?.standaloneCents ?? 0)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <div className="mt-6 space-y-3">
             {/* oneTap (without autoSelect) means a returning Google user
                 lands here, gets the floating prompt, and one-taps to sign
                 in. We deliberately leave autoSelect off on /signup so a
                 visitor who came specifically to register doesn't get
-                silently signed in as an existing account. */}
-            <GoogleSignInButton mode="signup" redirectTo="/onboarding" oneTap />
-            <AppleSignInButton mode="signup" redirectTo="/onboarding" />
+                silently signed in as an existing account. A camera sign-up
+                goes back to the camera start page, not the planner onboarding. */}
+            <GoogleSignInButton
+              mode="signup"
+              redirectTo={cameraPath ?? "/onboarding"}
+              oneTap={!cameraPath}
+            />
+            <AppleSignInButton mode="signup" redirectTo={cameraPath ?? "/onboarding"} />
           </div>
-          <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wide text-umber-600">
+          <div
+            className={`my-5 flex items-center gap-3 text-xs uppercase tracking-wide ${
+              cameraPath ? "text-paper-500" : "text-umber-600"
+            }`}
+          >
             <span className="h-px flex-1 bg-paper-200 dark:bg-umber-700" />
             <span>{t("auth.or")}</span>
             <span className="h-px flex-1 bg-paper-200 dark:bg-umber-700" />
@@ -296,15 +444,21 @@ export default function RegisterPage() {
                 {error}
               </p>
             )}
-            <Button
-              type="submit"
-              variant="primary"
-              fullWidth
-              loading={submitting}
-              loadingLabel={t("common.loading")}
-            >
-              {t("auth.submit_register")}
-            </Button>
+            {cameraPath ? (
+              <button type="submit" disabled={submitting} className={CAMERA_CTA}>
+                {submitting ? t("common.loading") : t("auth.submit_register")}
+              </button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                fullWidth
+                loading={submitting}
+                loadingLabel={t("common.loading")}
+              >
+                {t("auth.submit_register")}
+              </Button>
+            )}
             {/* Clickwrap-style consent: submitting the form is the
                 affirmative act that accepts both policies. Both links
                 stay react-router <Link>s so the SPA doesn't reload. */}
@@ -320,37 +474,45 @@ export default function RegisterPage() {
               {t("register.continuing_suffix")}
             </p>
           </form>
-          <p className="mt-4 text-center text-sm text-umber-700">
+          <p
+            className={`mt-4 text-center text-sm ${cameraPath ? "text-paper-400" : "text-umber-700"}`}
+          >
             {t("auth.have_account")}{" "}
-            <Link to="/login" className="font-medium text-umber-900 underline">
+            <Link
+              to="/login"
+              className={`font-medium underline ${cameraPath ? "text-paper-50" : "text-umber-900"}`}
+            >
               {t("auth.submit_login")}
             </Link>
           </p>
           {/* Mobile-only escape hatch: a vendor / planner who landed on the
               couple signup gets a clear way across. On desktop these live in
-              the landing hero's role chips + header, so hide there. */}
-          <div className="mt-4 border-t border-paper-200 pt-4 text-center sm:hidden dark:border-umber-700">
-            <p className="text-xs uppercase tracking-wider text-umber-600">
-              {t("auth.register_role_prompt")}
-            </p>
-            <div className="mt-2 flex items-center justify-center gap-5 text-sm">
-              <Link
-                to="/suppliers"
-                className="font-medium text-umber-900 underline dark:text-paper-100"
-              >
-                {t("auth.register_as_vendor")}
-              </Link>
-              <Link
-                to="/planners"
-                className="font-medium text-umber-900 underline dark:text-paper-100"
-              >
-                {t("auth.register_as_planner")}
-              </Link>
+              the landing hero's role chips + header, so hide there. A camera
+              sign-up is the camera's own path, so it has none. */}
+          {!cameraPath && (
+            <div className="mt-4 border-t border-paper-200 pt-4 text-center sm:hidden dark:border-umber-700">
+              <p className="text-xs uppercase tracking-wider text-umber-600">
+                {t("auth.register_role_prompt")}
+              </p>
+              <div className="mt-2 flex items-center justify-center gap-5 text-sm">
+                <Link
+                  to="/suppliers"
+                  className="font-medium text-umber-900 underline dark:text-paper-100"
+                >
+                  {t("auth.register_as_vendor")}
+                </Link>
+                <Link
+                  to="/planners"
+                  className="font-medium text-umber-900 underline dark:text-paper-100"
+                >
+                  {t("auth.register_as_planner")}
+                </Link>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
-    </Shell>
+    </Surface>
   );
 }
 

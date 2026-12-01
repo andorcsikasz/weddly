@@ -1,22 +1,31 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { CameraFooter, CameraFrame, CameraHeader } from "../components/CameraChrome";
 import { Shell } from "../components/Shell";
 import { Skeleton } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { clearDemoSessionFlag } from "../lib/demoSession";
 import { authApi } from "../lib/endpoints";
 import { useT } from "../lib/i18n";
+import {
+  peekCameraStartDestination,
+  takeCameraStartDestination,
+} from "../lib/post_signup_destination";
 import { useDocumentMeta } from "../lib/seo";
 
 type State = "loading" | "success" | "invalid";
 
 export default function VerifyEmailPage() {
   const { token = "" } = useParams<{ token: string }>();
-  const { t } = useT();
+  const { t, locale } = useT();
   const { user, refresh, setSession } = useAuth();
   const navigate = useNavigate();
   useDocumentMeta("verify.page_title", "verify.banner_body");
   const [state, setState] = useState<State>("loading");
+  // A camera-only sign-up (chosen on /camera/start) verifies in the camera's
+  // own frame and goes straight back to the camera start page, never through
+  // the Weddly onboarding screen.
+  const [cameraPending] = useState(() => peekCameraStartDestination() !== null);
 
   useEffect(() => {
     if (!token) {
@@ -36,7 +45,10 @@ export default function VerifyEmailPage() {
           clearDemoSessionFlag();
           setSession(res.token, res.user);
           setState("success");
-          navigate(res.user.role === "vendor" ? "/vendor" : "/onboarding", { replace: true });
+          const camera = takeCameraStartDestination();
+          navigate(res.user.role === "vendor" ? "/vendor" : (camera ?? "/onboarding"), {
+            replace: true,
+          });
           return;
         }
         // An account that already existed and just got verified (vendor
@@ -55,6 +67,22 @@ export default function VerifyEmailPage() {
     // refresh is stable from the auth provider; we only react to token + user presence
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  if (cameraPending) {
+    return (
+      <CameraFrame lang={locale}>
+        <CameraHeader />
+        <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 pb-16 pt-6 text-center sm:px-6 sm:pt-12">
+          <p className="text-base text-paper-300" role="status">
+            {state === "loading" && t("common.loading")}
+            {state === "success" && t("verify.page_success")}
+            {state === "invalid" && t("verify.page_invalid")}
+          </p>
+        </main>
+        <CameraFooter />
+      </CameraFrame>
+    );
+  }
 
   return (
     <Shell>

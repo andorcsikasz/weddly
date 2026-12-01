@@ -61,8 +61,10 @@ const STATUS_ICON: Record<WeddingPartyStatus, LucideIcon> = {
   declined: CircleX,
 };
 
-export default function WeddingPartyPage() {
+export default function WeddingPartyPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useT();
+  // Inside the guests page the VIP list is a section, not a page of its own.
+  const Heading = embedded ? "h2" : "h1";
   const toast = useToast();
   const confirm = useConfirm();
   const [members, setMembers] = useState<WeddingPartyMember[] | null>(null);
@@ -139,9 +141,9 @@ export default function WeddingPartyPage() {
     <>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-grotesk text-2xl text-ink-900 dark:text-umber-50">
+          <Heading className="font-grotesk text-2xl text-ink-900 dark:text-umber-50">
             {t("party.title")}
-          </h1>
+          </Heading>
           <p className="mt-1 text-sm text-ink-600 dark:text-umber-200">{t("party.sub")}</p>
         </div>
         <Button variant="primary" onClick={() => setEditing("new")}>

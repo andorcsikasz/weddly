@@ -100,6 +100,7 @@ interface AlbumRow {
   paid_at: number | null;
   paid_amount_cents: number | null;
   prompts_enabled: number;
+  welcome_message: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -279,6 +280,7 @@ function toAlbum(row: AlbumRow): PhotoAlbum {
     photoCount: countPhotos(row.id),
     participantCount: countParticipants(row.id),
     promptsEnabled: row.prompts_enabled === 1,
+    welcomeMessage: row.welcome_message,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -299,6 +301,7 @@ function toPublicAlbum(row: AlbumWithCouple): PhotoAlbumPublic {
     filmAesthetic: safeAesthetic(row.film_aesthetic),
     coverImageUrl: row.cover_image_url,
     promptsEnabled: row.prompts_enabled === 1,
+    welcomeMessage: row.welcome_message,
   };
 }
 
@@ -595,6 +598,14 @@ async function handleUpdateAlbum(ctx: Ctx): Promise<Response> {
       throw new HttpError(400, "prompts_enabled must be boolean");
     updates.push("prompts_enabled = ?");
     params.push(body.prompts_enabled ? 1 : 0);
+  }
+  if ("welcome_message" in body) {
+    const v = body.welcome_message;
+    if (v !== null && (typeof v !== "string" || v.length > 1000))
+      throw new HttpError(400, "welcome_message must be ≤ 1000 chars or null");
+    const trimmed = typeof v === "string" ? v.trim() : "";
+    updates.push("welcome_message = ?");
+    params.push(trimmed === "" ? null : trimmed);
   }
   if ("shots_per_guest" in body) {
     const v = body.shots_per_guest;

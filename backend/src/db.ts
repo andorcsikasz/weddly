@@ -2097,6 +2097,9 @@ addColumnIfMissing("film_devices", "photos_emailed_at", "photos_emailed_at INTEG
 // a curated client-side set; this is the couple's one on/off switch. Defaults
 // on so existing films pick it up without anyone having to opt in.
 addColumnIfMissing("photo_albums", "prompts_enabled", "prompts_enabled INTEGER NOT NULL DEFAULT 1");
+// The couple's own note to guests, shown on the guest landing above the
+// shutter. Null = no note (the landing keeps its standard copy).
+addColumnIfMissing("photo_albums", "welcome_message", "welcome_message TEXT");
 // Weddly Camera tiered pricing (shared/film_pricing.ts). What a film has been
 // paid in total, EUR cents, credited when it is upgraded to a bigger tier.
 // NULL on rows paid before the ladder: those bought the single €7.90 unlock,

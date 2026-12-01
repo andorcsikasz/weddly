@@ -112,7 +112,6 @@ const HoneymoonPage = lazyWithReload(() => import("./pages/HoneymoonPage"));
 const RateVendorsPage = lazyWithReload(() => import("./pages/RateVendorsPage"));
 const InvitePage = lazyWithReload(() => import("./pages/InvitePage"));
 const LogisticsPage = lazyWithReload(() => import("./pages/LogisticsPage"));
-const WeddingPartyPage = lazyWithReload(() => import("./pages/WeddingPartyPage"));
 const MediaPage = lazyWithReload(() => import("./pages/MediaPage"));
 const MoodboardPage = lazyWithReload(() => import("./pages/MoodboardPage"));
 const NewsletterConfirmPage = lazyWithReload(() => import("./pages/NewsletterConfirmPage"));
@@ -1215,14 +1214,8 @@ export default function App() {
               </Page>
             }
           />
-          <Route
-            path="party"
-            element={
-              <Page>
-                <WeddingPartyPage />
-              </Page>
-            }
-          />
+          {/* VIP lives under the guest list now; old links land on its section. */}
+          <Route path="party" element={<Navigate to="/app/guests#vip" replace />} />
           <Route
             path="schedule"
             element={

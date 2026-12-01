@@ -4375,6 +4375,8 @@ export interface LocaleMessages {
     shared_gallery_teaser: string;
     /** Placeholder carries the whole explanation of the film-name field. */
     film_settings_name_placeholder: string;
+    film_welcome_label: string;
+    film_welcome_placeholder: string;
     film_price_free: string;
     film_not_set: string;
     film_anonymous: string;
@@ -6000,6 +6002,8 @@ export interface LocaleMessages {
     add_hint: string;
     import_csv: string;
     import_csv_hint: string;
+    /** The guests toolbar's one menu; holds the CSV import and its template. */
+    import_menu: string;
     download_template_hint: string;
     meals_hint: string;
     csv_help: string;
@@ -11206,6 +11210,8 @@ export interface LocaleMessages {
     pricing_standard: string;
     pricing_note: string;
     create_event_cta: string;
+    choice_camera_title: string;
+    choice_weddly_title: string;
     roll_film_name: string;
     chapter_shoot_a: string;
     chapter_shoot_b: string;

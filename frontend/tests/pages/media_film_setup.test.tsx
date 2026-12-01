@@ -46,6 +46,7 @@ describe("<MediaPage> Wedding Film setup", () => {
       photoCount: 0,
       participantCount: 0,
       promptsEnabled: true,
+      welcomeMessage: null,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };

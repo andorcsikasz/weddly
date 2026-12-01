@@ -3006,7 +3006,7 @@ const es: LocaleMessages = {
     budget: "Presupuesto",
     seating: "Mesas",
     logistics: "Logística",
-    party: "Equipo de la boda",
+    party: "VIP",
     schedule: "Programa",
     suppliers: "Proveedores",
     messages: "Mensajes",
@@ -3818,6 +3818,8 @@ const es: LocaleMessages = {
     shared_gallery_teaser:
       "Las fotos de los invitados y tu galería pro en un solo lugar, ordenadas automáticamente.",
     film_settings_name_placeholder: "Nombre de la película, p. ej. Ana y Ben, verano 2026",
+    film_welcome_label: "Mensaje de bienvenida para los invitados",
+    film_welcome_placeholder: "Unas palabras para los invitados, visibles sobre el obturador.",
     film_price_free: "Incluido",
     film_not_set: "Sin definir",
     film_anonymous: "Invitado",
@@ -5246,6 +5248,7 @@ const es: LocaleMessages = {
     add_hint: "Añade un invitado a mano",
     import_csv: "Importar CSV",
     import_csv_hint: "Importa invitados de forma masiva desde un archivo CSV",
+    import_menu: "Importar",
     download_template_hint: "Descarga una plantilla CSV para rellenar y luego importar",
     meals_hint: "Configura las opciones de menú y consulta el recuento por menú",
     csv_help:
@@ -5843,7 +5846,7 @@ const es: LocaleMessages = {
     per_guest_actual: "Real · {amount}/invitado · basado en {confirmed} confirmaciones",
   },
   party: {
-    title: "Equipo de la boda",
+    title: "VIP",
     sub: "Quién tiene un papel el día de la boda y en qué punto está su confirmación.",
     add: "Añadir persona",
     add_title: "Añadir al equipo de la boda",
@@ -9868,6 +9871,8 @@ const es: LocaleMessages = {
     pricing_standard: "Sin cuenta de Weddly",
     pricing_note: "Las reservas abren pronto.",
     create_event_cta: "Crear un evento",
+    choice_camera_title: "Solo la cámara",
+    choice_weddly_title: "Cuenta de Wēddly",
     roll_film_name: "Ana & Bruno",
     chapter_shoot_a: "Escanea.",
     chapter_shoot_b: "Dispara.",

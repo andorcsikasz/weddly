@@ -26,7 +26,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { useT } from "../lib/i18n";
 import { ANALOG_PREVIEW_FILTER } from "../lib/analog";
 
-export const DEMO_STRIP = ["/demo/film-01.jpg", "/demo/film-02.jpg", "/demo/film-03.jpg"] as const;
+export const DEMO_STRIP = [
+  "/demo/hero-day.jpg",
+  "/demo/sara-andor-2.jpg",
+  "/demo/sara-andor-3.jpg",
+] as const;
 
 export function CameraPreview({
   src,

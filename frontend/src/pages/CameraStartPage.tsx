@@ -19,20 +19,67 @@ import { FILM_PRICE_TIERS, filmTier, formatEurCents } from "@shared/film_pricing
 import { ArrowRight, Check, Lock, Ticket, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { PublicShell } from "../components/PublicShell";
+import { CameraFooter, CameraFrame, CameraHeader } from "../components/CameraChrome";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { filmCodeApi, photoAlbumApi } from "../lib/endpoints";
 import { filmCodeErrorKey, normalizeFilmCode } from "../lib/film_codes";
 import { useT } from "../lib/i18n";
-import { rememberDestination } from "../lib/post_signup_destination";
+import { forgetDestination, rememberDestination } from "../lib/post_signup_destination";
 import { realNameErrorKey } from "../lib/real_names";
 import { useDocumentMeta } from "../lib/seo";
 
 const DEFAULT_CAP = 100;
 
+/** Signed out: the visitor chooses between a camera-only account and a full
+ *  Weddly account before any sign-up. The camera choice remembers this page
+ *  (tier and code included) so it comes back after sign-up; the Weddly choice
+ *  forgets it and registers like everyone else. */
+function AccountChoice({ cap, linkCode }: { cap: number; linkCode: string | null }) {
+  const { t, locale } = useT();
+  const navigate = useNavigate();
+
+  function chooseCameraOnly() {
+    const camera = `/camera/start?cap=${cap}${linkCode ? `&code=${linkCode}` : ""}`;
+    rememberDestination(camera);
+    // The path also rides in the URL so the signup page can render as the
+    // camera (and send Google/Apple sign-ups straight back here).
+    navigate(`/signup?camera_next=${encodeURIComponent(camera)}`);
+  }
+
+  function chooseWeddly() {
+    forgetDestination();
+    navigate("/signup");
+  }
+
+  return (
+    <CameraFrame lang={locale}>
+      <CameraHeader />
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 pb-16 pt-6 text-center sm:px-6 sm:pt-12">
+        <div className="flex w-full max-w-xs flex-col gap-3 self-center">
+          <button
+            type="button"
+            onClick={chooseCameraOnly}
+            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-full border border-paper-50/30 bg-paper-50/[0.06] px-7 py-3.5 text-sm font-semibold text-paper-50 backdrop-blur-sm transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-50/12 active:scale-[0.97]"
+          >
+            {t("camera.choice_camera_title")}
+          </button>
+          <button
+            type="button"
+            onClick={chooseWeddly}
+            className="inline-flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-full border border-paper-50/30 bg-paper-50/[0.06] px-7 py-3.5 text-sm font-semibold text-paper-50 backdrop-blur-sm transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-50/12 active:scale-[0.97]"
+          >
+            {t("camera.choice_weddly_title")}
+          </button>
+        </div>
+      </main>
+      <CameraFooter />
+    </CameraFrame>
+  );
+}
+
 export default function CameraStartPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   useDocumentMeta("camera.seo_title", "camera.seo_description");
   const { user, loading, refresh } = useAuth();
   const navigate = useNavigate();
@@ -51,13 +98,6 @@ export default function CameraStartPage() {
   const [applied, setApplied] = useState<{ code: string; cap: number } | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-
-  // Signed out: remember this page (with its tier and any code) across sign-up.
-  useEffect(() => {
-    if (loading || user) return;
-    rememberDestination(`/camera/start?cap=${cap}${linkCode ? `&code=${linkCode}` : ""}`);
-    navigate("/signup", { replace: true });
-  }, [loading, user, cap, linkCode, navigate]);
 
   async function applyCode(raw: string) {
     const code = normalizeFilmCode(raw);
@@ -82,7 +122,8 @@ export default function CameraStartPage() {
     if (!loading && user && user.couple_id === null && linkCode) void applyCode(linkCode);
   }, [loading, user?.id]);
 
-  if (loading || !user) return null;
+  if (loading) return null;
+  if (!user) return <AccountChoice cap={cap} linkCode={linkCode} />;
   if (user.couple_id !== null || user.user_type === "planner" || user.role === "vendor") {
     // Someone with a workspace redeems on the film page, code and all.
     return <Navigate to={linkCode ? `/app/media?code=${linkCode}` : "/app/media"} replace />;
@@ -143,13 +184,17 @@ export default function CameraStartPage() {
     "min-h-12 w-full rounded-xl border border-paper-50/15 bg-paper-50/[0.05] px-4 text-base text-paper-50 placeholder:text-paper-500 focus:border-paper-50/60 focus:outline-none";
 
   return (
-    <PublicShell flushFooter>
-      <div className="dark bg-umber-950 font-grotesk text-paper-100">
-        <div className="mx-auto max-w-lg px-4 py-12 sm:px-6 sm:py-20">
-          <h1 className="text-3xl font-semibold tracking-tight text-paper-50 sm:text-4xl">
+    <CameraFrame lang={locale}>
+      <CameraHeader />
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-12">
+        <div>
+          <h1
+            className="font-bold leading-[0.95] tracking-[-0.045em] text-paper-50"
+            style={{ fontSize: "clamp(2rem, 1rem + 5vw, 4rem)" }}
+          >
             {t("camera.start_title")}
           </h1>
-          <p className="mt-2 text-sm text-paper-400">{t("camera.start_body")}</p>
+          <p className="mt-4 text-base leading-relaxed text-paper-400">{t("camera.start_body")}</p>
 
           <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
             <div className="grid grid-cols-2 gap-3">
@@ -323,7 +368,7 @@ export default function CameraStartPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-paper-50 px-7 py-3.5 text-base font-semibold text-umber-950 transition-[transform,background-color] duration-150 hover:bg-paper-100 active:scale-[0.98] disabled:opacity-60"
+              className="flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-paper-50 px-7 py-3.5 text-base font-semibold text-umber-950 transition-[transform,background-color] duration-150 ease-out [-webkit-tap-highlight-color:transparent] hover:bg-paper-100 active:scale-[0.97] disabled:opacity-60"
             >
               {submitting ? "…" : applied ? t("camera.code_cta") : t("camera.start_pay_cta")}
               {!submitting && <ArrowRight size={18} aria-hidden="true" />}
@@ -336,7 +381,8 @@ export default function CameraStartPage() {
             )}
           </form>
         </div>
-      </div>
-    </PublicShell>
+      </main>
+      <CameraFooter />
+    </CameraFrame>
   );
 }
