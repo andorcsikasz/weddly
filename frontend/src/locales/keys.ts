@@ -6905,6 +6905,18 @@ export interface LocaleMessages {
     seats_label: string;
     /** Numbered seat count, e.g. "6 hely" / "6 seats". `{n}` is the count. */
     seats_count: string;
+    seats_usable_of_total: string;
+    size_readout_round: string;
+    size_readout: string;
+    size_readout_max: string;
+    preset_chip: string;
+    summary_tables: string;
+    summary_chairs: string;
+    summary_seated: string;
+    summary_free: string;
+    summary_disabled_note: string;
+    summary_overflow: string;
+    summary_all_fit: string;
     shape_label: string;
     shape_round: string;
     shape_long: string;

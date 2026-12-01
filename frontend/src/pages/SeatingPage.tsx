@@ -27,8 +27,11 @@ import {
   maxSeatsForTable,
   obstacleDefaultDims,
   previewHalfDims,
+  seatingChairTotals,
+  type SeatingChairTotals,
   seatingProgress,
 } from "@shared/seating";
+import { intlLocale } from "../lib/format";
 import {
   Baby,
   Briefcase,
@@ -504,11 +507,9 @@ export default function SeatingPage() {
     () => guests.filter((g) => seatedIds.has(g.id) && g.rsvp_status === "no").length,
     [guests, seatedIds],
   );
-  // Capacity line: usable chairs across all tables vs guests who said yes.
-  const totalChairs = useMemo(
-    () => tables.reduce((sum, tb) => sum + tb.seats - (tb.disabled_seats?.length ?? 0), 0),
-    [tables],
-  );
+  // Room-wide chair counts for the summary panel. Recomputed from the live
+  // tables and assignments, so every number moves the moment a chair does.
+  const chairTotals = useMemo(() => seatingChairTotals(tables, assignments), [tables, assignments]);
   const confirmedGuests = useMemo(
     () => guests.filter((g) => g.rsvp_status === "yes").length,
     [guests],
@@ -2294,24 +2295,12 @@ export default function SeatingPage() {
                         )
                       : t("seating.drag_help")}
                 </p>
-                <SeatPanelProgress
-                  progress={seatingProgress(eligibleGuestCount, eligibleSeatedCount)}
+                <SeatingSummaryPanel
+                  totals={chairTotals}
+                  guestProgress={seatingProgress(eligibleGuestCount, eligibleSeatedCount)}
+                  confirmedGuests={confirmedGuests}
                   t={t}
                 />
-                {/* Capacity line: enough chairs for everyone who said yes? */}
-                {totalChairs > 0 && (
-                  <p
-                    className={`mb-1.5 text-[11px] tabular-nums ${
-                      totalChairs < confirmedGuests
-                        ? "font-medium text-blush-700 dark:text-blush-300"
-                        : "text-ink-500 dark:text-umber-300"
-                    }`}
-                  >
-                    {t("seating.capacity_line")
-                      .replace("{chairs}", String(totalChairs))
-                      .replace("{confirmed}", String(confirmedGuests))}
-                  </p>
-                )}
                 {declinedSeatedCount > 0 && (
                   <p className="mb-1.5 rounded-md bg-blush-50 px-2 py-1 text-[11px] text-blush-700 dark:bg-blush-400/15 dark:text-blush-300">
                     {t("seating.declined_seated_warning").replace(
@@ -2616,51 +2605,136 @@ export default function SeatingPage() {
   );
 }
 
-// Seating progress, folded into the unassigned ("Nincs helye") panel so it
-// doesn't need its own row above the canvas — the panel's count badge already
-// carries the remaining number. A slim track + a compact "{seated} / {total}"
-// caption. Computed from the pure `seatingProgress` helper so the numbers stay
-// honest and unit-testable.
-function SeatPanelProgress({
-  progress,
+// Eases a displayed integer toward `value` so a number that changes (a chair
+// added, a guest seated) counts to its new value instead of snapping. Reduced-
+// motion users get the snap, and the value is always the real one at rest.
+function useCountUp(value: number, duration = 280): number {
+  const [shown, setShown] = useState(value);
+  const shownRef = useRef(value);
+  useEffect(() => {
+    const from = shownRef.current;
+    if (from === value) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      shownRef.current = value;
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - p) ** 3;
+      const next = Math.round(from + (value - from) * eased);
+      shownRef.current = next;
+      setShown(next);
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+  return shown;
+}
+
+function SummaryStat({ label, value, note }: { label: string; value: number; note?: string }) {
+  const shown = useCountUp(value);
+  return (
+    <div className="min-w-0 rounded-lg bg-paper-100 px-2 py-1.5 dark:bg-umber-800">
+      <p className="truncate text-[10px] font-medium uppercase tracking-wider text-ink-500 dark:text-umber-300">
+        {label}
+      </p>
+      <p className="text-base font-semibold leading-tight tabular-nums text-ink-900 dark:text-paper-50">
+        {shown}
+      </p>
+      {note ? (
+        <p className="truncate text-[10px] tabular-nums text-ink-500 dark:text-umber-300">{note}</p>
+      ) : null}
+    </div>
+  );
+}
+
+// The room at a glance, folded into the unassigned ("Nincs helye") panel: the
+// chair totals the couple plans against, the guest progress, and a single
+// line that says whether the confirmed guests fit. Every figure is derived from
+// the live tables and assignments, so it moves with each chair.
+function SeatingSummaryPanel({
+  totals,
+  guestProgress,
+  confirmedGuests,
   t,
 }: {
-  progress: ReturnType<typeof seatingProgress>;
+  totals: SeatingChairTotals;
+  guestProgress: ReturnType<typeof seatingProgress>;
+  confirmedGuests: number;
   t: ReturnType<typeof useT>["t"];
 }) {
-  // Nothing to seat yet — skip entirely so an empty workspace doesn't show a
-  // confusing "0 / 0".
-  if (progress.total === 0) return null;
+  // Nothing in the room and nobody to seat: say nothing rather than "0 / 0".
+  if (totals.tableCount === 0 && guestProgress.total === 0) return null;
+  const overflow = Math.max(0, confirmedGuests - totals.chairsUsable);
+  const pct = guestProgress.pct;
   return (
-    <div className="mb-2.5">
-      <div
-        className="h-1.5 overflow-hidden rounded-full bg-paper-200 dark:bg-umber-800"
-        role="progressbar"
-        aria-valuenow={progress.pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={t("seating.progress_label")
-          .replace("{seated}", String(progress.seated))
-          .replace("{total}", String(progress.total))}
-      >
-        <div
-          className="h-full rounded-full bg-green-500 transition-[width] duration-500 ease-out dark:bg-green-400"
-          style={{ width: `${Math.max(progress.pct, progress.seated > 0 ? 4 : 0)}%` }}
+    <div className="mb-2.5 space-y-2">
+      <div className="grid grid-cols-4 gap-1">
+        <SummaryStat label={t("seating.summary_tables")} value={totals.tableCount} />
+        <SummaryStat
+          label={t("seating.summary_chairs")}
+          value={totals.chairsUsable}
+          note={
+            totals.chairsDisabled > 0
+              ? t("seating.summary_disabled_note").replace("{n}", String(totals.chairsDisabled))
+              : undefined
+          }
         />
+        <SummaryStat label={t("seating.summary_seated")} value={totals.occupied} />
+        <SummaryStat label={t("seating.summary_free")} value={totals.freeChairs} />
       </div>
-      <p
-        className={`mt-1.5 text-[11px] tabular-nums ${
-          progress.complete
-            ? "text-sage-600 dark:text-sage-300"
-            : "text-ink-500 dark:text-umber-300"
-        }`}
-      >
-        {progress.complete
-          ? t("seating.progress_done")
-          : t("seating.progress_label")
-              .replace("{seated}", String(progress.seated))
-              .replace("{total}", String(progress.total))}
-      </p>
+      {guestProgress.total > 0 ? (
+        <div>
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-paper-200 dark:bg-umber-800"
+            role="progressbar"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={t("seating.progress_label")
+              .replace("{seated}", String(guestProgress.seated))
+              .replace("{total}", String(guestProgress.total))}
+          >
+            <div
+              className="h-full rounded-full bg-green-500 transition-[width] duration-500 ease-out dark:bg-green-400"
+              style={{ width: `${Math.max(pct, guestProgress.seated > 0 ? 4 : 0)}%` }}
+            />
+          </div>
+          <p
+            className={`mt-1.5 text-[11px] tabular-nums ${
+              guestProgress.complete
+                ? "text-sage-600 dark:text-sage-300"
+                : "text-ink-500 dark:text-umber-300"
+            }`}
+          >
+            {guestProgress.complete
+              ? t("seating.progress_done")
+              : t("seating.progress_label")
+                  .replace("{seated}", String(guestProgress.seated))
+                  .replace("{total}", String(guestProgress.total))}
+          </p>
+        </div>
+      ) : null}
+      {confirmedGuests > 0 ? (
+        overflow > 0 ? (
+          <p className="rounded-md bg-blush-50 px-2 py-1 text-[11px] font-medium text-blush-700 tabular-nums dark:bg-blush-400/15 dark:text-blush-300">
+            {t("seating.summary_overflow").replace("{n}", String(overflow))}
+          </p>
+        ) : (
+          <p className="text-[11px] text-sage-700 tabular-nums dark:text-sage-300">
+            {t("seating.summary_all_fit")
+              .replace("{chairs}", String(totals.chairsUsable))
+              .replace("{confirmed}", String(confirmedGuests))}
+          </p>
+        )
+      ) : null}
     </div>
   );
 }
@@ -2850,6 +2924,7 @@ function TableEditor({
   onAcceptFit?: (nextSeats: number) => void;
   t: ReturnType<typeof useT>["t"];
 }) {
+  const { locale } = useT();
   if (!table) {
     return (
       <div className="card text-sm text-ink-500 dark:text-umber-300">
@@ -2869,6 +2944,27 @@ function TableEditor({
     MAX_TABLE_SEATS,
     maxSeatsForTable(table.shape, table.width_mm, table.length_mm),
   );
+  // Crossed-out chairs are not seats anyone can sit in, so the subtitle counts
+  // usable ones when any are out.
+  const crossedOut = table.disabled_seats?.length ?? 0;
+  const seatsLabel =
+    crossedOut > 0
+      ? t("seating.seats_usable_of_total")
+          .replace("{usable}", String(table.seats - crossedOut))
+          .replace("{total}", String(table.seats))
+      : t("seating.seats_count").replace("{n}", String(table.seats));
+  // Table size in metres, formatted for the couple's locale ("2,40 × 1,20 m").
+  const metres = (mm: number) =>
+    new Intl.NumberFormat(intlLocale(locale), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(mm / 1000);
+  const sizeReadout =
+    table.shape === "round"
+      ? t("seating.size_readout_round").replace("{d}", metres(table.width_mm))
+      : t("seating.size_readout")
+          .replace("{a}", metres(table.length_mm))
+          .replace("{b}", metres(table.width_mm));
   // Recomputed live so a stepper change or another resize keeps the prompt
   // honest (it hides itself the moment no extra chairs fit).
   const fitExtra = showFitPrompt ? seatCap - table.seats : 0;
@@ -2881,10 +2977,7 @@ function TableEditor({
       <EditableHeading
         value={table.label}
         onCommit={(label) => onPatch({ label })}
-        subtitle={`${t(`seating.shape_${table.shape}`)} · ${t("seating.seats_count").replace(
-          "{n}",
-          String(table.seats),
-        )}`}
+        subtitle={`${t(`seating.shape_${table.shape}`)} · ${seatsLabel}`}
         editAriaLabel={t("seating.table_label_prompt")}
         placeholder={t("seating.table_name_placeholder")}
       />
@@ -3034,6 +3127,14 @@ function TableEditor({
             />
           )}
         </div>
+        {/* What the table measures right now, and the most chairs it can take.
+            Moves with every resize, so the metres and the seat ceiling always
+            agree with what is on the canvas. */}
+        <p className="mt-1.5 text-[11px] tabular-nums text-ink-600 dark:text-umber-200">
+          {sizeReadout}
+          <span className="text-ink-400 dark:text-umber-400"> · </span>
+          {t("seating.size_readout_max").replace("{max}", String(seatCap))}
+        </p>
         {/* One-tap catalogue sizes for the current shape. Each chip shows
             the size and how many chairs it fits, teaching the size-seats
             relationship where the decision happens. */}
@@ -3069,7 +3170,7 @@ function TableEditor({
                     : "border-paper-300 bg-paper-50 text-ink-600 hover:border-ink-400 dark:border-umber-700 dark:bg-umber-800 dark:text-umber-200 dark:hover:border-umber-500"
                 }`}
               >
-                {label} cm · {cap}
+                {t("seating.preset_chip").replace("{size}", label).replace("{n}", String(cap))}
               </button>
             );
           })}

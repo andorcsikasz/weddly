@@ -185,6 +185,51 @@ export function seatingProgress(totalGuests: number, seatedCount: number): Seati
   return { seated, total, remaining, pct, complete: total > 0 && remaining === 0 };
 }
 
+/** Room-wide chair arithmetic for the summary panel. `chairsTotal` counts every
+ *  seat on every table; `chairsUsable` drops the ones the couple crossed out;
+ *  `occupied` counts guests sitting on a usable chair; `freeChairs` is what is
+ *  left to fill. Assignments on a missing table or a crossed-out chair are
+ *  ignored, so a stale row can never inflate the occupied count. */
+export interface SeatingChairTotals {
+  tableCount: number;
+  chairsTotal: number;
+  chairsDisabled: number;
+  chairsUsable: number;
+  occupied: number;
+  freeChairs: number;
+}
+
+export function seatingChairTotals(
+  tables: readonly { id: number; seats: number; disabled_seats?: readonly number[] }[],
+  assignments: readonly { table_id: number; seat_index: number }[],
+): SeatingChairTotals {
+  const usableByTable = new Map<number, Set<number>>();
+  let chairsTotal = 0;
+  let chairsDisabled = 0;
+  for (const tb of tables) {
+    const seats = Math.max(0, Math.floor(tb.seats));
+    const disabled = new Set((tb.disabled_seats ?? []).filter((i) => i >= 0 && i < seats));
+    const usable = new Set<number>();
+    for (let i = 0; i < seats; i++) if (!disabled.has(i)) usable.add(i);
+    usableByTable.set(tb.id, usable);
+    chairsTotal += seats;
+    chairsDisabled += disabled.size;
+  }
+  let occupied = 0;
+  for (const a of assignments) {
+    if (usableByTable.get(a.table_id)?.has(a.seat_index)) occupied += 1;
+  }
+  const chairsUsable = chairsTotal - chairsDisabled;
+  return {
+    tableCount: tables.length,
+    chairsTotal,
+    chairsDisabled,
+    chairsUsable,
+    occupied,
+    freeChairs: Math.max(0, chairsUsable - occupied),
+  };
+}
+
 /** True when a table label is still an auto-generated default like "Table 4"
  *  / "Asztal 7" — i.e. "<defaultPrefix> <number>". Drives the gentle
  *  "name this table" nudge in the editor so generic tables get meaningful
