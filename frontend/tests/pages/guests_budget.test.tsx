@@ -391,6 +391,8 @@ function installDefaultEndpoints(
   onGet((u) => u.startsWith("/api/couples/current"), { couple });
   onGet((u) => u.startsWith("/api/guests/dietary-summary"), { meals: {}, dietary: {} });
   onGet((u) => u.startsWith("/api/guests"), { guests, total: guests.length });
+  // The guests page embeds the wedding party section, which reads this list.
+  onGet((u) => u.startsWith("/api/wedding-party"), { members: [] });
   onGet((u) => u.startsWith("/api/households"), { households });
   onGet((u) => u.startsWith("/api/budget/documents"), { documents: [] });
   onGet((u) => u.startsWith("/api/budget/lines"), { lines });
@@ -635,24 +637,29 @@ describe("<GuestsPage>", () => {
     expect(printCall?.url).toContain("guest_ids=10");
   });
 
-  it("renders the Download template button and a Meals dialog trigger once guests exist", async () => {
+  it("keeps the CSV template inside the Import menu once guests exist", async () => {
     installDefaultEndpoints({
       households: [makeHousehold({ id: 1, label: "Smith", member_ids: [10] })],
       guests: [makeGuest({ id: 10, full_name: "Alice", household_id: 1 })],
     });
     renderGuests();
     await waitFor(() => expect(screen.getByText("Alice")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /^template$/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^meals$/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^import$/i }));
+    expect(screen.getByRole("menuitem", { name: /^template$/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /import csv/i })).toBeInTheDocument();
   });
 
-  it("opens the Meals dialog when the Meals button is clicked", async () => {
+  it("opens the Meals dialog from the check-in panel", async () => {
     installDefaultEndpoints({
-      households: [makeHousehold({ id: 1, label: "Smith", member_ids: [10] })],
+      // Meals only reads as a to-do while no household collects a meal choice.
+      households: [
+        makeHousehold({ id: 1, label: "Smith", member_ids: [10], rsvp_collects_meal: false }),
+      ],
       guests: [makeGuest({ id: 10, full_name: "Alice", household_id: 1 })],
     });
     renderGuests();
     await waitFor(() => expect(screen.getByText("Alice")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /show check-in details/i }));
     fireEvent.click(screen.getByRole("button", { name: /^meals$/i }));
     await flush();
     // The meals dialog renders the meals_title heading.
