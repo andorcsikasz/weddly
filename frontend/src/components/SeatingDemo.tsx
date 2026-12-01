@@ -14,7 +14,15 @@
  * The frame stays light in dark mode, like a screenshot of the app would.
  */
 import { X } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useT } from "../lib/i18n";
 
 /** Frame units → container width. 480 units = 100cqw. */
@@ -514,28 +522,10 @@ export function SeatingDemo({ className }: { className?: string }) {
           const isSel = selected === tb.id;
           const filled = row.filter(Boolean).length;
           return (
-            <div key={tb.id} className={tb.id === "t6" ? "seating-pop" : undefined}>
-              {/* Seats */}
-              {row.map((g, i) => {
-                const p = seatPos(tb.id, i);
-                return (
-                  <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: seats are positional
-                    key={i}
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-colors duration-300 ${
-                      g ? "bg-umber-700" : "bg-umber-300/70"
-                    } ${isSel && target === i ? "ring-2 ring-umber-900 ring-offset-1" : ""}`}
-                    style={{
-                      ...at(p),
-                      width: u(8),
-                      height: u(6),
-                      borderRadius: u(1.5),
-                      rotate: `${(SEAT_DEGS[i] ?? 0) + 90}deg`,
-                    }}
-                  />
-                );
-              })}
+            <Fragment key={tb.id}>
+              {/* The pulse is a sibling of the table wrapper, not a child. The
+                wrapper's seating-pop scale overshoots, and a child inherits that
+                scale, so a ring nested inside it was rescaled twice and wobbled. */}
               {pulse?.id === tb.id && (
                 <span
                   key={pulse.n}
@@ -544,46 +534,69 @@ export function SeatingDemo({ className }: { className?: string }) {
                   style={{ ...at(tb), width: u(64), height: u(64) }}
                 />
               )}
-              {conflict && (
-                <span
-                  aria-hidden="true"
-                  className="seating-pop pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-amber-500"
-                  style={{ ...at(tb), width: u(66), height: u(66) }}
-                />
-              )}
-              <button
-                type="button"
-                onClick={() => onTable(tb.id)}
-                aria-label={`${label(tb)} · ${filled}/6`}
-                aria-expanded={isSel}
-                className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border bg-paper-50 text-center font-semibold leading-tight text-umber-600 transition-[box-shadow,transform] duration-200 ${
-                  isSel ? "scale-110 border-umber-900 shadow-lg" : "border-ink-700"
-                } ${live ? "cursor-pointer hover:scale-105" : ""}`}
-                style={{
-                  ...at(tb),
-                  width: u(TABLE_D),
-                  height: u(TABLE_D),
-                  fontSize: fs(7.5, 6),
-                  padding: u(3),
-                }}
-              >
-                {label(tb)}
-              </button>
-              {conflict && (
-                <span
-                  title={t("landing.seating_demo_conflict")}
-                  className="seating-pop absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-500 font-bold text-white"
+              <div className={tb.id === "t6" ? "seating-pop" : undefined}>
+                {/* Seats */}
+                {row.map((g, i) => {
+                  const p = seatPos(tb.id, i);
+                  return (
+                    <span
+                      // biome-ignore lint/suspicious/noArrayIndexKey: seats are positional
+                      key={i}
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 transition-colors duration-300 ${
+                        g ? "bg-umber-700" : "bg-umber-300/70"
+                      } ${isSel && target === i ? "ring-2 ring-umber-900 ring-offset-1" : ""}`}
+                      style={{
+                        ...at(p),
+                        width: u(8),
+                        height: u(6),
+                        borderRadius: u(1.5),
+                        rotate: `${(SEAT_DEGS[i] ?? 0) + 90}deg`,
+                      }}
+                    />
+                  );
+                })}
+                {conflict && (
+                  <span
+                    aria-hidden="true"
+                    className="seating-pop pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-amber-500"
+                    style={{ ...at(tb), width: u(66), height: u(66) }}
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => onTable(tb.id)}
+                  aria-label={`${label(tb)} · ${filled}/6`}
+                  aria-expanded={isSel}
+                  className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border bg-paper-50 text-center font-semibold leading-tight text-umber-600 transition-[box-shadow,transform] duration-200 ${
+                    isSel ? "scale-110 border-umber-900 shadow-lg" : "border-ink-700"
+                  } ${live ? "cursor-pointer hover:scale-105" : ""}`}
                   style={{
-                    ...at({ x: tb.x + 24, y: tb.y - 24 }),
-                    width: u(16),
-                    height: u(16),
-                    fontSize: fs(10, 8),
+                    ...at(tb),
+                    width: u(TABLE_D),
+                    height: u(TABLE_D),
+                    fontSize: fs(7.5, 6),
+                    padding: u(3),
                   }}
                 >
-                  !
-                </span>
-              )}
-            </div>
+                  {label(tb)}
+                </button>
+                {conflict && (
+                  <span
+                    title={t("landing.seating_demo_conflict")}
+                    className="seating-pop absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-500 font-bold text-white"
+                    style={{
+                      ...at({ x: tb.x + 24, y: tb.y - 24 }),
+                      width: u(16),
+                      height: u(16),
+                      fontSize: fs(10, 8),
+                    }}
+                  >
+                    !
+                  </span>
+                )}
+              </div>
+            </Fragment>
           );
         })}
 
