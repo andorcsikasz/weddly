@@ -77,7 +77,7 @@ import {
 import { useT } from "../lib/i18n";
 import { useDocumentMeta } from "../lib/seo";
 import { publish, subscribe } from "../lib/sync";
-import { computeSymmetricLayout, tableFootprintMm } from "./seating/layout";
+import { aisleConflict, computeSymmetricLayout } from "./seating/layout";
 import {
   type RoomSizeDraft,
   RoomSizeStep,
@@ -524,26 +524,19 @@ export default function SeatingPage() {
     () => guests.filter((g) => seatedIds.has(g.id) && g.rsvp_status !== "no").length,
     [guests, seatedIds],
   );
-  // Advisory aisle check: pairs of tables whose chair-back envelopes leave
-  // less than MIN_AISLE_MM (80 cm) of walking space between them. Purely
-  // informational — placement stays unconstrained; the canvas shows a soft
-  // halo + count chip that the user can dismiss.
+  // Advisory aisle check: a pair is flagged when the CHAIRS facing each other
+  // leave less than MIN_AISLE_MM (80 cm) between them. Tables pushed edge to
+  // edge with no chair on the touching sides are one united table, not a
+  // narrow aisle, so they stay unflagged. Purely informational: placement is
+  // unconstrained and the canvas shows a soft halo + count chip to dismiss.
   const aisleWarnIds = useMemo(() => {
     const out = new Set<number>();
-    const boxes = tables.map((tb) => ({
-      id: tb.id,
-      x: tb.x_mm,
-      y: tb.y_mm,
-      ...tableFootprintMm(tb),
-    }));
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i];
-        const b = boxes[j];
+    for (let i = 0; i < tables.length; i++) {
+      for (let j = i + 1; j < tables.length; j++) {
+        const a = tables[i];
+        const b = tables[j];
         if (!a || !b) continue;
-        const xGap = Math.abs(a.x - b.x) - (a.w + b.w) / 2;
-        const yGap = Math.abs(a.y - b.y) - (a.h + b.h) / 2;
-        if (Math.max(xGap, yGap) < MIN_AISLE_MM) {
+        if (aisleConflict(a, b)) {
           out.add(a.id);
           out.add(b.id);
         }

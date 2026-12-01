@@ -350,3 +350,104 @@ export function computeSymmetricLayout(input: SymmetricLayoutInput): SymmetricLa
   meta.crowded = aisleX < MIN_AISLE_MM || aisleY < MIN_AISLE_MM;
   return { positions, meta };
 }
+
+/** Axis-aligned world rectangle of a table, in mm. */
+export interface WorldRect {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/** The two rectangles the aisle check compares for one table:
+ *  - `body`: the table itself, no chairs.
+ *  - `seated`: the table plus chair backs, but ONLY on the sides that have a
+ *    usable chair. A side with no chair does not push anyone away, so it does
+ *    not count toward a walking gap. */
+export function tableRects(tb: SeatingTable): { body: WorldRect; seated: WorldRect } {
+  const isRound = tb.shape === "round";
+  const isSquare = tb.shape === "square";
+  const rx = isRound
+    ? tb.width_mm / 2
+    : isSquare
+      ? Math.max(tb.width_mm, tb.length_mm) / 2
+      : tb.length_mm / 2;
+  const ry = isRound
+    ? tb.width_mm / 2
+    : isSquare
+      ? Math.max(tb.width_mm, tb.length_mm) / 2
+      : tb.width_mm / 2;
+
+  const disabled = new Set(tb.disabled_seats ?? []);
+  const offsets = chairOffsets(tb.shape, tb.seats, rx, ry);
+  let extL = rx;
+  let extR = rx;
+  let extT = ry;
+  let extB = ry;
+  for (let i = 0; i < offsets.length; i++) {
+    if (disabled.has(i)) continue;
+    const c = offsets[i];
+    if (!c) continue;
+    if (isRound) {
+      if (c.dx < -1) extL = Math.max(extL, -c.dx + CHAIR_BACK_DEPTH_MM);
+      if (c.dx > 1) extR = Math.max(extR, c.dx + CHAIR_BACK_DEPTH_MM);
+      if (c.dy < -1) extT = Math.max(extT, -c.dy + CHAIR_BACK_DEPTH_MM);
+      if (c.dy > 1) extB = Math.max(extB, c.dy + CHAIR_BACK_DEPTH_MM);
+    } else {
+      if (Math.abs(c.dy + ry) < 1) extT = ry + CHAIR_BACK_DEPTH_MM;
+      else if (Math.abs(c.dy - ry) < 1) extB = ry + CHAIR_BACK_DEPTH_MM;
+      if (Math.abs(c.dx + rx) < 1) extL = rx + CHAIR_BACK_DEPTH_MM;
+      else if (Math.abs(c.dx - rx) < 1) extR = rx + CHAIR_BACK_DEPTH_MM;
+    }
+  }
+
+  const rot = ((tb.rotation_deg ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
+  // Rotate a table-local rectangle about the table centre and take the
+  // world-axis bounds of its four corners.
+  const toWorld = (l: number, r: number, t: number, b: number): WorldRect => {
+    const local: [number, number][] = [
+      [-l, -t],
+      [r, -t],
+      [r, b],
+      [-l, b],
+    ];
+    const world = local.map(([x, y]): [number, number] => [
+      tb.x_mm + x * cos - y * sin,
+      tb.y_mm + x * sin + y * cos,
+    ]);
+    const xs = world.map((p) => p[0]);
+    const ys = world.map((p) => p[1]);
+    return {
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    };
+  };
+  return {
+    body: toWorld(rx, rx, ry, ry),
+    seated: toWorld(extL, extR, extT, extB),
+  };
+}
+
+/** Clear walking gap between two world rectangles: the larger of the two
+ *  axis separations. Negative when they overlap on both axes. */
+export function rectGap(a: WorldRect, b: WorldRect): number {
+  const xGap = Math.max(b.minX - a.maxX, a.minX - b.maxX);
+  const yGap = Math.max(b.minY - a.maxY, a.minY - b.maxY);
+  return Math.max(xGap, yGap);
+}
+
+/** True when two tables are closer than MIN_AISLE_MM BECAUSE OF CHAIRS: their
+ *  seated rectangles leave less than 80 cm of walking space, and the chairs
+ *  are what shrink the gap. Two tables pushed edge to edge with no chair on
+ *  the facing sides are one united table, and are not flagged. */
+export function aisleConflict(a: SeatingTable, b: SeatingTable): boolean {
+  const ra = tableRects(a);
+  const rb = tableRects(b);
+  const seatedGap = rectGap(ra.seated, rb.seated);
+  const bodyGap = rectGap(ra.body, rb.body);
+  return seatedGap < MIN_AISLE_MM && seatedGap < bodyGap - 1;
+}

@@ -21,6 +21,7 @@ import { Baby, Locate, Maximize2, Minus, Plus, RotateCw, X, ZoomIn, ZoomOut } fr
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../lib/i18n";
+import { intlLocale } from "../../lib/format";
 
 // Default room: 12m × 9m. Wide enough for a 200-person wedding without feeling
 // cramped; the SVG scales to its container so absolute pixels don't matter.
@@ -1831,6 +1832,9 @@ function TableShape({
 }: TableShapeProps) {
   const [dragOverSeat, setDragOverSeat] = useState<number | null>(null);
   const [dragOverTable, setDragOverTable] = useState(false);
+  // The table's own `t` prop is narrowed to the labels the canvas already
+  // uses; the second line needs the full dictionary, so it takes the hook.
+  const { t: tFull, locale } = useT();
   // Chair whose guest name is shown the moment the pointer enters it. The
   // native <title> tooltip waits ~1s, which reads as "nothing happens".
   const [hoverSeat, setHoverSeat] = useState<number | null>(null);
@@ -2360,6 +2364,41 @@ function TableShape({
                     );
                   })}
             </text>
+            {/* Second line: usable chairs and the footprint in metres. Sits
+                under the label's last line, scaled with the table, so the
+                numbers move with every resize and read on the floor plan
+                itself rather than only in the side panel. */}
+            {(() => {
+              const usable = table.seats - (table.disabled_seats?.length ?? 0);
+              const seatsText = tFull("seating.seats_usable_of_total")
+                .replace("{usable}", String(usable))
+                .replace("{total}", String(table.seats));
+              const metres = (mm: number) =>
+                new Intl.NumberFormat(intlLocale(locale), {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }).format(mm / 1000);
+              const sizeText =
+                table.shape === "round"
+                  ? tFull("seating.size_readout_round").replace("{d}", metres(table.width_mm))
+                  : tFull("seating.size_readout")
+                      .replace("{a}", metres(table.length_mm))
+                      .replace("{b}", metres(table.width_mm));
+              const metaSize = labelSize * 0.42;
+              const bottomY = baseY + labelSize * 0.55 * (lines.length - 1);
+              return (
+                <text
+                  x={0}
+                  y={bottomY + labelSize * 0.95}
+                  textAnchor="middle"
+                  fontSize={metaSize}
+                  fontWeight={500}
+                  className={`font-grotesk tabular-nums ${isSelected ? "fill-paper-50 dark:fill-ink-900" : "fill-ink-500 dark:fill-umber-300"}`}
+                >
+                  {`${seatsText} · ${sizeText}`}
+                </text>
+              );
+            })()}
           </g>
         );
       })()}
