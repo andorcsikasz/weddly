@@ -1,6 +1,37 @@
 import type { LocaleMessages } from "./keys";
 
 const hu: LocaleMessages = {
+  agents: {
+    nav: "Asszisztens",
+    title: "A te asszisztensed",
+    intro:
+      "Kérdezz az esküvődről egyszerűen: ki a tanú, mennyibe kerül egy szolgáltató, mennyi maradt a költségvetésben. A válaszok a saját Weddly-adataidon alapulnak.",
+    key_title: "Anthropic-kulcs összekötése",
+    key_body:
+      "Az asszisztens a saját Anthropic-fiókodon fut, így a használatot közvetlenül az Anthropicnak fizeted. A kulcs titkosítva tárolódik, és nem jelenik meg újra.",
+    key_placeholder: "sk-ant-…",
+    key_save: "Kulcs mentése",
+    key_remove: "Kulcs törlése",
+    key_remove_confirm:
+      "Törlöd az API-kulcsot? Az asszisztens addig nem válaszol, amíg újra meg nem adod.",
+    key_saved_hint: "A kulcs vége: {hint}",
+    start: "Beszélgetés indítása",
+    empty: "Tedd fel az első kérdésed lent.",
+    suggestion_witness: "Ki a tanúm?",
+    suggestion_cake: "Mennyibe kerül a torta?",
+    suggestion_budget: "Mennyi maradt a költségvetésben?",
+    input_placeholder: "Kérdezz az esküvődről…",
+    send: "Küldés",
+    thinking: "Gondolkodom…",
+    clear: "Beszélgetés törlése",
+    clear_confirm: "Törlöd ezt a beszélgetést? A kulcsod és az asszisztens beállításai maradnak.",
+    checked_data: "Az esküvői adataid alapján",
+    you: "Te",
+    agent: "Asszisztens",
+    error_key_missing: "Előbb add meg az Anthropic-kulcsot.",
+    error_key_rejected: "Az Anthropic nem fogadta el ezt a kulcsot. Ellenőrizd, és mentsd újra.",
+    error_generic: "Az asszisztens most nem tudott válaszolni. Próbáld újra.",
+  },
   common: {
     save: "Mentés",
     saving: "Mentés…",

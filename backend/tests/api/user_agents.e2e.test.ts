@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import "../setup";
 import { db } from "../../src/db";
+import { executeAgentTool } from "../../src/domain/user_agents";
 import { bootstrapCouple, req, wipeAll } from "../helpers";
 
-// Bring-your-own-agent: a user's own Anthropic key, their agents, and the run
-// loop. Runs with AGENT_FAKE=1 (tests/setup.ts), so the scripted model calls
-// list_guests and answers from the result. What is under test is everything
-// around the model: key storage, couple scoping, ownership, and the audit trail.
+// Bring-your-own-agent: a user's own Anthropic key, their agents, and each agent's
+// chat thread. Runs with AGENT_FAKE=1 (tests/setup.ts): the scripted model picks a
+// tool from the question's keywords and quotes the tool's result, so an answer
+// that names the couple's witness or cake price proves the reply was read from
+// their rows. What is under test is everything around the model: key storage,
+// couple scoping, ownership, the thread, and the search that the tools run.
 
 const VALID_KEY = "sk-ant-api03-TESTKEY1234567890abcd";
 
@@ -26,12 +29,32 @@ function addGuest(coupleId: number, name: string, rsvp = "pending"): void {
   ).run(coupleId, name, rsvp, `T${coupleId}${name.length}${now}`, now, now);
 }
 
-function guestCount(coupleId: number): number {
-  return (
-    db.prepare("SELECT COUNT(*) AS n FROM guests WHERE couple_id = ?").get(coupleId) as {
-      n: number;
-    }
-  ).n;
+function addWitness(coupleId: number, name: string): void {
+  const now = Date.now();
+  db.prepare(
+    "INSERT INTO wedding_party_members (couple_id, name, role, role_label, status, created_at, updated_at) VALUES (?, ?, 'bride_witness', 'Tanú', 'said_yes', ?, ?)",
+  ).run(coupleId, name, now, now);
+}
+
+function addCake(coupleId: number, name: string, priceHuf: number): void {
+  const now = Date.now();
+  db.prepare(
+    "INSERT INTO couple_suppliers (id, couple_id, name, category, price_huf, paid, created_at, updated_at) VALUES (?, ?, ?, 'cake_dessert', ?, 0, ?, ?)",
+  ).run(
+    `sup_${coupleId}_${now}_${Math.random().toString(36).slice(2, 8)}`,
+    coupleId,
+    name,
+    priceHuf,
+    now,
+    now,
+  );
+}
+
+interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  toolsUsed: string[];
 }
 
 describe("user agents: API key", () => {
@@ -47,9 +70,7 @@ describe("user agents: API key", () => {
       "GET",
       "/api/agents/key",
       undefined,
-      {
-        token: a.token,
-      },
+      { token: a.token },
     );
     expect(r.status).toBe(200);
     expect(r.data).toEqual({ configured: false, hint: null });
@@ -149,7 +170,7 @@ describe("user agents: CRUD and ownership", () => {
     expect(r.status).toBe(400);
   });
 
-  test("another user cannot see, edit, run or delete the agent", async () => {
+  test("another user cannot see, edit, chat with or delete the agent", async () => {
     const list = await req<{ agents: { id: number }[] }>("GET", "/api/agents", undefined, {
       token: b.token,
     });
@@ -162,21 +183,27 @@ describe("user agents: CRUD and ownership", () => {
       { token: b.token },
     );
     expect(patch.status).toBe(404);
-    const runs = await req("GET", `/api/agents/${agentId}/runs`, undefined, { token: b.token });
-    expect(runs.status).toBe(404);
-    const run = await req(
+    const thread = await req("GET", `/api/agents/${agentId}/messages`, undefined, {
+      token: b.token,
+    });
+    expect(thread.status).toBe(404);
+    const send = await req(
       "POST",
-      `/api/agents/${agentId}/run`,
-      { prompt: "hi" },
+      `/api/agents/${agentId}/messages`,
+      { text: "hi" },
       { token: b.token },
     );
-    expect(run.status).toBe(404);
+    expect(send.status).toBe(404);
+    const clear = await req("DELETE", `/api/agents/${agentId}/messages`, undefined, {
+      token: b.token,
+    });
+    expect(clear.status).toBe(404);
     const del = await req("DELETE", `/api/agents/${agentId}`, undefined, { token: b.token });
     expect(del.status).toBe(404);
   });
 });
 
-describe("user agents: running", () => {
+describe("user agents: chat", () => {
   let a: { token: string; coupleId: number };
   let b: { token: string; coupleId: number };
   let agentA = 0;
@@ -184,80 +211,170 @@ describe("user agents: running", () => {
 
   beforeAll(async () => {
     wipeAll();
-    a = await user("agent-run-a@weddly.test");
-    b = await user("agent-run-b@weddly.test");
+    a = await user("agent-chat-a@weddly.test");
+    b = await user("agent-chat-b@weddly.test");
     addGuest(a.coupleId, "Anna Kovacs", "yes");
     addGuest(a.coupleId, "Bence Nagy");
+    addWitness(a.coupleId, "Vera Horvath");
+    addCake(a.coupleId, "Édes Torta Műhely", 350000);
     agentA = (
-      await req<{ id: number }>("POST", "/api/agents", { name: "Guest helper" }, { token: a.token })
+      await req<{ id: number }>(
+        "POST",
+        "/api/agents",
+        { name: "Wedding helper" },
+        { token: a.token },
+      )
     ).data.id;
     agentB = (
       await req<{ id: number }>("POST", "/api/agents", { name: "Other helper" }, { token: b.token })
     ).data.id;
   });
 
-  test("a run without a saved key is refused with a clear code", async () => {
+  test("a message without a saved key is refused and nothing is stored", async () => {
     const r = await req(
       "POST",
-      `/api/agents/${agentA}/run`,
-      { prompt: "How many guests?" },
+      `/api/agents/${agentA}/messages`,
+      { text: "Who is my witness?" },
       { token: a.token },
     );
     expect(r.status).toBe(409);
     expect(codeOf(r.data)).toBe("agent_key_missing");
-  });
 
-  test("a run on the user's key reads their own couple and records the run", async () => {
-    await req("PUT", "/api/agents/key", { api_key: VALID_KEY }, { token: a.token });
-    const r = await req<{ runId: number; output: string; toolsUsed: string[] }>(
-      "POST",
-      `/api/agents/${agentA}/run`,
-      { prompt: "How many guests?" },
-      { token: a.token },
-    );
-    expect(r.status).toBe(200);
-    expect(r.data.toolsUsed).toEqual(["list_guests"]);
-    expect(r.data.output).toBe(`FAKE: the guest list has ${guestCount(a.coupleId)} entries.`);
-
-    const runs = await req<{ runs: { status: string; toolsUsed: string[] }[] }>(
+    const thread = await req<{ messages: ChatMessage[] }>(
       "GET",
-      `/api/agents/${agentA}/runs`,
+      `/api/agents/${agentA}/messages`,
       undefined,
       { token: a.token },
     );
-    expect(runs.data.runs[0]?.status).toBe("ok");
-    expect(runs.data.runs[0]?.toolsUsed).toEqual(["list_guests"]);
+    expect(thread.data.messages).toEqual([]);
   });
 
-  test("tools only see the user's own couple, never another workspace's guests", async () => {
-    await req("PUT", "/api/agents/key", { api_key: VALID_KEY }, { token: b.token });
-    const r = await req<{ output: string }>(
+  test("'who is my witness' is answered from the couple's wedding party", async () => {
+    await req("PUT", "/api/agents/key", { api_key: VALID_KEY }, { token: a.token });
+    const r = await req<{ userMessage: ChatMessage; assistantMessage: ChatMessage }>(
       "POST",
-      `/api/agents/${agentB}/run`,
-      { prompt: "How many guests?" },
+      `/api/agents/${agentA}/messages`,
+      { text: "Who is my witness?" },
+      { token: a.token },
+    );
+    expect(r.status).toBe(200);
+    expect(r.data.userMessage.role).toBe("user");
+    expect(r.data.userMessage.content).toBe("Who is my witness?");
+    expect(r.data.assistantMessage.role).toBe("assistant");
+    expect(r.data.assistantMessage.toolsUsed).toEqual(["list_wedding_party"]);
+    expect(r.data.assistantMessage.content).toContain("Vera Horvath");
+  });
+
+  test("'how much does the cake cost' is answered from the couple's vendors", async () => {
+    const r = await req<{ assistantMessage: ChatMessage }>(
+      "POST",
+      `/api/agents/${agentA}/messages`,
+      { text: "How much does the cake cost?" },
+      { token: a.token },
+    );
+    expect(r.status).toBe(200);
+    expect(r.data.assistantMessage.toolsUsed).toEqual(["list_suppliers"]);
+    expect(r.data.assistantMessage.content).toContain("Édes Torta Műhely");
+    expect(r.data.assistantMessage.content).toContain("350000");
+  });
+
+  test("the thread keeps both sides in order, oldest first", async () => {
+    const thread = await req<{ messages: ChatMessage[] }>(
+      "GET",
+      `/api/agents/${agentA}/messages`,
+      undefined,
+      { token: a.token },
+    );
+    expect(thread.status).toBe(200);
+    expect(thread.data.messages.map((m) => m.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+    ]);
+    expect(thread.data.messages[0]?.content).toBe("Who is my witness?");
+  });
+
+  test("another couple's agent answers from their own data, not ours", async () => {
+    await req("PUT", "/api/agents/key", { api_key: VALID_KEY }, { token: b.token });
+    const r = await req<{ assistantMessage: ChatMessage }>(
+      "POST",
+      `/api/agents/${agentB}/messages`,
+      { text: "Who is my witness?" },
       { token: b.token },
     );
     expect(r.status).toBe(200);
-    // B's couple has no guests, while A's has two. A count of 0 shows B's tool
-    // never reached A's rows.
-    expect(guestCount(b.coupleId)).toBe(0);
-    expect(r.data.output).toBe("FAKE: the guest list has 0 entries.");
+    expect(r.data.assistantMessage.content).not.toContain("Vera Horvath");
+    expect(r.data.assistantMessage.content).toContain("[]");
   });
 
-  test("an empty prompt is refused", async () => {
-    const r = await req("POST", `/api/agents/${agentA}/run`, { prompt: "   " }, { token: a.token });
+  test("an empty message is refused", async () => {
+    const r = await req(
+      "POST",
+      `/api/agents/${agentA}/messages`,
+      { text: "   " },
+      { token: a.token },
+    );
     expect(r.status).toBe(400);
   });
 
-  test("the run loop keeps the key out of the recorded prompt and output", async () => {
-    const runs = await req<{ runs: { prompt: string; output: string | null }[] }>(
+  test("clearing the thread keeps the agent and its key", async () => {
+    const clear = await req("DELETE", `/api/agents/${agentA}/messages`, undefined, {
+      token: a.token,
+    });
+    expect(clear.status).toBe(200);
+    const thread = await req<{ messages: ChatMessage[] }>(
       "GET",
-      `/api/agents/${agentA}/runs`,
+      `/api/agents/${agentA}/messages`,
       undefined,
       { token: a.token },
     );
-    for (const run of runs.data.runs) {
-      expect(`${run.prompt} ${run.output ?? ""}`).not.toContain(VALID_KEY);
+    expect(thread.data.messages).toEqual([]);
+    const agents = await req<{ agents: { id: number }[] }>("GET", "/api/agents", undefined, {
+      token: a.token,
+    });
+    expect(agents.data.agents.map((x) => x.id)).toContain(agentA);
+  });
+
+  test("no message in the thread contains the API key", async () => {
+    await req(
+      "POST",
+      `/api/agents/${agentA}/messages`,
+      { text: "How much does the cake cost?" },
+      { token: a.token },
+    );
+    const thread = await req<{ messages: ChatMessage[] }>(
+      "GET",
+      `/api/agents/${agentA}/messages`,
+      undefined,
+      { token: a.token },
+    );
+    for (const m of thread.data.messages) {
+      expect(m.content).not.toContain(VALID_KEY);
     }
+  });
+});
+
+describe("user agents: tool search", () => {
+  let a: { coupleId: number };
+
+  beforeAll(async () => {
+    wipeAll();
+    a = await user("agent-search@weddly.test");
+    addWitness(a.coupleId, "Vera Horvath");
+  });
+
+  test("a LIKE wildcard typed by the user matches nothing unless it is in the name", () => {
+    const wildcard = executeAgentTool(a.coupleId, "list_wedding_party", { search: "%" });
+    expect(wildcard.isError).toBe(false);
+    expect(wildcard.content).toBe("[]");
+
+    const plain = executeAgentTool(a.coupleId, "list_wedding_party", { search: "vera" });
+    expect(plain.content).toContain("Vera Horvath");
+  });
+
+  test("an unknown tool name is reported as an error result, not thrown", () => {
+    const r = executeAgentTool(a.coupleId, "delete_everything", {});
+    expect(r.isError).toBe(true);
   });
 });

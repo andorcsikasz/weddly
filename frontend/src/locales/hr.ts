@@ -15,6 +15,36 @@ import type { LocaleMessages } from "./keys";
 import { ADMIN_PAYMENT_LAUNCH_HR } from "./adminPaymentLaunches";
 
 const hr: LocaleMessages = {
+  agents: {
+    nav: "Asistent",
+    title: "Tvoj asistent",
+    intro:
+      "Pitaj o svom vjenčanju običnim riječima: tko je u svatovima, koliko košta neki dobavljač, što je ostalo u budžetu. Odgovara iz tvojih podataka u Weddlyju.",
+    key_title: "Poveži svoj Anthropic ključ",
+    key_body:
+      "Asistent radi na tvom Anthropic računu, pa Anthropicu plaćaš izravno ono što koristiš. Ključ je spremljen šifrirano i nikad se više ne prikazuje.",
+    key_placeholder: "sk-ant-…",
+    key_save: "Spremi ključ",
+    key_remove: "Ukloni ključ",
+    key_remove_confirm: "Ukloniti API ključ? Asistent prestaje odgovarati dok ga ponovno ne dodaš.",
+    key_saved_hint: "Ključ završava na {hint}",
+    start: "Započni razgovor",
+    empty: "Postavi prvo pitanje ispod.",
+    suggestion_witness: "Tko mi je svjedok?",
+    suggestion_cake: "Koliko košta torta?",
+    suggestion_budget: "Što je ostalo u budžetu?",
+    input_placeholder: "Pitaj o svom vjenčanju…",
+    send: "Pošalji",
+    thinking: "Razmišljam…",
+    clear: "Obriši razgovor",
+    clear_confirm: "Obrisati ovaj razgovor? Ključ i asistent ostaju isti.",
+    checked_data: "Provjereno u tvojim podacima o vjenčanju",
+    you: "Ti",
+    agent: "Asistent",
+    error_key_missing: "Prvo dodaj svoj Anthropic ključ.",
+    error_key_rejected: "Anthropic nije prihvatio ovaj ključ. Provjeri ga i spremi ponovno.",
+    error_generic: "Asistent nije mogao odgovoriti. Pokušaj ponovno.",
+  },
   common: {
     save: "Spremi",
     saving: "Spremanje…",

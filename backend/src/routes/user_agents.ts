@@ -1,35 +1,38 @@
 // Bring-your-own-agent endpoints. A user stores their own Anthropic key, creates
-// agents, and runs them. All routes are per-user (requireAuth); nothing here is
-// couple-shared, because the key belongs to one person.
+// agents, and chats with them. All routes are per-user (requireAuth); nothing here
+// is couple-shared, because the key belongs to one person.
 //
-//   GET    /api/agents/key              { configured, hint }   (never the key)
-//   PUT    /api/agents/key              body { api_key }
+//   GET    /api/agents/key                 { configured, hint }   (never the key)
+//   PUT    /api/agents/key                 body { api_key }
 //   DELETE /api/agents/key
-//   GET    /api/agents                  list
-//   POST   /api/agents                  body { name, instructions?, model? }
-//   PATCH  /api/agents/:id              partial update
+//   GET    /api/agents                     list
+//   POST   /api/agents                     body { name, instructions?, model? }
+//   PATCH  /api/agents/:id                 partial update
 //   DELETE /api/agents/:id
-//   GET    /api/agents/:id/runs         last 50 runs
-//   POST   /api/agents/:id/run          body { prompt }  -> { runId, output, toolsUsed }
+//   GET    /api/agents/:id/messages        the chat thread, oldest first
+//   POST   /api/agents/:id/messages        body { text } -> { userMessage, assistantMessage }
+//   DELETE /api/agents/:id/messages        clear the thread (keeps the agent and key)
 //
-// Run rate limit is per user: every run is the user's own money, but a loop in
-// their own script should still not hammer the API under our hostname.
+// Sends are rate-limited per user: each reply is a model call on the user's own
+// key, but a script looping over the endpoint should still not hammer the API
+// from our hostname.
 
 import {
   agentKeyStatus,
+  clearMessages,
   createAgent,
   deleteAgent,
   deleteAgentKey,
   listAgents,
-  listRuns,
-  runAgent,
+  listMessages,
   saveAgentKey,
+  sendMessage,
   updateAgent,
 } from "../domain/user_agents";
 import { type Ctx, HttpError, json, readJson, requireAuth, type Router } from "../lib/http";
 import { rateLimit } from "../lib/rate_limit";
 
-const AGENT_RUN_BUCKET = { capacity: 20, refillRate: 1 / 30 };
+const AGENT_SEND_BUCKET = { capacity: 20, refillRate: 1 / 20 };
 
 function parseId(raw: string | undefined): number {
   const n = Number(raw);
@@ -76,16 +79,22 @@ async function handleDelete(ctx: Ctx): Promise<Response> {
   return json({ ok: true });
 }
 
-async function handleRuns(ctx: Ctx): Promise<Response> {
+async function handleMessages(ctx: Ctx): Promise<Response> {
   const userId = requireAuth(ctx);
-  return json({ runs: listRuns(userId, parseId(ctx.params.id)) });
+  return json({ messages: listMessages(userId, parseId(ctx.params.id)) });
 }
 
-async function handleRun(ctx: Ctx): Promise<Response> {
+async function handleSend(ctx: Ctx): Promise<Response> {
   const userId = requireAuth(ctx);
-  rateLimit(`user:${userId}`, "agent_run", AGENT_RUN_BUCKET);
-  const body = await readJson<{ prompt?: unknown }>(ctx.req);
-  return json(await runAgent(userId, parseId(ctx.params.id), body.prompt));
+  rateLimit(`user:${userId}`, "agent_send", AGENT_SEND_BUCKET);
+  const body = await readJson<{ text?: unknown }>(ctx.req);
+  return json(await sendMessage(userId, parseId(ctx.params.id), body.text));
+}
+
+async function handleClear(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  clearMessages(userId, parseId(ctx.params.id));
+  return json({ ok: true });
 }
 
 export function registerUserAgentRoutes(router: Router) {
@@ -96,6 +105,7 @@ export function registerUserAgentRoutes(router: Router) {
   router.post("/api/agents", handleCreate, true);
   router.patch("/api/agents/:id", handlePatch, true);
   router.delete("/api/agents/:id", handleDelete, true);
-  router.get("/api/agents/:id/runs", handleRuns, true);
-  router.post("/api/agents/:id/run", handleRun, true);
+  router.get("/api/agents/:id/messages", handleMessages, true);
+  router.post("/api/agents/:id/messages", handleSend, true);
+  router.delete("/api/agents/:id/messages", handleClear, true);
 }

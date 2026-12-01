@@ -108,6 +108,13 @@ import type {
 import type { BillingStatusResponse, PaymentMethodResponse } from "@shared/billing";
 import type { GrowthEventKind } from "@shared/growth";
 import type { UiLocale } from "@shared/locales";
+import type {
+  AgentChatMessage,
+  AgentChatReply,
+  AgentKeyStatus,
+  AgentModel,
+  UserAgent,
+} from "@shared/user_agents";
 import type { CompanyLookupAvailability, CompanyLookupResult } from "@shared/company_lookup";
 import type { AiAvailability, InquiryAssistResult } from "@shared/ai_assist";
 import type { TranslateAvailability, TranslateRequest, TranslateResult } from "@shared/translate";
@@ -1124,6 +1131,23 @@ export interface GuestUpsert extends Partial<Guest> {
    *  `false` clears it. */
   invited_physical?: boolean;
 }
+
+/** Bring-your-own-agent: the user's own Anthropic key, their agents, and each
+ *  agent's chat. The key is write-only here: the server returns only its hint. */
+export const agentApi = {
+  keyStatus: () => apiFetch<AgentKeyStatus>("GET", "/api/agents/key"),
+  saveKey: (apiKey: string) =>
+    apiFetch<AgentKeyStatus>("PUT", "/api/agents/key", { api_key: apiKey }),
+  removeKey: () => apiFetch<AgentKeyStatus>("DELETE", "/api/agents/key"),
+  list: () => apiFetch<{ agents: UserAgent[] }>("GET", "/api/agents"),
+  create: (body: { name: string; instructions?: string; model?: AgentModel }) =>
+    apiFetch<UserAgent>("POST", "/api/agents", body),
+  messages: (agentId: number) =>
+    apiFetch<{ messages: AgentChatMessage[] }>("GET", `/api/agents/${agentId}/messages`),
+  send: (agentId: number, text: string) =>
+    apiFetch<AgentChatReply>("POST", `/api/agents/${agentId}/messages`, { text }),
+  clear: (agentId: number) => apiFetch<{ ok: true }>("DELETE", `/api/agents/${agentId}/messages`),
+};
 
 export const guestApi = {
   list: () => apiFetch<{ guests: Guest[]; total?: number }>("GET", "/api/guests"),

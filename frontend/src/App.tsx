@@ -102,6 +102,7 @@ const AdminPlannerWaitlistPage = lazyWithReload(() => import("./pages/AdminPlann
 const AdminEmailListPage = lazyWithReload(() => import("./pages/AdminEmailListPage"));
 const BudgetPage = lazyWithReload(() => import("./pages/BudgetPage"));
 const ChangeEmailPage = lazyWithReload(() => import("./pages/ChangeEmailPage"));
+const AgentsPage = lazyWithReload(() => import("./pages/AgentsPage"));
 const DashboardPage = lazyWithReload(() => import("./pages/DashboardPage"));
 const DecisionsPage = lazyWithReload(() => import("./pages/DecisionsPage"));
 const DesignPage = lazyWithReload(() => import("./pages/DesignPage"));
@@ -1309,6 +1310,16 @@ export default function App() {
             element={
               <Page>
                 <DecisionsPage />
+              </Page>
+            }
+          />
+          {/* Ask your own agent about the wedding (bring-your-own Anthropic key).
+            Reached from the sidebar; the thread lives on the server. */}
+          <Route
+            path="agents"
+            element={
+              <Page>
+                <AgentsPage />
               </Page>
             }
           />

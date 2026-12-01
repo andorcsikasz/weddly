@@ -13,6 +13,39 @@ import type { LocaleMessages } from "./keys";
 import { ADMIN_PAYMENT_LAUNCH_DE } from "./adminPaymentLaunches";
 
 const de: LocaleMessages = {
+  agents: {
+    nav: "Assistent",
+    title: "Dein Assistent",
+    intro:
+      "Frag einfach nach deiner Hochzeit: wer im Trauzeugen-Kreis ist, was ein Dienstleister kostet, was im Budget noch frei ist. Die Antworten stammen aus deinen eigenen Weddly-Daten.",
+    key_title: "Anthropic-Schlüssel verbinden",
+    key_body:
+      "Der Assistent läuft über dein eigenes Anthropic-Konto, du zahlst also direkt bei Anthropic für die Nutzung. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.",
+    key_placeholder: "sk-ant-…",
+    key_save: "Schlüssel speichern",
+    key_remove: "Schlüssel entfernen",
+    key_remove_confirm:
+      "API-Schlüssel entfernen? Der Assistent antwortet erst wieder, wenn du ihn erneut hinzufügst.",
+    key_saved_hint: "Schlüssel endet auf {hint}",
+    start: "Chat starten",
+    empty: "Stell unten deine erste Frage.",
+    suggestion_witness: "Wer ist mein Trauzeuge?",
+    suggestion_cake: "Was kostet die Torte?",
+    suggestion_budget: "Was ist im Budget noch übrig?",
+    input_placeholder: "Frag etwas zu deiner Hochzeit…",
+    send: "Senden",
+    thinking: "Denke nach…",
+    clear: "Chat leeren",
+    clear_confirm:
+      "Diese Unterhaltung leeren? Dein Schlüssel und der Assistent bleiben unverändert.",
+    checked_data: "Anhand deiner Hochzeitsdaten geprüft",
+    you: "Du",
+    agent: "Assistent",
+    error_key_missing: "Füge zuerst deinen Anthropic-Schlüssel hinzu.",
+    error_key_rejected:
+      "Anthropic hat diesen Schlüssel nicht akzeptiert. Prüfe ihn und speichere ihn erneut.",
+    error_generic: "Der Assistent konnte nicht antworten. Versuch es erneut.",
+  },
   common: {
     save: "Speichern",
     saving: "Wird gespeichert…",

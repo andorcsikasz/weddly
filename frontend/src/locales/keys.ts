@@ -18,6 +18,37 @@ type DeepPartialMessages<T> = {
 };
 
 export interface LocaleMessages {
+  /** The bring-your-own-agent chat (`/app/agents`). */
+  agents: {
+    nav: string;
+    title: string;
+    intro: string;
+    key_title: string;
+    key_body: string;
+    key_placeholder: string;
+    key_save: string;
+    key_remove: string;
+    key_remove_confirm: string;
+    /** "Key ending in {hint}". */
+    key_saved_hint: string;
+    start: string;
+    empty: string;
+    suggestion_witness: string;
+    suggestion_cake: string;
+    suggestion_budget: string;
+    input_placeholder: string;
+    send: string;
+    thinking: string;
+    clear: string;
+    clear_confirm: string;
+    /** Shown under an answer that was read from the couple's data. */
+    checked_data: string;
+    you: string;
+    agent: string;
+    error_key_missing: string;
+    error_key_rejected: string;
+    error_generic: string;
+  };
   common: {
     save: string;
     saving: string;

@@ -3206,17 +3206,17 @@ CREATE TABLE IF NOT EXISTS user_agents (
 );
 CREATE INDEX IF NOT EXISTS idx_user_agents_user ON user_agents(user_id);
 
--- One row per run: what was asked, what came back, and which tools were used.
--- Kept so a user can see what an agent did with their data.
-CREATE TABLE IF NOT EXISTS user_agent_runs (
+-- Each agent's chat thread. Rows are written in user/assistant pairs, in one
+-- transaction (domain/user_agents.ts sendMessage), so the thread always alternates.
+-- Tool calls are not stored as rows; `tools_used` on the assistant row records
+-- which of the couple's data the answer came from.
+CREATE TABLE IF NOT EXISTS user_agent_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   agent_id INTEGER NOT NULL REFERENCES user_agents(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  prompt TEXT NOT NULL,
-  output TEXT,
-  status TEXT NOT NULL,                                        -- 'ok' | 'error'
-  error_code TEXT,
+  role TEXT NOT NULL,                                          -- 'user' | 'assistant'
+  content TEXT NOT NULL,
   tools_used TEXT NOT NULL DEFAULT '[]',                       -- JSON array of tool names
   created_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_user_agent_runs_agent ON user_agent_runs(agent_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_user_agent_messages_agent ON user_agent_messages(agent_id, id);

@@ -2,6 +2,37 @@ import type { LocaleMessages } from "./keys";
 import { ADMIN_PAYMENT_LAUNCH_ES } from "./adminPaymentLaunches";
 
 const es: LocaleMessages = {
+  agents: {
+    nav: "Asistente",
+    title: "Tu asistente",
+    intro:
+      "Pregunta por tu boda con palabras sencillas: quién está en el cortejo, cuánto cuesta un proveedor, qué queda en el presupuesto. Responde con tus propios datos de Weddly.",
+    key_title: "Conecta tu clave de Anthropic",
+    key_body:
+      "El asistente funciona con tu propia cuenta de Anthropic, así que pagas a Anthropic directamente por lo que usas. La clave se guarda cifrada y no vuelve a mostrarse.",
+    key_placeholder: "sk-ant-…",
+    key_save: "Guardar clave",
+    key_remove: "Quitar clave",
+    key_remove_confirm:
+      "¿Quitar tu clave de API? El asistente dejará de responder hasta que la vuelvas a añadir.",
+    key_saved_hint: "Clave que termina en {hint}",
+    start: "Empezar a chatear",
+    empty: "Haz tu primera pregunta abajo.",
+    suggestion_witness: "¿Quién es mi testigo?",
+    suggestion_cake: "¿Cuánto cuesta la tarta?",
+    suggestion_budget: "¿Qué queda en el presupuesto?",
+    input_placeholder: "Pregunta sobre tu boda…",
+    send: "Enviar",
+    thinking: "Pensando…",
+    clear: "Borrar chat",
+    clear_confirm: "¿Borrar esta conversación? Tu clave y el asistente se quedan como están.",
+    checked_data: "Consultado en tus datos de boda",
+    you: "Tú",
+    agent: "Asistente",
+    error_key_missing: "Primero añade tu clave de Anthropic.",
+    error_key_rejected: "Anthropic no aceptó esta clave. Compruébala y guárdala de nuevo.",
+    error_generic: "El asistente no pudo responder. Inténtalo de nuevo.",
+  },
   common: {
     save: "Guardar",
     saving: "Guardando…",

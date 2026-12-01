@@ -109,6 +109,12 @@ const ITEMS: NavItem[] = [
     tabKey: "nav.tab_dashboard",
     icon: <LayoutDashboard size={18} />,
   },
+  // Ask your own agent about the wedding (see /app/agents).
+  {
+    to: "/app/agents",
+    labelKey: "agents.nav",
+    icon: <MessageCircle size={18} />,
+  },
   // ── Planning ──────────────────────────────────────────────────────
   // Workflow order inside the group: people first (guests), then money
   // (budget), then bookings (suppliers), then free-form tasks & gantt.

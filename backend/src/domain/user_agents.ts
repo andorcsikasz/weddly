@@ -1,23 +1,24 @@
-// Bring-your-own-agent domain: the user's API key, their agents, and the runs.
+// Bring-your-own-agent domain: the user's API key, their agents, and each agent's
+// chat conversation.
 //
 // Trust boundary, in one sentence: an agent runs on the USER'S key, and every
 // tool it can call is a fixed, read-only query bound to THE USER'S COUPLE. The
 // model never writes SQL, never names a couple id, and never sees a contact
-// detail a guest did not give us for the couple's own use (no emails, no phone
-// numbers, no invite codes).
+// detail (no guest or party emails, phone numbers or invite codes).
 //
 // The key is AES-256-GCM encrypted (lib/google_calendar.ts) and is only ever
-// decrypted inside runAgent, for the duration of one run.
+// decrypted inside sendMessage, for the duration of one reply.
 
 import {
   AGENT_MODELS,
+  type AgentChatMessage,
+  type AgentChatReply,
   type AgentKeyStatus,
   type AgentModel,
   DEFAULT_AGENT_MODEL,
   type UserAgent,
-  type UserAgentRun,
-  type UserAgentRunResult,
 } from "@shared/user_agents";
+import { WEDDING_PARTY_ROLES } from "@shared/types";
 import { db } from "../db";
 import { addAuditLog } from "../lib/audit";
 import {
@@ -35,8 +36,12 @@ import { getCoupleForUser } from "./couples";
 const MAX_AGENTS_PER_USER = 20;
 const MAX_NAME = 80;
 const MAX_INSTRUCTIONS = 4000;
-const MAX_PROMPT = 4000;
-/** Upper bound on model round-trips for one run, so a confused agent cannot loop. */
+const MAX_MESSAGE = 4000;
+/** Stored messages sent back to the model as conversation context. */
+const HISTORY_MESSAGES = 20;
+/** Messages returned when the chat is opened. */
+const THREAD_MESSAGES = 200;
+/** Upper bound on model round-trips for one reply, so an agent cannot loop. */
 const MAX_STEPS = 6;
 /** Tool results are capped so one large table cannot swamp the context window. */
 const MAX_TOOL_CHARS = 20_000;
@@ -47,11 +52,6 @@ const RSVP_STATUSES = ["pending", "yes", "no", "maybe"] as const;
 // ─── API key ─────────────────────────────────────────────────────────────────
 
 const KEY_PATTERN = /^sk-ant-[A-Za-z0-9_-]{10,250}$/;
-
-interface KeyRow {
-  key_enc: string;
-  key_hint: string;
-}
 
 export function agentKeyStatus(userId: number): AgentKeyStatus {
   const row = db.prepare("SELECT key_hint FROM user_agent_keys WHERE user_id = ?").get(userId) as {
@@ -66,9 +66,7 @@ export function saveAgentKey(userId: number, rawKey: unknown): AgentKeyStatus {
     throw new HttpError(
       400,
       "That does not look like an Anthropic API key (it starts with sk-ant-).",
-      {
-        code: "invalid_agent_key",
-      },
+      { code: "invalid_agent_key" },
     );
   }
   const now = Date.now();
@@ -102,9 +100,9 @@ export function deleteAgentKey(userId: number): AgentKeyStatus {
 }
 
 function readKey(userId: number): string | null {
-  const row = db
-    .prepare("SELECT key_enc, key_hint FROM user_agent_keys WHERE user_id = ?")
-    .get(userId) as KeyRow | null;
+  const row = db.prepare("SELECT key_enc FROM user_agent_keys WHERE user_id = ?").get(userId) as {
+    key_enc: string;
+  } | null;
   if (!row) return null;
   return decryptToken(row.key_enc);
 }
@@ -227,32 +225,63 @@ export function deleteAgent(userId: number, agentId: number): void {
   db.prepare("DELETE FROM user_agents WHERE id = ? AND user_id = ?").run(agentId, userId);
 }
 
-export function listRuns(userId: number, agentId: number): UserAgentRun[] {
+// ─── Chat thread ─────────────────────────────────────────────────────────────
+
+interface MessageRow {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  tools_used: string;
+  created_at: number;
+}
+
+function toChatMessage(row: MessageRow): AgentChatMessage {
+  return {
+    id: row.id,
+    role: row.role,
+    content: row.content,
+    toolsUsed: JSON.parse(row.tools_used) as string[],
+    createdAt: row.created_at,
+  };
+}
+
+/** The agent's conversation, oldest first. */
+export function listMessages(userId: number, agentId: number): AgentChatMessage[] {
   ownedAgentRow(userId, agentId);
   const rows = db
     .prepare(
-      "SELECT id, agent_id, prompt, output, status, error_code, tools_used, created_at FROM user_agent_runs WHERE agent_id = ? AND user_id = ? ORDER BY id DESC LIMIT 50",
+      `SELECT * FROM (
+         SELECT id, role, content, tools_used, created_at FROM user_agent_messages
+          WHERE agent_id = ? AND user_id = ? ORDER BY id DESC LIMIT ?
+       ) ORDER BY id`,
     )
-    .all(agentId, userId) as {
-    id: number;
-    agent_id: number;
-    prompt: string;
-    output: string | null;
-    status: "ok" | "error";
-    error_code: string | null;
-    tools_used: string;
-    created_at: number;
-  }[];
-  return rows.map((r) => ({
-    id: r.id,
-    agentId: r.agent_id,
-    prompt: r.prompt,
-    output: r.output,
-    status: r.status,
-    errorCode: r.error_code,
-    toolsUsed: JSON.parse(r.tools_used) as string[],
-    createdAt: r.created_at,
-  }));
+    .all(agentId, userId, THREAD_MESSAGES) as MessageRow[];
+  return rows.map(toChatMessage);
+}
+
+/** Forgets the conversation. The agent and its key are kept. */
+export function clearMessages(userId: number, agentId: number): void {
+  ownedAgentRow(userId, agentId);
+  db.prepare("DELETE FROM user_agent_messages WHERE agent_id = ? AND user_id = ?").run(
+    agentId,
+    userId,
+  );
+}
+
+/** The last stored exchanges as plain text. Tool calls are not replayed; the agent
+ *  re-reads the couple's data for each new question, so answers reflect current data. */
+function historyFor(userId: number, agentId: number): AgentMessage[] {
+  const rows = db
+    .prepare(
+      `SELECT role, content FROM user_agent_messages
+        WHERE agent_id = ? AND user_id = ? ORDER BY id DESC LIMIT ?`,
+    )
+    .all(agentId, userId, HISTORY_MESSAGES) as { role: "user" | "assistant"; content: string }[];
+  const ordered = rows.reverse();
+  // Stored turns come in user/assistant pairs, so a window that starts on an
+  // assistant turn drops that one message to keep the model's view well-formed.
+  const start = ordered[0]?.role === "assistant" ? 1 : 0;
+  return ordered.slice(start).map((r) => ({ role: r.role, content: r.content }));
 }
 
 // ─── Tools (read-only, couple-scoped) ────────────────────────────────────────
@@ -261,7 +290,7 @@ export const AGENT_TOOL_DEFS: AgentToolDef[] = [
   {
     name: "get_wedding_overview",
     description:
-      "The couple's wedding basics: display name, wedding date, guest target, budget ceiling and its currency, venue name and city.",
+      "The couple's wedding basics: display name, wedding date, guest target, budget ceiling, currency, venue name and city.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -276,6 +305,39 @@ export const AGENT_TOOL_DEFS: AgentToolDef[] = [
           enum: [...RSVP_STATUSES],
           description: "Only guests with this RSVP status.",
         },
+        search: { type: "string", description: "Matches part of the guest's name or group." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_wedding_party",
+    description:
+      "The wedding party: each person's name, role (e.g. best_man, bride_witness, bridesmaid), role label, which ceremony, and whether they said yes. Contact details are not included.",
+    input_schema: {
+      type: "object",
+      properties: {
+        role: {
+          type: "string",
+          enum: [...WEDDING_PARTY_ROLES],
+          description: "Only people with this role.",
+        },
+        search: { type: "string", description: "Matches part of the person's name or role label." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_suppliers",
+    description:
+      "The vendors the couple has booked or is considering: name, category (e.g. cake_dessert, venue), price in the couple's currency, paid flag, notes. Contact details are not included.",
+    input_schema: {
+      type: "object",
+      properties: {
+        search: {
+          type: "string",
+          description: "Matches part of the vendor's name or category, e.g. 'cake'.",
+        },
       },
       additionalProperties: false,
     },
@@ -284,20 +346,47 @@ export const AGENT_TOOL_DEFS: AgentToolDef[] = [
     name: "list_budget_lines",
     description:
       "Budget lines: category, label, planned, actual and paid amounts, in the couple's currency.",
-    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    input_schema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Matches part of the category or label." },
+      },
+      additionalProperties: false,
+    },
   },
   {
     name: "list_planning_items",
     description: "Planning tasks and decisions: title, kind, due date, whether done, topic.",
-    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    input_schema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Matches part of the title or topic." },
+      },
+      additionalProperties: false,
+    },
   },
 ];
+
+/** LIKE pattern for a user-typed search. Escapes the LIKE wildcards so "100%" means 100%. */
+function likeTerm(input: Record<string, unknown>): string | null {
+  const raw = typeof input.search === "string" ? input.search.trim() : "";
+  if (!raw) return null;
+  return `%${raw.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+function coupleCurrency(coupleId: number): string {
+  const row = db.prepare("SELECT currency FROM couples WHERE id = ?").get(coupleId) as {
+    currency: string | null;
+  } | null;
+  return row?.currency ?? "EUR";
+}
 
 function runOverview(coupleId: number): unknown {
   return db
     .prepare(
       `SELECT display_name, wedding_date, target_guest_count, target_guest_count_min,
-              target_guest_count_max, budget_ceiling_huf, currency, venue_name, venue_city
+              target_guest_count_max, budget_ceiling_huf AS budget_ceiling, currency,
+              venue_name, venue_city
          FROM couples WHERE id = ?`,
     )
     .get(coupleId);
@@ -307,32 +396,70 @@ function runListGuests(coupleId: number, input: Record<string, unknown>): unknow
   const status = (RSVP_STATUSES as readonly string[]).includes(String(input.rsvp_status))
     ? String(input.rsvp_status)
     : null;
+  const term = likeTerm(input);
   const sql = `SELECT full_name, group_tag, rsvp_status, meal_choice, dietary,
                       is_plus_one, plus_one_name, plus_one_meal
                  FROM guests
-                WHERE couple_id = ? AND (? IS NULL OR rsvp_status = ?)
+                WHERE couple_id = ?
+                  AND (? IS NULL OR rsvp_status = ?)
+                  AND (? IS NULL OR full_name LIKE ? ESCAPE '\\' OR group_tag LIKE ? ESCAPE '\\')
                 ORDER BY full_name
                 LIMIT ${TOOL_ROW_LIMIT}`;
-  return db.prepare(sql).all(coupleId, status, status) as unknown[];
+  return db.prepare(sql).all(coupleId, status, status, term, term, term) as unknown[];
 }
 
-function runListBudgetLines(coupleId: number): unknown[] {
+function runListWeddingParty(coupleId: number, input: Record<string, unknown>): unknown[] {
+  const role = (WEDDING_PARTY_ROLES as readonly string[]).includes(String(input.role))
+    ? String(input.role)
+    : null;
+  const term = likeTerm(input);
+  return db
+    .prepare(
+      `SELECT name, role, role_label, ceremony, status FROM wedding_party_members
+        WHERE couple_id = ?
+          AND (? IS NULL OR role = ?)
+          AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR role_label LIKE ? ESCAPE '\\' OR role LIKE ? ESCAPE '\\')
+        ORDER BY id LIMIT ${TOOL_ROW_LIMIT}`,
+    )
+    .all(coupleId, role, role, term, term, term, term) as unknown[];
+}
+
+function runListSuppliers(coupleId: number, input: Record<string, unknown>): unknown[] {
+  const term = likeTerm(input);
+  return db
+    .prepare(
+      `SELECT name, category, price_huf AS price, paid, notes FROM couple_suppliers
+        WHERE couple_id = ?
+          AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\')
+        ORDER BY category, name LIMIT ${TOOL_ROW_LIMIT}`,
+    )
+    .all(coupleId, term, term, term) as unknown[];
+}
+
+function runListBudgetLines(coupleId: number, input: Record<string, unknown>): unknown[] {
+  const term = likeTerm(input);
   return db
     .prepare(
       `SELECT category, label, planned_huf AS planned_amount, actual_huf AS actual_amount,
               paid_huf AS paid_amount
-         FROM budget_lines WHERE couple_id = ? ORDER BY category, id LIMIT ${TOOL_ROW_LIMIT}`,
+         FROM budget_lines
+        WHERE couple_id = ?
+          AND (? IS NULL OR category LIKE ? ESCAPE '\\' OR label LIKE ? ESCAPE '\\')
+        ORDER BY category, id LIMIT ${TOOL_ROW_LIMIT}`,
     )
-    .all(coupleId) as unknown[];
+    .all(coupleId, term, term, term) as unknown[];
 }
 
-function runListPlanningItems(coupleId: number): unknown[] {
+function runListPlanningItems(coupleId: number, input: Record<string, unknown>): unknown[] {
+  const term = likeTerm(input);
   return db
     .prepare(
       `SELECT title, kind, due_date, done, topic FROM planning_items
-        WHERE couple_id = ? ORDER BY due_date IS NULL, due_date, id LIMIT ${TOOL_ROW_LIMIT}`,
+        WHERE couple_id = ?
+          AND (? IS NULL OR title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\')
+        ORDER BY due_date IS NULL, due_date, id LIMIT ${TOOL_ROW_LIMIT}`,
     )
-    .all(coupleId) as unknown[];
+    .all(coupleId, term, term, term) as unknown[];
 }
 
 /** Runs one tool for one couple. Unknown names are an error result, not a throw. */
@@ -349,11 +476,17 @@ export function executeAgentTool(
     case "list_guests":
       data = runListGuests(coupleId, input);
       break;
+    case "list_wedding_party":
+      data = runListWeddingParty(coupleId, input);
+      break;
+    case "list_suppliers":
+      data = { currency: coupleCurrency(coupleId), suppliers: runListSuppliers(coupleId, input) };
+      break;
     case "list_budget_lines":
-      data = runListBudgetLines(coupleId);
+      data = { currency: coupleCurrency(coupleId), lines: runListBudgetLines(coupleId, input) };
       break;
     case "list_planning_items":
-      data = runListPlanningItems(coupleId);
+      data = runListPlanningItems(coupleId, input);
       break;
     default:
       return { content: `Unknown tool ${name}`, isError: true };
@@ -363,20 +496,25 @@ export function executeAgentTool(
   return { content: text, isError: false };
 }
 
-// ─── Run loop ────────────────────────────────────────────────────────────────
+// ─── Reply loop ──────────────────────────────────────────────────────────────
 
 const SYSTEM_BASE = `You are a personal assistant for a couple planning their wedding, running inside the Weddly app.
-You can read the couple's own data with the tools provided. You cannot change anything.
-Only state figures the tools returned; say so plainly when the data does not answer the question.`;
+Answer the couple's questions from the data their tools return: who is in the wedding party, what vendors cost, what is in the budget, the guest list, planning tasks.
+Use the tools for every question about their data; do not guess. When the data does not answer the question, say so plainly and point to where it could be added in Weddly.
+You cannot change anything. Amounts are in the currency the tools report.`;
 
-/** Deterministic stand-in for the model, used when AGENT_FAKE=1 (tests only).
- *  It calls one tool, then answers from what the tool returned, so the whole
- *  loop (tool_use -> executor -> tool_result -> final text) runs with no network. */
+/** Deterministic stand-in for the model, used when AGENT_FAKE=1 (tests only). It
+ *  picks a tool from the question's keywords, then answers by quoting the tool
+ *  result, so a test can check the reply is grounded in the couple's own rows. */
 function fakeTurn(messages: AgentMessage[]): AgentTurn {
   const last = messages[messages.length - 1];
   if (last && typeof last.content === "string") {
+    const asksAboutCost = /cake|cost|price|how much/i.test(last.content);
+    const call = asksAboutCost
+      ? { name: "list_suppliers", input: { search: "cake" } }
+      : { name: "list_wedding_party", input: {} };
     return {
-      content: [{ type: "tool_use", id: "fake_1", name: "list_guests", input: {} }],
+      content: [{ type: "tool_use", id: "fake_1", name: call.name, input: call.input }],
       stopReason: "tool_use",
     };
   }
@@ -385,38 +523,15 @@ function fakeTurn(messages: AgentMessage[]): AgentTurn {
         (b): b is Extract<AgentBlock, { type: "tool_result" }> => b.type === "tool_result",
       )
     : undefined;
-  let count = 0;
-  try {
-    const parsed = JSON.parse(result?.content ?? "[]");
-    count = Array.isArray(parsed) ? parsed.length : 0;
-  } catch {
-    count = 0;
-  }
+  const quoted = (result?.content ?? "").replace(/\s+/g, " ").slice(0, 400);
   return {
-    content: [{ type: "text", text: `FAKE: the guest list has ${count} entries.` }],
+    content: [{ type: "text", text: `FAKE: ${quoted}` }],
     stopReason: "end_turn",
   };
 }
 
 function agentFake(): boolean {
   return process.env.AGENT_FAKE === "1";
-}
-
-function recordRun(
-  userId: number,
-  agentId: number,
-  prompt: string,
-  output: string | null,
-  status: "ok" | "error",
-  errorCode: string | null,
-  toolsUsed: string[],
-): number {
-  const info = db
-    .prepare(
-      "INSERT INTO user_agent_runs (agent_id, user_id, prompt, output, status, error_code, tools_used, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(agentId, userId, prompt, output, status, errorCode, JSON.stringify(toolsUsed), Date.now());
-  return Number(info.lastInsertRowid);
 }
 
 const AGENT_ERROR_STATUS: Record<string, number> = {
@@ -426,91 +541,136 @@ const AGENT_ERROR_STATUS: Record<string, number> = {
   upstream_error: 502,
 };
 
-export async function runAgent(
+/** Asks the model for one reply, running tool calls until it answers in text. */
+async function answer(
+  apiKey: string,
+  agent: UserAgent,
+  coupleId: number,
+  messages: AgentMessage[],
+): Promise<{ text: string; toolsUsed: string[] }> {
+  const system = agent.instructions ? `${SYSTEM_BASE}\n\n${agent.instructions}` : SYSTEM_BASE;
+  const toolsUsed: string[] = [];
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const turn = agentFake()
+      ? fakeTurn(messages)
+      : await runAgentTurn({
+          apiKey,
+          model: agent.model,
+          system,
+          messages,
+          tools: AGENT_TOOL_DEFS,
+          maxTokens: 2048,
+        });
+    messages.push({ role: "assistant", content: turn.content });
+
+    const calls = turn.content.filter(
+      (b): b is Extract<AgentBlock, { type: "tool_use" }> => b.type === "tool_use",
+    );
+    if (turn.stopReason !== "tool_use" || calls.length === 0) {
+      const text = turn.content
+        .filter((b): b is Extract<AgentBlock, { type: "text" }> => b.type === "text")
+        .map((b) => b.text)
+        .join("\n")
+        .trim();
+      return { text, toolsUsed };
+    }
+
+    const results: AgentBlock[] = calls.map((call) => {
+      toolsUsed.push(call.name);
+      const input = (call.input && typeof call.input === "object" ? call.input : {}) as Record<
+        string,
+        unknown
+      >;
+      const outcome = executeAgentTool(coupleId, call.name, input);
+      return {
+        type: "tool_result",
+        tool_use_id: call.id,
+        content: outcome.content,
+        is_error: outcome.isError,
+      };
+    });
+    messages.push({ role: "user", content: results });
+  }
+  throw new HttpError(422, "The agent did not finish within its step limit.", {
+    code: "step_limit",
+  });
+}
+
+/** One chat turn: the user's message in, the agent's answer out. Both are saved
+ *  together, or neither is, so a failed model call leaves the thread untouched. */
+export async function sendMessage(
   userId: number,
   agentId: number,
-  rawPrompt: unknown,
-): Promise<UserAgentRunResult> {
+  rawText: unknown,
+): Promise<AgentChatReply> {
   const agent = toAgent(ownedAgentRow(userId, agentId));
-  const prompt = typeof rawPrompt === "string" ? rawPrompt.trim() : "";
-  if (prompt.length < 1 || prompt.length > MAX_PROMPT) {
-    throw new HttpError(400, `Prompt must be 1-${MAX_PROMPT} characters`, {
-      code: "invalid_prompt",
+  const text = typeof rawText === "string" ? rawText.trim() : "";
+  if (text.length < 1 || text.length > MAX_MESSAGE) {
+    throw new HttpError(400, `Message must be 1-${MAX_MESSAGE} characters`, {
+      code: "invalid_message",
     });
   }
 
   const apiKey = readKey(userId);
   if (!apiKey) {
-    throw new HttpError(409, "Add your Anthropic API key before running an agent", {
+    throw new HttpError(409, "Add your Anthropic API key before chatting with an agent", {
       code: "agent_key_missing",
     });
   }
   const couple = getCoupleForUser(userId);
   if (!couple) throw new HttpError(400, "No couple workspace yet", { code: "no_couple" });
 
-  const system = agent.instructions ? `${SYSTEM_BASE}\n\n${agent.instructions}` : SYSTEM_BASE;
-  const messages: AgentMessage[] = [{ role: "user", content: prompt }];
-  const toolsUsed: string[] = [];
+  const messages: AgentMessage[] = [
+    ...historyFor(userId, agentId),
+    { role: "user", content: text },
+  ];
 
-  const fail = (code: string, status: number, message: string): never => {
-    recordRun(userId, agentId, prompt, null, "error", code, toolsUsed);
-    throw new HttpError(status, message, { code });
-  };
-
+  let reply: { text: string; toolsUsed: string[] };
   try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      const turn = agentFake()
-        ? fakeTurn(messages)
-        : await runAgentTurn({
-            apiKey,
-            model: agent.model,
-            system,
-            messages,
-            tools: AGENT_TOOL_DEFS,
-            maxTokens: 2048,
-          });
-      messages.push({ role: "assistant", content: turn.content });
-
-      const calls = turn.content.filter(
-        (b): b is Extract<AgentBlock, { type: "tool_use" }> => b.type === "tool_use",
-      );
-      if (turn.stopReason !== "tool_use" || calls.length === 0) {
-        const output = turn.content
-          .filter((b): b is Extract<AgentBlock, { type: "text" }> => b.type === "text")
-          .map((b) => b.text)
-          .join("\n")
-          .trim();
-        const runId = recordRun(userId, agentId, prompt, output, "ok", null, toolsUsed);
-        return { runId, output, toolsUsed };
-      }
-
-      const results: AgentBlock[] = calls.map((call) => {
-        toolsUsed.push(call.name);
-        const input = (call.input && typeof call.input === "object" ? call.input : {}) as Record<
-          string,
-          unknown
-        >;
-        const outcome = executeAgentTool(couple.id, call.name, input);
-        return {
-          type: "tool_result",
-          tool_use_id: call.id,
-          content: outcome.content,
-          is_error: outcome.isError,
-        };
-      });
-      messages.push({ role: "user", content: results });
-    }
-    return fail("step_limit", 422, "The agent did not finish within its step limit.");
+    reply = await answer(apiKey, agent, couple.id, messages);
   } catch (err) {
     if (err instanceof HttpError) throw err;
     if (err instanceof AgentApiError) {
-      const status = AGENT_ERROR_STATUS[err.code] ?? 502;
-      return fail(
-        err.code === "key_rejected" ? "agent_key_rejected" : err.code,
-        status,
-        err.message,
-      );
+      const code = err.code === "key_rejected" ? "agent_key_rejected" : err.code;
+      throw new HttpError(AGENT_ERROR_STATUS[err.code] ?? 502, err.message, { code });
     }
     throw err;
   }
+
+  const now = Date.now();
+  const insert = db.prepare(
+    "INSERT INTO user_agent_messages (agent_id, user_id, role, content, tools_used, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+  const saved = db.transaction(() => {
+    const userRow = insert.run(agentId, userId, "user", text, "[]", now);
+    const assistantRow = insert.run(
+      agentId,
+      userId,
+      "assistant",
+      reply.text,
+      JSON.stringify(reply.toolsUsed),
+      now,
+    );
+    return {
+      userId: Number(userRow.lastInsertRowid),
+      assistantId: Number(assistantRow.lastInsertRowid),
+    };
+  })();
+
+  return {
+    userMessage: {
+      id: saved.userId,
+      role: "user",
+      content: text,
+      toolsUsed: [],
+      createdAt: now,
+    },
+    assistantMessage: {
+      id: saved.assistantId,
+      role: "assistant",
+      content: reply.text,
+      toolsUsed: reply.toolsUsed,
+      createdAt: now,
+    },
+  };
 }

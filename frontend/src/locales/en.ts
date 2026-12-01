@@ -1,6 +1,37 @@
 import type { LocaleMessages } from "./keys";
 
 const en: LocaleMessages = {
+  agents: {
+    nav: "Assistant",
+    title: "Your assistant",
+    intro:
+      "Ask about your wedding in plain words: who is in the wedding party, what a vendor costs, what is left in the budget. It answers from your own Weddly data.",
+    key_title: "Connect your Anthropic key",
+    key_body:
+      "The assistant runs on your own Anthropic account, so you pay Anthropic directly for what you use. The key is stored encrypted and is never shown again.",
+    key_placeholder: "sk-ant-…",
+    key_save: "Save key",
+    key_remove: "Remove key",
+    key_remove_confirm:
+      "Remove your API key? The assistant stops answering until you add it again.",
+    key_saved_hint: "Key ending in {hint}",
+    start: "Start chatting",
+    empty: "Ask your first question below.",
+    suggestion_witness: "Who is my witness?",
+    suggestion_cake: "How much does the cake cost?",
+    suggestion_budget: "What is left in the budget?",
+    input_placeholder: "Ask about your wedding…",
+    send: "Send",
+    thinking: "Thinking…",
+    clear: "Clear chat",
+    clear_confirm: "Clear this conversation? Your key and the assistant stay as they are.",
+    checked_data: "Checked against your wedding data",
+    you: "You",
+    agent: "Assistant",
+    error_key_missing: "Add your Anthropic key first.",
+    error_key_rejected: "Anthropic did not accept this key. Check it and save it again.",
+    error_generic: "The assistant could not answer. Try again.",
+  },
   common: {
     save: "Save",
     saving: "Saving…",

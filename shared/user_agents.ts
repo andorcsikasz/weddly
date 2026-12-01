@@ -22,27 +22,28 @@ export interface UserAgent {
   updatedAt: number;
 }
 
-export interface UserAgentRun {
+/** One message in an agent's chat. Tool calls are not shown as messages; `toolsUsed`
+ *  says which of the couple's data the answer was read from. */
+export interface AgentChatMessage {
   id: number;
-  agentId: number;
-  prompt: string;
-  output: string | null;
-  status: "ok" | "error";
-  errorCode: string | null;
+  role: "user" | "assistant";
+  content: string;
   toolsUsed: string[];
   createdAt: number;
 }
 
-export interface UserAgentRunResult {
-  runId: number;
-  output: string;
-  toolsUsed: string[];
+/** What one send returns: the message the user just wrote, and the agent's answer. */
+export interface AgentChatReply {
+  userMessage: AgentChatMessage;
+  assistantMessage: AgentChatMessage;
 }
 
 /** Read-only tools every agent gets. Listed here so the UI can say what an agent can see. */
 export const AGENT_TOOL_NAMES = [
   "get_wedding_overview",
   "list_guests",
+  "list_wedding_party",
+  "list_suppliers",
   "list_budget_lines",
   "list_planning_items",
 ] as const;
