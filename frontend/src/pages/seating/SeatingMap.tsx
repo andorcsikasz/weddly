@@ -9,8 +9,10 @@
 import type { SeatAssignment, SeatingObstacle, SeatingTable } from "@shared/types";
 import {
   MAX_ROOM_MM,
+  MAX_TABLE_DIM_MM,
   MAX_TABLE_SEATS,
   MIN_ROOM_MM,
+  MIN_TABLE_DIM_MM,
   chairOffsets,
   maxSeatsForTable,
   tableHalfDims,
@@ -29,10 +31,10 @@ const DEFAULT_ROOM_W_MM = 12_000;
 const DEFAULT_ROOM_H_MM = 9_000;
 const GRID_STEP_MM = 500; // 50-cm grid lines — fine enough to plan furniture against
 
-const MIN_DIM_MM = 100;
-const MAX_DIM_MM = 10_000;
+const MIN_DIM_MM = MIN_TABLE_DIM_MM;
+const MAX_DIM_MM = MAX_TABLE_DIM_MM;
 const MIN_SEATS = 1;
-const MAX_SEATS = 40;
+const MAX_SEATS = MAX_TABLE_SEATS;
 // Standard chair dimensions in mm. Stays constant regardless of table size —
 // real chairs don't shrink when you swap to a smaller table.
 const CHAIR_WIDTH_MM = 440;

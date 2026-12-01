@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { req, wipeAll, registerAndVerify, bootstrapCouple } from "../helpers";
 import { issueSession } from "../../src/auth/session";
 import { db } from "../../src/db";
+import { MAX_TABLE_SEATS } from "../../../shared/seating";
 
 const BASE = `http://localhost:${process.env.PORT ?? "8791"}`;
 
@@ -103,7 +104,7 @@ describe("seating tables: create validation", () => {
     expect(r.status).toBe(400);
   });
 
-  test("rejects seats outside 1..40", async () => {
+  test("rejects seats outside 1..MAX_TABLE_SEATS", async () => {
     wipeAll();
     const { token } = await bootstrapCouple("st-create-3@weddly.test");
     const low = await req(
@@ -116,10 +117,32 @@ describe("seating tables: create validation", () => {
     const high = await req(
       "POST",
       "/api/seating/tables",
-      { label: "T", shape: "round", seats: 41, x_mm: 0, y_mm: 0 },
+      { label: "T", shape: "round", seats: MAX_TABLE_SEATS + 1, x_mm: 0, y_mm: 0 },
       { token },
     );
     expect(high.status).toBe(400);
+  });
+
+  test("accepts a 70-guest long table (the editor's reported case)", async () => {
+    wipeAll();
+    const { token } = await bootstrapCouple("st-create-70@weddly.test");
+    const res = await req<{ table: { seats: number }; seats_clamped?: boolean }>(
+      "POST",
+      "/api/seating/tables",
+      {
+        label: "Főasztal",
+        shape: "long",
+        seats: 70,
+        x_mm: 1000,
+        y_mm: 1000,
+        width_mm: 8000,
+        length_mm: 20000,
+      },
+      { token },
+    );
+    expect(res.status).toBe(201);
+    expect(res.data.seats_clamped).toBeUndefined();
+    expect(res.data.table.seats).toBe(70);
   });
 
   test("rejects non-finite x/y", async () => {

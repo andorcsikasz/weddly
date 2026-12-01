@@ -6,9 +6,16 @@
 import type { SeatingTable, TableShape } from "./types";
 
 /** Hard ceiling on seats per table, independent of footprint. Mirrors the
- *  backend's 1–40 validation range so both steppers stop where the server
- *  would reject. */
-export const MAX_TABLE_SEATS = 40;
+ *  backend's 1–80 validation range so both steppers stop where the server
+ *  would reject. 80 covers a 70-guest long table (a 20 m × 8 m footprint at
+ *  the 80 cm pitch) with room to spare. */
+export const MAX_TABLE_SEATS = 80;
+
+/** Table footprint bounds in mm, per side. Single-sourced for the editor
+ *  clamp, the PATCH validator and the PDF/canvas scale. The ceiling is well
+ *  under MAX_ROOM_MM, so a table always fits inside the room it sits in. */
+export const MIN_TABLE_DIM_MM = 100;
+export const MAX_TABLE_DIM_MM = 30_000;
 
 /** Standard chair width in mm — used as the pitch when computing how many
  *  seats fit around a given table. Real banquet chairs sit ~50 cm wide,

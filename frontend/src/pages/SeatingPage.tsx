@@ -2176,6 +2176,9 @@ export default function SeatingPage() {
                 seatGuests={seatGuestsByTable.get(selectedId)}
                 candidates={unseatedCandidates}
                 onAssign={(seatIndex, guestId) => requestAssign(selectedId, seatIndex, guestId)}
+                onDropSeat={dropToSeat}
+                onSeatedDragStart={startSeatedDrag}
+                onSeatedDragEnd={endSeatedDrag}
                 onUnassign={unassignGuest}
                 onClose={() => setSelectedId(null)}
                 t={t}
@@ -2795,7 +2798,7 @@ function TableEditor({
   const hasTwoDims = table.shape === "long" || table.shape === "head";
   const xMeters = (table.x_mm / 1000).toFixed(1);
   const yMeters = (table.y_mm / 1000).toFixed(1);
-  // Live seat cap: geometry bound + the server's hard 1-40 range.
+  // Live seat cap: geometry bound + the server's hard 1–MAX_TABLE_SEATS range.
   const seatCap = Math.min(
     MAX_TABLE_SEATS,
     maxSeatsForTable(table.shape, table.width_mm, table.length_mm),
@@ -3657,6 +3660,9 @@ function TableSeatPanel({
   seatGuests,
   candidates,
   onAssign,
+  onDropSeat,
+  onSeatedDragStart,
+  onSeatedDragEnd,
   onUnassign,
   onClose,
   t,
@@ -3665,6 +3671,11 @@ function TableSeatPanel({
   seatGuests: Map<number, { id: number; name: string; dietary?: string | null }> | undefined;
   candidates: { id: number; name: string }[];
   onAssign: (seatIndex: number, guestId: number) => void;
+  /** Same drop path as the canvas seats: a dragged guest lands through
+   *  requestAssign, so an occupied seat gets the swap prompt. */
+  onDropSeat: (tableId: number, seatIndex: number, e: DragEvent) => void;
+  onSeatedDragStart: (guestId: number) => void;
+  onSeatedDragEnd: (e: DragEvent) => void;
   onUnassign: (guestId: number) => void;
   onClose: () => void;
   t: (key: string) => string;
@@ -3732,6 +3743,8 @@ function TableSeatPanel({
           return (
             <li
               key={i}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => onDropSeat(table.id, i, e)}
               className={`rounded-lg text-sm ${
                 guest
                   ? "flex items-center gap-2 bg-ink-50 px-2 py-1.5 dark:bg-umber-800"
@@ -3745,7 +3758,18 @@ function TableSeatPanel({
                   <span className="w-5 shrink-0 text-center text-[10px] font-semibold text-ink-400 dark:text-umber-500">
                     {i + 1}
                   </span>
-                  <span className="flex-1 truncate font-medium text-ink-900 dark:text-paper-50">
+                  <span
+                    draggable
+                    onDragStart={(e) => {
+                      const data: DragData = { guestId: guest.id };
+                      e.dataTransfer.setData("application/x-weddly-guest", JSON.stringify(data));
+                      e.dataTransfer.effectAllowed = "move";
+                      onSeatedDragStart(guest.id);
+                    }}
+                    onDragEnd={onSeatedDragEnd}
+                    title={t("seating.seat_mode_help")}
+                    className="flex-1 cursor-grab truncate font-medium text-ink-900 active:cursor-grabbing dark:text-paper-50"
+                  >
                     {guest.name}
                   </span>
                   {guest.dietary && (

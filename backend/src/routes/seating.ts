@@ -8,7 +8,13 @@ import type {
   SeatingTable,
   TableShape,
 } from "@shared/types";
-import { defaultDimsForShape, maxSeatsForTable } from "@shared/seating";
+import {
+  MAX_TABLE_DIM_MM,
+  MAX_TABLE_SEATS,
+  MIN_TABLE_DIM_MM,
+  defaultDimsForShape,
+  maxSeatsForTable,
+} from "@shared/seating";
 import { db, now } from "../db";
 import { addAuditLog } from "../lib/audit";
 import { getCoupleForUser } from "../domain/couples";
@@ -163,8 +169,9 @@ interface UpsertTableBody {
 
 // Hard caps on dimensions: a single table over 10m is almost certainly a typo
 // and would blow the canvas/PDF layout. 100mm is below any real banquet table.
-const MIN_DIM_MM = 100;
-const MAX_DIM_MM = 10_000;
+const MIN_DIM_MM = MIN_TABLE_DIM_MM;
+const MAX_DIM_MM = MAX_TABLE_DIM_MM;
+const MAX_OBSTACLE_DIM_MM = 10_000;
 
 function parseTableBody(body: UpsertTableBody) {
   const label = typeof body.label === "string" ? body.label.trim() : "";
@@ -174,8 +181,8 @@ function parseTableBody(body: UpsertTableBody) {
     ? (shapeRaw as TableShape)
     : "round";
   const seatsNum = Number(body.seats ?? 8);
-  if (!Number.isFinite(seatsNum) || seatsNum < 1 || seatsNum > 40) {
-    throw new HttpError(400, "seats must be 1–40");
+  if (!Number.isFinite(seatsNum) || seatsNum < 1 || seatsNum > MAX_TABLE_SEATS) {
+    throw new HttpError(400, `seats must be 1–${MAX_TABLE_SEATS}`);
   }
   // Soft cap applied later once we know the dimensions — keep the raw
   // request here, clamp at the very end after width/length are settled.
@@ -776,13 +783,15 @@ function parseObstacleBody(body: UpsertObstacleBody, existing?: ObstacleRow) {
   const y_mm = num(body.y_mm, existing?.y_mm ?? 0, "y_mm");
   let width_mm = num(body.width_mm, existing?.width_mm ?? 800, "width_mm");
   let length_mm = num(body.length_mm, existing?.length_mm ?? 1600, "length_mm");
+  // Obstacles keep the original 10 m ceiling: a 20 m pillar or bar is a typo,
+  // not a room feature. Only tables were raised for long banquet tables.
   if (
     width_mm < MIN_DIM_MM ||
-    width_mm > MAX_DIM_MM ||
+    width_mm > MAX_OBSTACLE_DIM_MM ||
     length_mm < MIN_DIM_MM ||
-    length_mm > MAX_DIM_MM
+    length_mm > MAX_OBSTACLE_DIM_MM
   ) {
-    throw new HttpError(400, `dimensions must be ${MIN_DIM_MM}–${MAX_DIM_MM} mm`);
+    throw new HttpError(400, `dimensions must be ${MIN_DIM_MM}–${MAX_OBSTACLE_DIM_MM} mm`);
   }
   // A pillar is a circle: one diameter, collapsed the same way round tables are.
   if (kind === "pillar") {
