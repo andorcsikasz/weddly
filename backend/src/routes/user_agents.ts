@@ -17,7 +17,18 @@
 // key, but a script looping over the endpoint should still not hammer the API
 // from our hostname.
 
+import { HttpError as _HttpError } from "../lib/http";
+import type { AgentActionKind } from "@shared/user_agents";
 import {
+  applyProposal,
+  claimProposal,
+  closeProposal,
+  cancelProposal,
+  quoteDecisionOf,
+} from "../domain/agent_actions";
+import { answerQuoteAsCouple } from "./booking_quotes";
+import {
+  openActionsFor,
   agentKeyStatus,
   clearMessages,
   createAgent,
@@ -97,7 +108,48 @@ async function handleClear(ctx: Ctx): Promise<Response> {
   return json({ ok: true });
 }
 
+async function handleOpenActions(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  return json({ actions: openActionsFor(userId, parseId(ctx.params.id)) });
+}
+
+/** The couple pressed Confirm. The proposal is claimed first, so a double click
+ *  writes once; the outcome is recorded whether it worked or not. */
+async function handleConfirmAction(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  const actionId = parseId(ctx.params.actionId);
+  const { row, payload } = claimProposal(userId, actionId);
+  const kind = row.kind as AgentActionKind;
+  try {
+    let result: string;
+    if (kind === "answer_quote") {
+      const d = quoteDecisionOf(payload);
+      answerQuoteAsCouple({ userId, quoteId: d.quoteId, decision: d.decision, reason: d.reason });
+      result =
+        d.decision === "accept"
+          ? "The quote is accepted and the vendor has been told."
+          : "The quote is declined and the vendor has been told.";
+    } else {
+      result = applyProposal(userId, row.couple_id, kind, payload);
+    }
+    closeProposal(actionId, "done", result);
+    return json({ ok: true, result });
+  } catch (err) {
+    const message = err instanceof _HttpError ? err.message : "The change could not be made.";
+    closeProposal(actionId, "failed", message);
+    throw err;
+  }
+}
+
+async function handleCancelAction(ctx: Ctx): Promise<Response> {
+  const userId = requireAuth(ctx);
+  return json({ action: cancelProposal(userId, parseId(ctx.params.actionId)) });
+}
+
 export function registerUserAgentRoutes(router: Router) {
+  router.get("/api/agents/:id/actions", handleOpenActions, true);
+  router.post("/api/agents/actions/:actionId/confirm", handleConfirmAction, true);
+  router.post("/api/agents/actions/:actionId/cancel", handleCancelAction, true);
   router.get("/api/agents/key", handleKeyStatus, true);
   router.put("/api/agents/key", handleKeySave, true);
   router.delete("/api/agents/key", handleKeyDelete, true);

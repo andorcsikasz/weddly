@@ -31,6 +31,19 @@ export interface LocaleMessages {
     key_remove_confirm: string;
     /** "Key ending in {hint}". */
     key_saved_hint: string;
+    /** Disclosure that walks through finding the key in the Anthropic Console. */
+    key_guide_toggle: string;
+    key_guide_step1: string;
+    key_guide_step2: string;
+    key_guide_step3: string;
+    key_guide_step4: string;
+    key_guide_step5: string;
+    key_guide_open: string;
+    key_guide_note: string;
+    key_show: string;
+    key_hide: string;
+    key_format_hint: string;
+    key_change: string;
     start: string;
     empty: string;
     suggestion_witness: string;
@@ -43,6 +56,25 @@ export interface LocaleMessages {
     clear_confirm: string;
     /** Shown under an answer that was read from the couple's data. */
     checked_data: string;
+    /** Shown under a reply that moved something on the seating plan. */
+    changed_plan: string;
+    actions_title: string;
+    action_confirm: string;
+    action_dismiss: string;
+    action_pending_note: string;
+    action_field_rsvp: string;
+    action_field_paid: string;
+    action_field_planned: string;
+    action_field_actual: string;
+    action_field_decision: string;
+    value_yes: string;
+    value_maybe: string;
+    value_no: string;
+    value_pending: string;
+    value_paid: string;
+    value_unpaid: string;
+    value_accept: string;
+    value_decline: string;
     you: string;
     agent: string;
     error_key_missing: string;

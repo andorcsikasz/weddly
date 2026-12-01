@@ -89,7 +89,15 @@ export function getCoupleBooking(
   ctx: Ctx,
   bookingId: number,
 ): { booking: BookingRow; coupleId: number } {
-  const userId = requireAuth(ctx);
+  return getCoupleBookingForUser(requireAuth(ctx), bookingId);
+}
+
+/** The same check for callers that already hold a user id (the assistant's
+ *  confirm step), so there is still one definition of "this couple's booking". */
+export function getCoupleBookingForUser(
+  userId: number,
+  bookingId: number,
+): { booking: BookingRow; coupleId: number } {
   const couple = getCoupleForUser(userId);
   if (!couple) {
     throw new HttpError(403, "Couple workspace required", { code: "no_couple" });

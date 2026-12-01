@@ -3220,3 +3220,21 @@ CREATE TABLE IF NOT EXISTS user_agent_messages (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_user_agent_messages_agent ON user_agent_messages(agent_id, id);
+
+-- Changes the assistant has PROPOSED and is waiting for the couple to confirm.
+-- The model can only write a row here; nothing it proposes touches the couple's
+-- data until a person presses Confirm (domain/agent_actions.ts). `before` is
+-- stored so a confirm after the data moved on is refused rather than applied.
+CREATE TABLE IF NOT EXISTS user_agent_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id INTEGER NOT NULL REFERENCES user_agents(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  couple_id INTEGER NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,                                          -- see AGENT_ACTION_KINDS
+  payload_json TEXT NOT NULL,                                  -- target ids + before/after values
+  status TEXT NOT NULL DEFAULT 'proposed',                     -- proposed | running | done | failed | cancelled
+  result_text TEXT,
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_user_agent_actions_user ON user_agent_actions(user_id, status);

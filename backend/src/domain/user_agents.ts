@@ -2,9 +2,11 @@
 // chat conversation.
 //
 // Trust boundary, in one sentence: an agent runs on the USER'S key, and every
-// tool it can call is a fixed, read-only query bound to THE USER'S COUPLE. The
-// model never writes SQL, never names a couple id, and never sees a contact
-// detail (no guest or party emails, phone numbers or invite codes).
+// tool it can call is a fixed query bound to THE USER'S COUPLE. The model never
+// writes SQL, never names a couple id, and never sees a contact detail (no guest
+// or party emails, phone numbers or invite codes). Almost every tool is
+// read-only; the seating tools (domain/agent_seating.ts) are the only writes, and
+// they run through the seating editor's own rules: billing gate, audit log.
 //
 // The key is AES-256-GCM encrypted (lib/google_calendar.ts) and is only ever
 // decrypted inside sendMessage, for the duration of one reply.
@@ -32,6 +34,19 @@ import {
 import { decryptToken, encryptToken } from "../lib/google_calendar";
 import { HttpError } from "../lib/http";
 import { getCoupleForUser } from "./couples";
+import {
+  ACTION_TOOL_DEFS,
+  ACTION_TOOL_NAMES,
+  executeActionTool,
+  listOpenActions,
+} from "./agent_actions";
+import { AGENT_READ_TOOL_DEFS, localToday, runAgentReadTool } from "./agent_reads";
+import {
+  SEATING_TOOL_DEFS,
+  SeatingToolError,
+  executeSeatingTool,
+  isSeatingTool,
+} from "./agent_seating";
 
 const MAX_AGENTS_PER_USER = 20;
 const MAX_NAME = 80;
@@ -155,6 +170,12 @@ function parseModel(raw: unknown): AgentModel {
     throw new HttpError(400, "Unknown model", { code: "invalid_agent" });
   }
   return raw as AgentModel;
+}
+
+/** Changes the couple has not yet confirmed or refused, for one of their agents. */
+export function openActionsFor(userId: number, agentId: number) {
+  ownedAgentRow(userId, agentId);
+  return listOpenActions(userId, agentId);
 }
 
 export function listAgents(userId: number): UserAgent[] {
@@ -356,15 +377,25 @@ export const AGENT_TOOL_DEFS: AgentToolDef[] = [
   },
   {
     name: "list_planning_items",
-    description: "Planning tasks and decisions: title, kind, due date, whether done, topic.",
+    description:
+      "Planning items: tasks (with due date and done flag), ideas and the day-of schedule (with scheduled time). Filter by kind, or ask for open tasks only to see what is still to do.",
     input_schema: {
       type: "object",
       properties: {
+        kind: {
+          type: "string",
+          enum: ["task", "idea", "schedule"],
+          description: "Only this kind of item.",
+        },
+        open_only: { type: "boolean", description: "Only tasks not yet done." },
         search: { type: "string", description: "Matches part of the title or topic." },
       },
       additionalProperties: false,
     },
   },
+  ...AGENT_READ_TOOL_DEFS,
+  ...SEATING_TOOL_DEFS,
+  ...ACTION_TOOL_DEFS,
 ];
 
 /** LIKE pattern for a user-typed search. Escapes the LIKE wildcards so "100%" means 100%. */
@@ -452,23 +483,58 @@ function runListBudgetLines(coupleId: number, input: Record<string, unknown>): u
 
 function runListPlanningItems(coupleId: number, input: Record<string, unknown>): unknown[] {
   const term = likeTerm(input);
+  const kind = ["task", "idea", "schedule"].includes(String(input.kind))
+    ? String(input.kind)
+    : null;
+  const openOnly = input.open_only === true ? 1 : 0;
   return db
     .prepare(
-      `SELECT title, kind, due_date, done, topic FROM planning_items
+      `SELECT title, kind, due_date, scheduled_time, done, topic FROM planning_items
         WHERE couple_id = ?
+          AND (? IS NULL OR kind = ?)
+          AND (? = 0 OR (kind = 'task' AND done = 0))
           AND (? IS NULL OR title LIKE ? ESCAPE '\\' OR topic LIKE ? ESCAPE '\\')
-        ORDER BY due_date IS NULL, due_date, id LIMIT ${TOOL_ROW_LIMIT}`,
+        ORDER BY due_date IS NULL, due_date, scheduled_time, id LIMIT ${TOOL_ROW_LIMIT}`,
     )
-    .all(coupleId, term, term, term) as unknown[];
+    .all(coupleId, kind, kind, openOnly, term, term, term) as unknown[];
 }
 
-/** Runs one tool for one couple. Unknown names are an error result, not a throw. */
+/** Runs one tool for one couple. Unknown names are an error result, not a throw.
+ *  Seating tools need the acting user, because their writes are audited against
+ *  them and checked against that user's billing. */
 export function executeAgentTool(
   coupleId: number,
   name: string,
   input: Record<string, unknown>,
+  actor?: { userId: number; agentId?: number },
 ): { content: string; isError: boolean } {
   let data: unknown;
+  if (ACTION_TOOL_NAMES.has(name)) {
+    if (!actor || actor.agentId === undefined) {
+      return { content: "This tool needs a signed-in user.", isError: true };
+    }
+    try {
+      data = executeActionTool(
+        { userId: actor.userId, coupleId, agentId: actor.agentId },
+        name,
+        input,
+      );
+    } catch (err) {
+      if (err instanceof HttpError) return { content: err.message, isError: true };
+      throw err;
+    }
+    return { content: JSON.stringify(data ?? null, null, 2), isError: false };
+  }
+  if (isSeatingTool(name)) {
+    if (!actor) return { content: "This tool needs a signed-in user.", isError: true };
+    try {
+      data = executeSeatingTool({ userId: actor.userId, coupleId }, name, input);
+    } catch (err) {
+      if (err instanceof SeatingToolError) return { content: err.message, isError: true };
+      throw err;
+    }
+    return { content: JSON.stringify(data ?? null, null, 2), isError: false };
+  }
   switch (name) {
     case "get_wedding_overview":
       data = runOverview(coupleId);
@@ -488,8 +554,12 @@ export function executeAgentTool(
     case "list_planning_items":
       data = runListPlanningItems(coupleId, input);
       break;
-    default:
-      return { content: `Unknown tool ${name}`, isError: true };
+    default: {
+      const readOut = runAgentReadTool(coupleId, name, input);
+      if (readOut === undefined) return { content: `Unknown tool ${name}`, isError: true };
+      data = readOut;
+      break;
+    }
   }
   let text = JSON.stringify(data ?? null, null, 2);
   if (text.length > MAX_TOOL_CHARS) text = `${text.slice(0, MAX_TOOL_CHARS)}\n...[truncated]`;
@@ -499,9 +569,12 @@ export function executeAgentTool(
 // ─── Reply loop ──────────────────────────────────────────────────────────────
 
 const SYSTEM_BASE = `You are a personal assistant for a couple planning their wedding, running inside the Weddly app.
-Answer the couple's questions from the data their tools return: who is in the wedding party, what vendors cost, what is in the budget, the guest list, planning tasks.
+Answer any question about their wedding from the tools: the budget and what is left, payments due, the RSVP picture and headcount, the guest list, who still needs a seat, the seating plan, vendors, gifts, planning tasks and the day-of schedule.
 Use the tools for every question about their data; do not guess. When the data does not answer the question, say so plainly and point to where it could be added in Weddly.
-You cannot change anything. Amounts are in the currency the tools report.`;
+Lead with the answer, then the figures behind it. When you see something that needs attention now (an overdue payment, a budget line over its plan, guests without a seat, a task past its due date), say so even if they did not ask.
+Dates are relative to the day given below. Amounts are in the currency the tools report.
+You can change the seating plan directly, in two ways only: add a long table of a size the couple names, and seat guests who have no seat yet at a table. Seat families first, then friends, when asked to seat people. You cannot move or unseat anyone, or delete anything. Say what you changed in your reply, with the table's label and how many guests were seated.
+Money, RSVPs and quote answers are different: you only PROPOSE them, with the propose_* tools, and the couple confirms each one with a button under the chat. Say plainly that it is waiting for their confirmation and that nothing has changed yet. Never say a payment was made, an RSVP changed or a quote was answered until the couple has confirmed.`;
 
 /** Deterministic stand-in for the model, used when AGENT_FAKE=1 (tests only). It
  *  picks a tool from the question's keywords, then answers by quoting the tool
@@ -545,10 +618,11 @@ const AGENT_ERROR_STATUS: Record<string, number> = {
 async function answer(
   apiKey: string,
   agent: UserAgent,
-  coupleId: number,
+  actor: { userId: number; coupleId: number },
   messages: AgentMessage[],
 ): Promise<{ text: string; toolsUsed: string[] }> {
-  const system = agent.instructions ? `${SYSTEM_BASE}\n\n${agent.instructions}` : SYSTEM_BASE;
+  const dated = `${SYSTEM_BASE}\nToday is ${localToday()}.`;
+  const system = agent.instructions ? `${dated}\n\n${agent.instructions}` : dated;
   const toolsUsed: string[] = [];
   for (let step = 0; step < MAX_STEPS; step++) {
     const turn = agentFake()
@@ -581,7 +655,10 @@ async function answer(
         string,
         unknown
       >;
-      const outcome = executeAgentTool(coupleId, call.name, input);
+      const outcome = executeAgentTool(actor.coupleId, call.name, input, {
+        userId: actor.userId,
+        agentId: agent.id,
+      });
       return {
         type: "tool_result",
         tool_use_id: call.id,
@@ -627,7 +704,7 @@ export async function sendMessage(
 
   let reply: { text: string; toolsUsed: string[] };
   try {
-    reply = await answer(apiKey, agent, couple.id, messages);
+    reply = await answer(apiKey, agent, { userId, coupleId: couple.id }, messages);
   } catch (err) {
     if (err instanceof HttpError) throw err;
     if (err instanceof AgentApiError) {

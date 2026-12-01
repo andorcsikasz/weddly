@@ -47,3 +47,36 @@ export const AGENT_TOOL_NAMES = [
   "list_budget_lines",
   "list_planning_items",
 ] as const;
+
+/** The tools that change the couple's data. The chat shows a reply that ran
+ *  one of these differently from a read-only answer, so the couple can see the
+ *  plan moved. Keep in step with WRITE tools in domain/agent_seating.ts. */
+export const AGENT_WRITE_TOOL_NAMES = ["create_long_table", "seat_guests_at_table"] as const;
+
+/** Changes the assistant may PROPOSE. Each one waits for the couple's Confirm
+ *  before anything is written. Money, RSVPs and quote answers are never made
+ *  directly by the model. */
+export const AGENT_ACTION_KINDS = [
+  "set_rsvp",
+  "mark_installment_paid",
+  "update_budget_line",
+  "answer_quote",
+] as const;
+export type AgentActionKind = (typeof AGENT_ACTION_KINDS)[number];
+
+export type AgentActionStatus = "proposed" | "running" | "done" | "failed" | "cancelled";
+
+/** One proposal as the chat shows it. `changes` carries raw values (RSVP and
+ *  payment states, amounts in whole units, decisions); the page words them. */
+export interface AgentAction {
+  id: number;
+  kind: AgentActionKind;
+  status: AgentActionStatus;
+  /** A person or thing the change is about: guest name, supplier and label, budget line, quote title. */
+  subject: string;
+  changes: Array<{ field: string; from: string | number | null; to: string | number | null }>;
+  currency: string | null;
+  createdAt: number;
+  /** Set once the proposal is no longer open: what happened when it was confirmed or refused. */
+  resultText: string | null;
+}

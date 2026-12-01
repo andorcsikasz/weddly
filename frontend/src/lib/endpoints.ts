@@ -109,6 +109,7 @@ import type { BillingStatusResponse, PaymentMethodResponse } from "@shared/billi
 import type { GrowthEventKind } from "@shared/growth";
 import type { UiLocale } from "@shared/locales";
 import type {
+  AgentAction,
   AgentChatMessage,
   AgentChatReply,
   AgentKeyStatus,
@@ -1147,6 +1148,14 @@ export const agentApi = {
   send: (agentId: number, text: string) =>
     apiFetch<AgentChatReply>("POST", `/api/agents/${agentId}/messages`, { text }),
   clear: (agentId: number) => apiFetch<{ ok: true }>("DELETE", `/api/agents/${agentId}/messages`),
+  /** Changes the assistant proposed that the couple has not answered yet. */
+  actions: (agentId: number) =>
+    apiFetch<{ actions: AgentAction[] }>("GET", `/api/agents/${agentId}/actions`),
+  /** The couple confirms a proposal: the change is made now, once. */
+  confirmAction: (actionId: number) =>
+    apiFetch<{ ok: true; result: string }>("POST", `/api/agents/actions/${actionId}/confirm`),
+  cancelAction: (actionId: number) =>
+    apiFetch<{ action: AgentAction }>("POST", `/api/agents/actions/${actionId}/cancel`),
 };
 
 export const guestApi = {
@@ -4472,6 +4481,8 @@ export const photoAlbumApi = {
     /** Custom guest-link slug (#17); null clears it. */
     slug?: string | null;
     promptsEnabled?: boolean;
+    /** The note guests read above the shutter; null or blank clears it. */
+    welcomeMessage?: string | null;
   }): Promise<{ album: PhotoAlbum }> {
     const body: Record<string, unknown> = {};
     if ("isUploadEnabled" in patch) body.is_upload_enabled = patch.isUploadEnabled;
@@ -4483,6 +4494,7 @@ export const photoAlbumApi = {
     if ("coverImageUrl" in patch) body.cover_image_url = patch.coverImageUrl ?? null;
     if ("slug" in patch) body.slug = patch.slug ?? null;
     if ("promptsEnabled" in patch) body.prompts_enabled = patch.promptsEnabled;
+    if ("welcomeMessage" in patch) body.welcome_message = patch.welcomeMessage ?? null;
     return apiFetch<{ album: PhotoAlbum }>("PATCH", "/api/photo-albums/current", body);
   },
 

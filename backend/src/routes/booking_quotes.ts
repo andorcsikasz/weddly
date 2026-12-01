@@ -16,6 +16,7 @@
 //     the couple's own edit gate too, exactly like the message thread.
 
 import {
+  type BookingQuote,
   QUOTE_AMOUNT_MAX,
   QUOTE_DECLINE_REASON_MAX,
   QUOTE_LINE_LABEL_MAX,
@@ -28,7 +29,7 @@ import {
 import type { Currency } from "@shared/types";
 import { CONFIG } from "../config";
 import { addAuditLog } from "../lib/audit";
-import { type Ctx, HttpError, json, readJson, type Router } from "../lib/http";
+import { type Ctx, HttpError, json, readJson, requireAuth, type Router } from "../lib/http";
 import {
   acceptQuote,
   createQuote,
@@ -51,7 +52,12 @@ import {
   resolveVendorAccount,
   vendorCurrencyForAccount,
 } from "../domain/vendor_clients";
-import { coupleDisplayName, getCoupleBooking, vendorDisplayName } from "./booking_messages";
+import {
+  coupleDisplayName,
+  getCoupleBooking,
+  getCoupleBookingForUser,
+  vendorDisplayName,
+} from "./booking_messages";
 
 function parseId(raw: string | undefined, label: string): number {
   const n = Number(raw);
@@ -165,15 +171,6 @@ function getOwnedQuote(
   if (found === null || found.booking.vendor_account_id !== accountId) {
     throw new HttpError(404, "Quote not found", { code: "quote_not_found" });
   }
-  return found;
-}
-
-/** The couple's mirror of the same lookup, routed through the single-sourced
- *  couple guard so both sides agree about who may see a thread. */
-function getCoupleQuote(ctx: Ctx, quoteId: number): { quote: QuoteRow; booking: BookingRow } {
-  const found = getQuoteWithBooking(quoteId);
-  if (found === null) throw new HttpError(404, "Quote not found", { code: "quote_not_found" });
-  getCoupleBooking(ctx, found.booking.id);
   return found;
 }
 
@@ -293,11 +290,43 @@ function handleCoupleList(ctx: Ctx): Response {
   return json({ quotes: listQuotesForBooking(booking.id).filter((q) => q.status !== "draft") });
 }
 
-function handleCoupleAccept(ctx: Ctx): Response {
-  const quoteId = parseId(ctx.params.quoteId, "quote id");
-  const { quote: row, booking } = getCoupleQuote(ctx, quoteId);
-  const quote = acceptQuote(row);
-  markVendorCalendarDirty(booking.vendor_account_id);
+/** The couple's answer to a quote. The one definition of "answering a quote":
+ *  the couple route and the assistant's confirm step both call it, so the
+ *  vendor is told, the calendar is marked and the audit row is written the same
+ *  way whoever pressed the button. */
+export function answerQuoteAsCouple(args: {
+  userId: number;
+  quoteId: number;
+  decision: "accept" | "decline";
+  reason?: string | null;
+}): BookingQuote {
+  const found = getQuoteWithBooking(args.quoteId);
+  if (found === null) throw new HttpError(404, "Quote not found", { code: "quote_not_found" });
+  const { booking } = found;
+  getCoupleBookingForUser(args.userId, booking.id);
+
+  if (args.decision === "accept") {
+    const quote = acceptQuote(found.quote);
+    markVendorCalendarDirty(booking.vendor_account_id);
+    notifyVendorOfQuoteResponse({
+      booking,
+      quote,
+      coupleName: coupleDisplayName(booking.couple_id),
+      totalText: formatQuoteMoney(quote.total, quote.currency),
+      quoteUrl: quoteUrlForVendor(booking.id),
+    });
+    addAuditLog({
+      actor_user_id: args.userId,
+      couple_id: booking.couple_id,
+      action: "vendor_quote.accepted",
+      target_kind: "booking_quote",
+      target_id: quote.id,
+      after: { total: quote.total },
+    });
+    return quote;
+  }
+
+  const quote = declineQuote(found.quote, args.reason ?? null);
   notifyVendorOfQuoteResponse({
     booking,
     quote,
@@ -306,36 +335,31 @@ function handleCoupleAccept(ctx: Ctx): Response {
     quoteUrl: quoteUrlForVendor(booking.id),
   });
   addAuditLog({
-    actor_user_id: ctx.userId,
+    actor_user_id: args.userId,
     couple_id: booking.couple_id,
-    action: "vendor_quote.accepted",
+    action: "vendor_quote.declined",
     target_kind: "booking_quote",
     target_id: quote.id,
-    after: { total: quote.total },
+  });
+  return quote;
+}
+
+function handleCoupleAccept(ctx: Ctx): Response {
+  const quoteId = parseId(ctx.params.quoteId, "quote id");
+  const quote = answerQuoteAsCouple({
+    userId: requireAuth(ctx),
+    quoteId,
+    decision: "accept",
   });
   return json({ quote });
 }
 
 async function handleCoupleDecline(ctx: Ctx): Promise<Response> {
   const quoteId = parseId(ctx.params.quoteId, "quote id");
-  const { quote: row, booking } = getCoupleQuote(ctx, quoteId);
+  const userId = requireAuth(ctx);
   const body = await readJson<Record<string, unknown>>(ctx.req);
   const reason = optionalText(body.reason, QUOTE_DECLINE_REASON_MAX, "bad_reason") ?? null;
-  const quote = declineQuote(row, reason);
-  notifyVendorOfQuoteResponse({
-    booking,
-    quote,
-    coupleName: coupleDisplayName(booking.couple_id),
-    totalText: formatQuoteMoney(quote.total, quote.currency),
-    quoteUrl: quoteUrlForVendor(booking.id),
-  });
-  addAuditLog({
-    actor_user_id: ctx.userId,
-    couple_id: booking.couple_id,
-    action: "vendor_quote.declined",
-    target_kind: "booking_quote",
-    target_id: quote.id,
-  });
+  const quote = answerQuoteAsCouple({ userId, quoteId, decision: "decline", reason });
   return json({ quote });
 }
 
