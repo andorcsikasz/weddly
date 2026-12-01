@@ -10,7 +10,7 @@ import { req, wipeAll, bootstrapCouple } from "../helpers";
 interface Obstacle {
   id: number;
   label: string;
-  kind: "pillar" | "block";
+  kind: string;
   x_mm: number;
   y_mm: number;
   width_mm: number;
@@ -29,6 +29,41 @@ async function addObstacle(token: string, body: Record<string, unknown> = {}) {
 }
 
 describe("seating obstacles", () => {
+  test("every preset kind is stored and reads back as itself, not as a block", async () => {
+    await wipeAll();
+    const { token } = await bootstrapCouple("obstacles-kinds@weddly.test");
+    const kinds = [
+      "pillar",
+      "block",
+      "food",
+      "dance_floor",
+      "gate",
+      "stage",
+      "bar",
+      "dj",
+      "cake",
+      "gifts",
+      "photo",
+    ];
+    for (const kind of kinds) {
+      const created = await addObstacle(token, { kind, label: kind });
+      expect(created.status).toBe(201);
+      expect(created.data.obstacle.kind).toBe(kind);
+    }
+    const plan = await req<{ obstacles: Obstacle[] }>("GET", "/api/seating/plan", undefined, {
+      token,
+    });
+    const stored = plan.data.obstacles.map((o) => o.kind).sort();
+    expect(stored).toEqual([...kinds].sort());
+  });
+
+  test("an unknown kind is refused", async () => {
+    await wipeAll();
+    const { token } = await bootstrapCouple("obstacles-badkind@weddly.test");
+    const res = await addObstacle(token, { kind: "fountain" });
+    expect(res.status).toBe(400);
+  });
+
   test("create, read in the plan, update, delete", async () => {
     await wipeAll();
     const { token } = await bootstrapCouple("obstacles-crud@weddly.test");

@@ -14,7 +14,9 @@ import {
   MIN_TABLE_DIM_MM,
   defaultDimsForShape,
   maxSeatsForTable,
+  obstacleDefaultDims,
 } from "@shared/seating";
+import { OBSTACLE_KINDS } from "@shared/types";
 import { db, now } from "../db";
 import { addAuditLog } from "../lib/audit";
 import { getCoupleForUser } from "../domain/couples";
@@ -751,7 +753,7 @@ function handleListConflicts(ctx: Ctx): Response {
 // floor space on the plan and print as grey hatching. Writes are last-write-
 // wins (one person moves a pillar at a time), so there is no If-Match guard.
 
-const VALID_OBSTACLE_KINDS: ReadonlySet<ObstacleKind> = new Set(["pillar", "block"]);
+const VALID_OBSTACLE_KINDS: ReadonlySet<ObstacleKind> = new Set(OBSTACLE_KINDS);
 const OBSTACLE_LABEL_MAX = 60;
 
 interface UpsertObstacleBody {
@@ -771,9 +773,10 @@ function parseObstacleBody(body: UpsertObstacleBody, existing?: ObstacleRow) {
   }
   const kindRaw = body.kind ?? existing?.kind ?? "block";
   if (!VALID_OBSTACLE_KINDS.has(kindRaw as ObstacleKind)) {
-    throw new HttpError(400, "kind must be pillar or block");
+    throw new HttpError(400, `kind must be one of ${OBSTACLE_KINDS.join(", ")}`);
   }
   const kind = kindRaw as ObstacleKind;
+  const dflt = obstacleDefaultDims(kind);
   const num = (v: unknown, fallback: number, what: string): number => {
     const n = Number(v ?? fallback);
     if (!Number.isFinite(n)) throw new HttpError(400, `${what} must be finite`);
@@ -781,8 +784,8 @@ function parseObstacleBody(body: UpsertObstacleBody, existing?: ObstacleRow) {
   };
   const x_mm = num(body.x_mm, existing?.x_mm ?? 0, "x_mm");
   const y_mm = num(body.y_mm, existing?.y_mm ?? 0, "y_mm");
-  let width_mm = num(body.width_mm, existing?.width_mm ?? 800, "width_mm");
-  let length_mm = num(body.length_mm, existing?.length_mm ?? 1600, "length_mm");
+  let width_mm = num(body.width_mm, existing?.width_mm ?? dflt.width_mm, "width_mm");
+  let length_mm = num(body.length_mm, existing?.length_mm ?? dflt.length_mm, "length_mm");
   // Obstacles keep the original 10 m ceiling: a 20 m pillar or bar is a typo,
   // not a room feature. Only tables were raised for long banquet tables.
   if (

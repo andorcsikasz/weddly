@@ -3,7 +3,7 @@
 // SVG user units). Callers pass in half-dimensions in their own unit; the
 // returned chair offsets come back in the same unit.
 
-import type { SeatingTable, TableShape } from "./types";
+import { OBSTACLE_KINDS, type ObstacleKind, type SeatingTable, type TableShape } from "./types";
 
 /** Hard ceiling on seats per table, independent of footprint. Mirrors the
  *  backend's 1–80 validation range so both steppers stop where the server
@@ -71,6 +71,40 @@ export function defaultDimsForShape(shape: TableShape): { width_mm: number; leng
   if (shape === "head") return { width_mm: 900, length_mm: 4000 };
   if (shape === "square") return { width_mm: 1600, length_mm: 1600 };
   return { width_mm: 1500, length_mm: 1500 };
+}
+
+/** True when `v` is a floor-obstacle kind the server stores. */
+export function isObstacleKind(v: unknown): v is ObstacleKind {
+  return typeof v === "string" && (OBSTACLE_KINDS as readonly string[]).includes(v);
+}
+
+/** Starting footprint for each obstacle kind, in mm. A pillar is a circle, so
+ *  only its width (the diameter) matters; everything else is a rectangle with
+ *  `width_mm` across and `length_mm` along. The couple resizes after placing. */
+export function obstacleDefaultDims(kind: ObstacleKind): { width_mm: number; length_mm: number } {
+  switch (kind) {
+    case "pillar":
+      return { width_mm: 600, length_mm: 600 };
+    case "food":
+      return { width_mm: 800, length_mm: 2400 };
+    case "dance_floor":
+      return { width_mm: 4000, length_mm: 4000 };
+    case "gate":
+      return { width_mm: 400, length_mm: 1600 };
+    case "stage":
+      return { width_mm: 1200, length_mm: 2400 };
+    case "bar":
+      return { width_mm: 600, length_mm: 2000 };
+    case "dj":
+      return { width_mm: 600, length_mm: 1000 };
+    case "cake":
+    case "gifts":
+      return { width_mm: 800, length_mm: 1200 };
+    case "photo":
+      return { width_mm: 1500, length_mm: 1500 };
+    default:
+      return { width_mm: 800, length_mm: 1600 };
+  }
 }
 
 /** Soft cap on seats given a table's footprint. Round → circumference /

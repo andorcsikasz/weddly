@@ -1843,7 +1843,20 @@ export interface SeatingTable {
 
 /** Non-seating floor-plan object: a pillar, bar, stage or DJ booth. Lives in
  *  its own table so it never counts as a table, a seat or a guest place. */
-export type ObstacleKind = "pillar" | "block";
+export const OBSTACLE_KINDS = [
+  "pillar",
+  "block",
+  "food",
+  "dance_floor",
+  "gate",
+  "stage",
+  "bar",
+  "dj",
+  "cake",
+  "gifts",
+  "photo",
+] as const;
+export type ObstacleKind = (typeof OBSTACLE_KINDS)[number];
 
 export interface SeatingObstacle {
   id: number;

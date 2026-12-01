@@ -6881,6 +6881,15 @@ export interface LocaleMessages {
     obstacle_kind_label: string;
     obstacle_kind_pillar: string;
     obstacle_kind_block: string;
+    obstacle_kind_food: string;
+    obstacle_kind_dance_floor: string;
+    obstacle_kind_gate: string;
+    obstacle_kind_stage: string;
+    obstacle_kind_bar: string;
+    obstacle_kind_dj: string;
+    obstacle_kind_cake: string;
+    obstacle_kind_gifts: string;
+    obstacle_kind_photo: string;
     obstacle_label_placeholder: string;
     obstacle_rotate: string;
     obstacle_delete: string;

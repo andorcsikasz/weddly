@@ -6,14 +6,15 @@
 // column layout; the map is where pixel-perfect (millimetre) layout lives,
 // and that's what the PDF export consumes.
 
-import type {
-  Couple,
-  Guest,
-  ObstacleKind,
-  SeatAssignment,
-  SeatingObstacle,
-  SeatingTable,
-  TableShape,
+import {
+  OBSTACLE_KINDS,
+  type Couple,
+  type Guest,
+  type ObstacleKind,
+  type SeatAssignment,
+  type SeatingObstacle,
+  type SeatingTable,
+  type TableShape,
 } from "@shared/types";
 import {
   MAX_TABLE_SEATS,
@@ -24,6 +25,7 @@ import {
   isDefaultTableLabel,
   isRoomDimension,
   maxSeatsForTable,
+  obstacleDefaultDims,
   previewHalfDims,
   seatingProgress,
 } from "@shared/seating";
@@ -146,6 +148,7 @@ export default function SeatingPage() {
   // count as a table, a seat or capacity. Selection is exclusive with tables.
   const [obstacles, setObstacles] = useState<SeatingObstacle[]>([]);
   const [selectedObstacleId, setSelectedObstacleId] = useState<number | null>(null);
+  const [obstacleMenuOpen, setObstacleMenuOpen] = useState(false);
   // PDF preview shown before download. Holds an object URL we revoke on close.
   const [preview, setPreview] = useState<PdfPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState<string | null>(null);
@@ -1268,16 +1271,16 @@ export default function SeatingPage() {
   }, []);
 
   async function addObstacle(kind: ObstacleKind) {
-    // Pillars are circles (one diameter); blocks are a bar-sized rectangle.
-    // Both start at the room centre; the couple moves and names them after.
-    const isPillar = kind === "pillar";
+    // Every kind starts at the room centre with its own footprint; the couple
+    // moves, resizes and names it after.
+    const dims = obstacleDefaultDims(kind);
     const payload = {
       kind,
       label: t(`seating.obstacle_kind_${kind}`),
       x_mm: Math.round(roomWidthMm / 2),
       y_mm: Math.round(roomHeightMm / 2),
-      width_mm: isPillar ? 600 : 800,
-      length_mm: isPillar ? 600 : 1600,
+      width_mm: dims.width_mm,
+      length_mm: dims.length_mm,
     };
     try {
       const res = await runSaving(() => seatingApi.createObstacle(payload));
@@ -1919,13 +1922,49 @@ export default function SeatingPage() {
                 {t("seating.pdf_cancel")}
               </button>
             )}
-            <button
-              type="button"
-              className="btn-outline btn-sm shrink-0 self-stretch whitespace-nowrap"
-              onClick={() => void addObstacle("block")}
-            >
-              <Plus size={16} /> {t("seating.add_obstacle")}
-            </button>
+            <div className="relative shrink-0 self-stretch">
+              <button
+                type="button"
+                className="btn-outline btn-sm h-full whitespace-nowrap"
+                aria-haspopup="menu"
+                aria-expanded={obstacleMenuOpen}
+                onClick={() => setObstacleMenuOpen((open) => !open)}
+              >
+                <Plus size={16} /> {t("seating.add_obstacle")}
+              </button>
+              {obstacleMenuOpen ? (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    aria-hidden
+                    onClick={() => setObstacleMenuOpen(false)}
+                  />
+                  <ul
+                    role="menu"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setObstacleMenuOpen(false);
+                    }}
+                    className="absolute right-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-xl border border-paper-200 bg-paper-50 p-1 shadow-lg dark:border-umber-700 dark:bg-umber-900"
+                  >
+                    {OBSTACLE_KINDS.map((k) => (
+                      <li key={k} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setObstacleMenuOpen(false);
+                            void addObstacle(k);
+                          }}
+                          className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-sm text-ink-800 hover:bg-paper-200 dark:text-paper-100 dark:hover:bg-umber-800"
+                        >
+                          {t(`seating.obstacle_kind_${k}`)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
             <button
               type="button"
               className="btn-primary shrink-0 self-stretch whitespace-nowrap py-0"
@@ -3504,7 +3543,7 @@ function ObstacleEditor({
   t: ReturnType<typeof useT>["t"];
 }) {
   const isPillar = obstacle.kind === "pillar";
-  const kinds: ObstacleKind[] = ["pillar", "block"];
+  const kinds: readonly ObstacleKind[] = OBSTACLE_KINDS;
   return (
     <div className="card space-y-2.5 p-3">
       <EditableHeading

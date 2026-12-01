@@ -2,6 +2,7 @@
 // the seating plan route and both seating PDF paths, so the printed plan and
 // the on-screen one read the same rows through the same mapper.
 
+import { isObstacleKind } from "@shared/seating";
 import type { ObstacleKind, SeatingObstacle } from "@shared/types";
 import { db } from "../db";
 
@@ -24,7 +25,9 @@ export function toObstacle(r: ObstacleRow): SeatingObstacle {
     id: r.id,
     couple_id: r.couple_id,
     label: r.label,
-    kind: (r.kind === "pillar" ? "pillar" : "block") as ObstacleKind,
+    // Pass the stored kind through. Collapsing unknown kinds to "block" made
+    // every preset saved after the first two reload as a plain block.
+    kind: (isObstacleKind(r.kind) ? r.kind : "block") as ObstacleKind,
     x_mm: r.x_mm,
     y_mm: r.y_mm,
     width_mm: r.width_mm,
