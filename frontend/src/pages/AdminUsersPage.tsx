@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   ChevronUp,
   DollarSign,
+  EllipsisVertical,
   Flag,
   FlagOff,
   FlaskConical,
@@ -30,7 +31,8 @@ import {
   User,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { SupplierCategory } from "@shared/suppliers";
 import {
   AdminEmptyState,
@@ -143,6 +145,45 @@ export function resolveAdminWorkspaceMembers(
     .map((partner) => ({ partner, user: userById.get(partner.id) ?? null }));
 }
 
+/** One row inside the per-user action menu — icon + label, optional trailing
+ *  badge for an already-done state (e.g. "sent this session"). Pure
+ *  presentation; the menu itself owns open/close. */
+function AdminRowMenuItem({
+  icon,
+  label,
+  onClick,
+  disabled,
+  tone = "default",
+  trailing,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  tone?: "default" | "danger" | "success";
+  trailing?: ReactNode;
+}) {
+  const toneClass =
+    tone === "danger"
+      ? "text-blush-700 dark:text-blush-300"
+      : tone === "success"
+        ? "text-sage-700 dark:text-sage-300"
+        : "text-ink-700 dark:text-paper-100";
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex min-h-tap w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm ${toneClass} hover:bg-paper-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent dark:hover:bg-umber-700`}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {trailing}
+    </button>
+  );
+}
+
 export default function AdminUsersPage() {
   const { t, locale } = useT();
   const { user: currentAdmin } = useAuth();
@@ -174,6 +215,62 @@ export default function AdminUsersPage() {
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [resendEmailPending, setResendEmailPending] = useState(false);
   const [verifySentIds, setVerifySentIds] = useState<Set<number>>(new Set());
+  // Per-row action menu — one trigger button, everything else behind it.
+  // Portal-rendered to document.body rather than positioned relative to the
+  // trigger: the workspace table sits inside an `overflow-x-auto` wrapper,
+  // and per the CSS spec an unset overflow-y on a box whose overflow-x isn't
+  // `visible` computes to `auto`, not `visible` — so a menu anchored to a row
+  // near the bottom of a long list would be clipped by the table's own
+  // bottom edge instead of floating over the page. The panel's position is a
+  // snapshot of the trigger's viewport rect taken at open time; a scroll or
+  // resize invalidates that snapshot, so both just close the menu rather than
+  // trying to track a moving target. At most one row's menu is open at a
+  // time, so one trigger ref + one panel ref (reassigned to whichever row is
+  // open) are enough to tell an outside click from one inside either part.
+  const [actionsMenuUserId, setActionsMenuUserId] = useState<number | null>(null);
+  // `top` XOR `bottom` — whichever side of the trigger had more room at open
+  // time. `maxHeight` is the ACTUAL remaining space in that direction, so the
+  // panel caps its own height and scrolls internally rather than ever running
+  // past the viewport edge (the fallback that made "flip" necessary in the
+  // first place: a trigger near the bottom of a long, scrolled page has very
+  // little room below it).
+  const [actionsMenuPos, setActionsMenuPos] = useState<{
+    top?: number;
+    bottom?: number;
+    right: number;
+    maxHeight: number;
+  } | null>(null);
+  const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const actionsPanelRef = useRef<HTMLDivElement | null>(null);
+  const closeActionsMenu = () => {
+    setActionsMenuUserId(null);
+    setActionsMenuPos(null);
+  };
+  useEffect(() => {
+    if (actionsMenuUserId == null) return;
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (actionsTriggerRef.current?.contains(target)) return;
+      if (actionsPanelRef.current?.contains(target)) return;
+      closeActionsMenu();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      closeActionsMenu();
+      actionsTriggerRef.current?.focus();
+    };
+    const onViewportChange = () => closeActionsMenu();
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onViewportChange, { capture: true, passive: true });
+    window.addEventListener("resize", onViewportChange);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onViewportChange, { capture: true });
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, [actionsMenuUserId]);
   // Solo-workspace "nudge partner invite" — local pending state for the
   // button spinner. The "already sent" check reads couples.invite_partner_reminded_at
   // off the AdminCoupleView so a refresh keeps the sage Mail+Check state.
@@ -789,8 +886,12 @@ export default function AdminUsersPage() {
   async function onSendPasswordReset(u: AdminUserView) {
     setPendingId(u.id);
     try {
-      await adminUserApi.sendPasswordReset(u.id);
-      toast.success(t("admin.send_password_reset_sent"));
+      const r = await adminUserApi.sendPasswordReset(u.id);
+      toast.success(
+        r.outcome === "google_only_notified"
+          ? t("admin.send_password_reset_google_only")
+          : t("admin.send_password_reset_sent"),
+      );
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
     } finally {
@@ -1216,170 +1317,226 @@ export default function AdminUsersPage() {
     );
   }
 
-  /** Right-side per-user action cluster. Rendered into the dedicated
-   *  "MŰVELETEK" grid column on the workspace list and the orphans table
-   *  so every row's icons line up in the same vertical column. */
+  /** Right-side per-user action cluster. One trigger button per row —
+   *  everything that used to be its own icon now lives behind it, in a
+   *  dropdown menu. A tiny status dot on the trigger keeps the one signal
+   *  that mattered at a glance (flagged / unverified) without any icons
+   *  showing outside the menu. Rendered into the dedicated "MŰVELETEK" grid
+   *  column on the workspace list and the orphans table so every row's
+   *  trigger lines up in the same column. */
   function renderUserActions(u: AdminUserView, opts: { remindCouple?: AdminCoupleView } = {}) {
     const isSelf = currentAdmin?.id === u.id;
     const isPending = pendingId === u.id;
     const flag = u.active_flag;
+    const isMenuOpen = actionsMenuUserId === u.id;
+    const dotTone = flag ? "bg-blush-500" : !u.verified_email ? "bg-amber-500" : null;
+
     return (
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:shrink-0 sm:flex-wrap [&>button]:min-h-tap [&>button]:min-w-tap sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
-        {opts.remindCouple &&
-          (opts.remindCouple.invite_partner_reminded_at != null ? (
-            <button
-              type="button"
-              disabled
-              className="btn-ghost btn-sm relative inline-flex items-center text-sage-700 dark:text-sage-300"
-              title={t("admin.remind_invite_partner_sent_label")}
-              aria-label={t("admin.remind_invite_partner_sent_label")}
-            >
-              <Mail size={16} strokeWidth={1.75} aria-hidden />
-              <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-sage-500 text-paper-50 ring-1 ring-paper-50 dark:ring-umber-900">
-                <Check size={8} strokeWidth={3} aria-hidden />
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn-ghost btn-sm inline-flex items-center"
-              onClick={() => opts.remindCouple && onRemindInvitePartner(opts.remindCouple)}
-              disabled={remindPendingCoupleId === opts.remindCouple.id}
-              title={t("admin.remind_invite_partner_tooltip")}
-              aria-label={t("admin.remind_invite_partner_aria")}
-            >
-              <Mail size={16} strokeWidth={1.75} aria-hidden />
-            </button>
-          ))}
-        {!isSelf && !u.email.endsWith("@purged.local") && (
-          <button
-            type="button"
-            className="btn-ghost btn-sm inline-flex items-center"
-            onClick={() => onSendPasswordReset(u)}
-            disabled={isPending}
-            title={t("admin.send_password_reset")}
-            aria-label={t("admin.send_password_reset")}
-          >
-            <KeyRound size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-        {!u.verified_email &&
-          (verifySentIds.has(u.id) ? (
-            <button
-              type="button"
-              disabled
-              className="btn-ghost btn-sm relative inline-flex items-center text-sage-700 dark:text-sage-300"
-              title={t("admin.resend_verify_sent_label")}
-              aria-label={t("admin.resend_verify_sent_label")}
-            >
-              <Mail size={16} strokeWidth={1.75} aria-hidden />
-              <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-sage-500 text-paper-50 ring-1 ring-paper-50 dark:ring-umber-900">
-                <Check size={8} strokeWidth={3} aria-hidden />
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn-ghost btn-sm inline-flex items-center"
-              onClick={() => onResendVerify(u)}
-              disabled={isPending}
-              title={t("admin.resend_verify")}
-              aria-label={t("admin.resend_verify")}
-            >
-              <Mail size={16} strokeWidth={1.75} aria-hidden />
-            </button>
-          ))}
-        {!isSelf && (
-          <button
-            type="button"
-            className={`btn-ghost btn-sm inline-flex items-center${
-              u.is_beta_tester ? " text-sage-700 dark:text-sage-300" : ""
-            }`}
-            onClick={() => onSetBeta(u, !u.is_beta_tester)}
-            disabled={isPending}
-            title={u.is_beta_tester ? t("admin.beta_unset_button") : t("admin.beta_set_button")}
-            aria-label={
-              u.is_beta_tester ? t("admin.beta_unset_button") : t("admin.beta_set_button")
-            }
-          >
-            <FlaskConical size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-        {!isSelf && !flag && (
-          <button
-            type="button"
-            className="btn-ghost btn-sm inline-flex items-center"
-            onClick={() => onFlag(u)}
-            disabled={isPending}
-            title={t("admin.flag_user_button")}
-            aria-label={t("admin.flag_user_button")}
-          >
-            <Flag size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-        {!isSelf && flag && (
-          <>
-            <button
-              type="button"
-              className="btn-ghost btn-sm inline-flex items-center"
-              onClick={() => onResendFlagEmail(u)}
-              disabled={resendFlagPending === u.id}
-              title={t("admin.resend_flag_email_button")}
-              aria-label={t("admin.resend_flag_email_button")}
-            >
-              <RefreshCw
-                size={16}
-                strokeWidth={1.75}
-                aria-hidden
-                className={resendFlagPending === u.id ? "animate-spin" : ""}
-              />
-            </button>
-            <button
-              type="button"
-              className="btn-ghost btn-sm inline-flex items-center text-blush-800 dark:text-blush-300"
-              onClick={() => onUnflag(u)}
-              disabled={isPending}
-              title={t("admin.unflag_user_button")}
-              aria-label={t("admin.unflag_user_button")}
-            >
-              <FlagOff size={16} strokeWidth={1.75} aria-hidden />
-            </button>
-          </>
-        )}
+      <>
         <button
+          ref={isMenuOpen ? actionsTriggerRef : undefined}
           type="button"
-          className={`btn-ghost btn-sm inline-flex items-center${emailLogUserId === u.id ? " text-blush-700 dark:text-blush-300" : ""}`}
-          onClick={() => onOpenEmailLog(u)}
-          title={t("admin.email_log_button")}
-          aria-label={t("admin.email_log_button")}
+          aria-haspopup="menu"
+          aria-expanded={isMenuOpen}
+          aria-label={t("admin.table_admin_actions")}
+          onClick={(e) => {
+            if (isMenuOpen) {
+              closeActionsMenu();
+              return;
+            }
+            const rect = e.currentTarget.getBoundingClientRect();
+            const margin = 8;
+            const right = Math.max(margin, window.innerWidth - rect.right);
+            const spaceBelow = window.innerHeight - rect.bottom - margin;
+            const spaceAbove = rect.top - margin;
+            // Open downward whenever there's reasonable room, or when there's
+            // simply more of it below than above — only flip up when below is
+            // both tight AND the worse of the two sides.
+            if (spaceBelow >= 160 || spaceBelow >= spaceAbove) {
+              setActionsMenuPos({
+                top: rect.bottom + 4,
+                right,
+                maxHeight: Math.max(120, spaceBelow),
+              });
+            } else {
+              setActionsMenuPos({
+                bottom: window.innerHeight - rect.top + 4,
+                right,
+                maxHeight: Math.max(120, spaceAbove),
+              });
+            }
+            setActionsMenuUserId(u.id);
+          }}
+          className={`btn-ghost btn-sm relative inline-flex min-h-tap min-w-tap items-center justify-center sm:min-h-0 sm:min-w-0${
+            isMenuOpen ? " bg-paper-200 dark:bg-umber-800" : ""
+          }`}
         >
-          <History size={16} strokeWidth={1.75} aria-hidden />
+          <EllipsisVertical size={14} strokeWidth={1.75} aria-hidden />
+          {dotTone && (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-paper-50 dark:ring-umber-900 ${dotTone}`}
+            />
+          )}
         </button>
-        {!isSelf && !u.is_admin && !u.is_demo && u.account_type === "couple" && (
-          <button
-            type="button"
-            className="btn-ghost btn-sm inline-flex items-center"
-            onClick={() => onConvertToVendor(u)}
-            disabled={isPending}
-            title={t("admin.convert_vendor_button")}
-            aria-label={t("admin.convert_vendor_button")}
-          >
-            <Store size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-        {!isSelf && (
-          <button
-            type="button"
-            className="btn-alert btn-sm inline-flex items-center"
-            onClick={() => onDelete(u)}
-            disabled={isPending}
-            title={t("admin.delete_user")}
-            aria-label={t("admin.delete_user")}
-          >
-            <Trash2 size={16} strokeWidth={1.75} aria-hidden />
-          </button>
-        )}
-      </div>
+        {isMenuOpen &&
+          actionsMenuPos &&
+          createPortal(
+            <div
+              ref={actionsPanelRef}
+              role="menu"
+              style={{
+                top: actionsMenuPos.top,
+                bottom: actionsMenuPos.bottom,
+                right: actionsMenuPos.right,
+                maxHeight: actionsMenuPos.maxHeight,
+              }}
+              className="fixed z-50 w-60 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-paper-300 bg-white p-1 shadow-pop dark:border-umber-700 dark:bg-umber-800"
+            >
+              {opts.remindCouple &&
+                (opts.remindCouple.invite_partner_reminded_at != null ? (
+                  <AdminRowMenuItem
+                    icon={<Mail size={16} strokeWidth={1.75} aria-hidden />}
+                    label={t("admin.remind_invite_partner_sent_label")}
+                    disabled
+                    tone="success"
+                    trailing={<Check size={14} strokeWidth={2} aria-hidden />}
+                  />
+                ) : (
+                  <AdminRowMenuItem
+                    icon={<Mail size={16} strokeWidth={1.75} aria-hidden />}
+                    label={t("admin.remind_invite_partner_aria")}
+                    disabled={remindPendingCoupleId === opts.remindCouple.id}
+                    onClick={() => {
+                      closeActionsMenu();
+                      if (opts.remindCouple) onRemindInvitePartner(opts.remindCouple);
+                    }}
+                  />
+                ))}
+              {!isSelf && !u.email.endsWith("@purged.local") && (
+                <AdminRowMenuItem
+                  icon={<KeyRound size={16} strokeWidth={1.75} aria-hidden />}
+                  label={t("admin.send_password_reset")}
+                  disabled={isPending}
+                  onClick={() => {
+                    closeActionsMenu();
+                    onSendPasswordReset(u);
+                  }}
+                />
+              )}
+              {!u.verified_email &&
+                (verifySentIds.has(u.id) ? (
+                  <AdminRowMenuItem
+                    icon={<Mail size={16} strokeWidth={1.75} aria-hidden />}
+                    label={t("admin.resend_verify_sent_label")}
+                    disabled
+                    tone="success"
+                    trailing={<Check size={14} strokeWidth={2} aria-hidden />}
+                  />
+                ) : (
+                  <AdminRowMenuItem
+                    icon={<Mail size={16} strokeWidth={1.75} aria-hidden />}
+                    label={t("admin.resend_verify")}
+                    disabled={isPending}
+                    onClick={() => {
+                      closeActionsMenu();
+                      onResendVerify(u);
+                    }}
+                  />
+                ))}
+              {!isSelf && (
+                <AdminRowMenuItem
+                  icon={<FlaskConical size={16} strokeWidth={1.75} aria-hidden />}
+                  label={
+                    u.is_beta_tester ? t("admin.beta_unset_button") : t("admin.beta_set_button")
+                  }
+                  tone={u.is_beta_tester ? "success" : "default"}
+                  disabled={isPending}
+                  onClick={() => {
+                    closeActionsMenu();
+                    onSetBeta(u, !u.is_beta_tester);
+                  }}
+                />
+              )}
+              {!isSelf && !flag && (
+                <AdminRowMenuItem
+                  icon={<Flag size={16} strokeWidth={1.75} aria-hidden />}
+                  label={t("admin.flag_user_button")}
+                  disabled={isPending}
+                  onClick={() => {
+                    closeActionsMenu();
+                    onFlag(u);
+                  }}
+                />
+              )}
+              {!isSelf && flag && (
+                <>
+                  <AdminRowMenuItem
+                    icon={
+                      <RefreshCw
+                        size={16}
+                        strokeWidth={1.75}
+                        aria-hidden
+                        className={resendFlagPending === u.id ? "animate-spin" : ""}
+                      />
+                    }
+                    label={t("admin.resend_flag_email_button")}
+                    disabled={resendFlagPending === u.id}
+                    onClick={() => {
+                      closeActionsMenu();
+                      onResendFlagEmail(u);
+                    }}
+                  />
+                  <AdminRowMenuItem
+                    icon={<FlagOff size={16} strokeWidth={1.75} aria-hidden />}
+                    label={t("admin.unflag_user_button")}
+                    tone="danger"
+                    disabled={isPending}
+                    onClick={() => {
+                      closeActionsMenu();
+                      onUnflag(u);
+                    }}
+                  />
+                </>
+              )}
+              <AdminRowMenuItem
+                icon={<History size={16} strokeWidth={1.75} aria-hidden />}
+                label={t("admin.email_log_button")}
+                onClick={() => {
+                  closeActionsMenu();
+                  onOpenEmailLog(u);
+                }}
+              />
+              {!isSelf && !u.is_admin && !u.is_demo && u.account_type === "couple" && (
+                <AdminRowMenuItem
+                  icon={<Store size={16} strokeWidth={1.75} aria-hidden />}
+                  label={t("admin.convert_vendor_button")}
+                  disabled={isPending}
+                  onClick={() => {
+                    closeActionsMenu();
+                    onConvertToVendor(u);
+                  }}
+                />
+              )}
+              {!isSelf && (
+                <>
+                  <div className="my-1 h-px bg-paper-200 dark:bg-umber-700" />
+                  <AdminRowMenuItem
+                    icon={<Trash2 size={16} strokeWidth={1.75} aria-hidden />}
+                    label={t("admin.delete_user")}
+                    tone="danger"
+                    disabled={isPending}
+                    onClick={() => {
+                      closeActionsMenu();
+                      onDelete(u);
+                    }}
+                  />
+                </>
+              )}
+            </div>,
+            document.body,
+          )}
+      </>
     );
   }
 
@@ -1503,7 +1660,7 @@ export default function AdminUsersPage() {
     return (
       <>
         {/* Desktop / tablet: aligned 6-column grid. */}
-        <div className="hidden gap-x-4 gap-y-1 md:grid md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] md:items-center">
+        <div className="hidden gap-x-4 gap-y-1 md:grid md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_4.5rem] md:items-center">
           {idCluster}
           {nameCluster}
           <div>
@@ -1804,7 +1961,7 @@ export default function AdminUsersPage() {
     );
   }
   const workspaceColumnHeader = (
-    <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] gap-4 px-4 eyebrow md:grid">
+    <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_4.5rem] gap-4 px-4 eyebrow md:grid">
       <SortBtn col="id">{t("admin.table_workspace_id")}</SortBtn>
       <SortBtn col="name">{t("admin.table_workspace_name")}</SortBtn>
       <SortBtn col="members">{t("admin.table_workspace_members")}</SortBtn>
@@ -1871,7 +2028,7 @@ export default function AdminUsersPage() {
         <>
           <section className="mb-6">
             <AdminSectionHeader title={t("admin.workspaces_section")} />
-            <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] gap-4 px-4 eyebrow md:grid">
+            <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_4.5rem] gap-4 px-4 eyebrow md:grid">
               <div>{t("admin.table_workspace_id")}</div>
               <div>{t("admin.table_workspace_name")}</div>
               <div>{t("admin.table_workspace_members")}</div>
@@ -1887,7 +2044,7 @@ export default function AdminUsersPage() {
             <ul className="space-y-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <li key={i} className="admin-card">
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] md:items-center">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_4.5rem] md:items-center">
                     <Skeleton width={56} height={18} rounded="sm" />
                     <Skeleton width={160} height={16} />
                     <div className="flex flex-col gap-1.5">

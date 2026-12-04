@@ -424,6 +424,7 @@ export interface LocaleMessages {
     forgot_sent: string;
     forgot_sent_with_email: string;
     forgot_spam_hint: string;
+    forgot_google_hint: string;
     forgot_wrong_address: string;
     back_to_login: string;
     reset_title: string;
@@ -8982,6 +8983,7 @@ export interface LocaleMessages {
     resend_verify_email_not_found: string;
     send_password_reset: string;
     send_password_reset_sent: string;
+    send_password_reset_google_only: string;
     delete_user: string;
     delete_user_confirm_title: string;
     delete_user_confirm_label: string;

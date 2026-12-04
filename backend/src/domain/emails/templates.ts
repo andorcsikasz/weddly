@@ -82,6 +82,11 @@ export interface PasswordChangedPayload {
   /** Pre-formatted change timestamp, locale-friendly. */
   changedAt: string;
 }
+export interface GoogleOnlyNoticePayload {
+  /** Where to sign in — the CTA lands here, not on a reset link, since
+   *  there's no password to reset. */
+  loginUrl: string;
+}
 export interface NewDeviceSigninPayload {
   /** Pre-formatted sign-in timestamp, locale-friendly. */
   signedInAt: string;
@@ -1108,6 +1113,7 @@ export type KindPayload = {
   verify_resend: VerifyResendPayload;
   password_reset: PasswordResetPayload;
   password_changed: PasswordChangedPayload;
+  google_only_notice: GoogleOnlyNoticePayload;
   new_device_signin: NewDeviceSigninPayload;
   email_change_verify: EmailChangeVerifyPayload;
   email_change_warning: EmailChangeWarningPayload;
@@ -1754,6 +1760,73 @@ const BUILDERS: { [K in EmailKind]: Builder<K> } = {
           "**Falls Sie das nicht waren**, fordern Sie über den Link unten sofort ein neues Passwort an. Damit werden alle unbekannten Sitzungen abgemeldet.",
         ],
         cta: "Jetzt neues Passwort anfordern",
+      },
+    },
+  }),
+
+  google_only_notice: (p, ctx) => ({
+    subject: localeSubject(
+      ctx.recipientLocale,
+      "A Weddly fiókod Google-bejelentkezéssel működik",
+      "Your Weddly account signs in with Google",
+      {
+        es: "Tu cuenta de Weddly inicia sesión con Google",
+        hr: "Vaš Weddly račun prijavljuje se putem Googlea",
+        de: "Ihr Weddly-Konto meldet sich über Google an",
+      },
+    ),
+    ctaUrl: p.loginUrl,
+    hu: {
+      preheader: "Valaki jelszó-visszaállítást próbált kérni a fiókodhoz — itt a megoldás.",
+      greeting: `Szia ${ctx.recipientName || ""}!`.trim(),
+      paragraphs: [
+        "Valaki (talán te) próbált jelszót kérni a Weddly fiókodhoz, de nem tudtunk emailt küldeni.",
+        "Ennek az az oka, hogy ez a fiók **Google-fiókkal regisztrált**, és sosem volt hozzá jelszó — nincs mit visszaállítani.",
+        "A bejelentkezéshez egyszerűen kattints a **Google-gombra** a bejelentkezés oldalon, ugyanazzal a Google-fiókkal, amivel regisztráltál.",
+      ],
+      cta: "Bejelentkezés oldal megnyitása",
+    },
+    en: {
+      greeting: `Hi ${ctx.recipientName || "there"},`,
+      paragraphs: [
+        "Someone (maybe you) tried to request a password for your Weddly account, but we couldn't send a reset email.",
+        "That's because this account **signs in with Google** and never had a password set — there's nothing to reset.",
+        "To sign in, just click the **Google button** on the sign-in page, using the same Google account you registered with.",
+      ],
+      cta: "Open the sign-in page",
+    },
+    extra: {
+      hr: {
+        preheader: "Netko je pokušao zatražiti novu lozinku za vaš račun — evo rješenja.",
+        greeting: `Pozdrav ${ctx.recipientName || ""}!`.trim(),
+        paragraphs: [
+          "Netko (možda vi) pokušao je zatražiti lozinku za vaš Weddly račun, ali nismo mogli poslati e-poštu za resetiranje.",
+          "Razlog je taj što je ovaj račun **registriran putem Googlea** i nikad nije imao lozinku — nema se što resetirati.",
+          "Za prijavu jednostavno kliknite **Google gumb** na stranici za prijavu, koristeći isti Google račun kojim ste se registrirali.",
+        ],
+        cta: "Otvori stranicu za prijavu",
+      },
+      es: {
+        preheader:
+          "Alguien intentó solicitar una contraseña para tu cuenta — aquí está la solución.",
+        greeting: `Hola ${ctx.recipientName || ""}:`.trim(),
+        paragraphs: [
+          "Alguien (quizá tú) intentó solicitar una contraseña para tu cuenta de Weddly, pero no pudimos enviar el correo de restablecimiento.",
+          "Esto es porque esta cuenta **se registró con Google** y nunca tuvo contraseña — no hay nada que restablecer.",
+          "Para iniciar sesión, simplemente pulsa el **botón de Google** en la página de inicio de sesión, con la misma cuenta de Google con la que te registraste.",
+        ],
+        cta: "Abrir la página de inicio de sesión",
+      },
+      de: {
+        preheader:
+          "Jemand hat versucht, ein Passwort für Ihr Konto anzufordern — hier ist die Lösung.",
+        greeting: `Hallo ${ctx.recipientName || ""}!`.trim(),
+        paragraphs: [
+          "Jemand (vielleicht Sie) hat versucht, ein Passwort für Ihr Weddly-Konto anzufordern, aber wir konnten keine E-Mail zum Zurücksetzen senden.",
+          "Der Grund: Dieses Konto wurde **mit Google registriert** und hatte nie ein Passwort — es gibt nichts zurückzusetzen.",
+          "Zum Anmelden klicken Sie einfach auf den **Google-Button** auf der Anmeldeseite, mit demselben Google-Konto, mit dem Sie sich registriert haben.",
+        ],
+        cta: "Anmeldeseite öffnen",
       },
     },
   }),

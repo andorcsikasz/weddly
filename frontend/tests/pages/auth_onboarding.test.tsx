@@ -423,6 +423,23 @@ describe("<ForgotPasswordPage>", () => {
       expect(screen.getByText(/if an account exists for/i)).toBeInTheDocument();
     });
   });
+
+  it("tells every submitter about Google-only accounts, not just ones that have one", async () => {
+    // The backend never reveals whether an address is Google-only (that
+    // would be an enumeration oracle) — the only way to help a Google-only
+    // user without one is to show this to literally every submission.
+    installFetch(() => jsonResponse(200, { ok: true }));
+    render(
+      <ProviderStack initialEntries={["/forgot-password"]} path="/forgot-password">
+        <ForgotPasswordPage />
+      </ProviderStack>,
+    );
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "lost@x.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /send reset link/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/signed up with google/i)).toBeInTheDocument();
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

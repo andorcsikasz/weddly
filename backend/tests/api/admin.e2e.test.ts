@@ -869,7 +869,8 @@ describe("admin users — resend-verify, delete, flag/unflag", () => {
     );
     expect(again.status).toBe(409);
 
-    // Google-only: no password exists to reset, so nothing is sent.
+    // Google-only: no password exists to reset, so nothing is reset — but
+    // the account holder is mailed directly instead of hearing nothing.
     const other = await registerAndVerify({
       email: "pwreset-google@weddly.test",
       password: "supersafe123",
@@ -882,7 +883,29 @@ describe("admin users — resend-verify, delete, flag/unflag", () => {
       {},
       { token: adminToken },
     );
-    expect(google.status).toBe(409);
+    expect(google.status).toBe(200);
+    expect((google.data as { outcome: string }).outcome).toBe("google_only_notified");
+    const googleMail = db
+      .prepare(
+        "SELECT from_email FROM email_log WHERE kind = 'google_only_notice' AND to_email = ?",
+      )
+      .all("pwreset-google@weddly.test") as { from_email: string }[];
+    expect(googleMail.length).toBe(1);
+    expect(googleMail[0]?.from_email).toBe(CONFIG.emailFromAdmin);
+    // No reset token was minted — there's genuinely nothing to reset.
+    const tokenRows = db
+      .prepare("SELECT COUNT(*) AS n FROM password_reset_tokens WHERE user_id = ?")
+      .get(other.data.user.id) as { n: number };
+    expect(tokenRows.n).toBe(0);
+
+    // A second press inside 5 minutes hits the same admin dedupe.
+    const googleAgain = await req(
+      "POST",
+      `/api/admin/users/${other.data.user.id}/send-password-reset`,
+      {},
+      { token: adminToken },
+    );
+    expect(googleAgain.status).toBe(409);
   });
 
   test("resend-verify-by-email: pending signup branch, resends and dedupes", async () => {

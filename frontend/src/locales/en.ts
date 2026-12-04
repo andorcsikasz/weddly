@@ -217,6 +217,8 @@ const en: LocaleMessages = {
       "If an account exists for {email}, we've sent a reset link. Check your spam folder too.",
     forgot_spam_hint:
       "It should arrive within a couple of minutes. If not, check your spam or promotions folder.",
+    forgot_google_hint:
+      "Signed up with Google? That kind of account has no password — use the Google button on the sign-in page instead.",
     forgot_wrong_address: "Wrong address? Try again",
     back_to_login: "Back to sign in",
     reset_title: "Choose a new password",
@@ -7701,6 +7703,8 @@ const en: LocaleMessages = {
     resend_verify_email_not_found: "No account or pending signup found for that address.",
     send_password_reset: "Send password reset",
     send_password_reset_sent: "Password reset email sent.",
+    send_password_reset_google_only:
+      "No password to reset — told them to sign in with Google instead.",
     delete_user: "Delete",
     delete_user_confirm_title: "Permanently delete account",
     delete_user_confirm_label: "Confirm",

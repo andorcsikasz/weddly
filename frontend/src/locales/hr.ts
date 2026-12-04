@@ -233,6 +233,8 @@ const hr: LocaleMessages = {
       "Ako račun za {email} postoji, poslali smo poveznicu za novu lozinku. Provjerite i neželjenu poštu.",
     forgot_spam_hint:
       "Trebala bi stići za koju minutu. Ako nije, provjerite mapu neželjene pošte ili promocija.",
+    forgot_google_hint:
+      "Registrirao/la si se putem Googlea? Takav račun nema lozinku — koristi Google gumb na stranici za prijavu.",
     forgot_wrong_address: "Kriva adresa? Pokušajte ponovno",
     back_to_login: "Natrag na prijavu",
     reset_title: "Odaberite novu lozinku",
@@ -7680,6 +7682,8 @@ const hr: LocaleMessages = {
     resend_verify_email_not_found: "Nije pronađen račun ni registracija na čekanju za tu adresu.",
     send_password_reset: "Pošalji poveznicu za lozinku",
     send_password_reset_sent: "E-mail za resetiranje lozinke je poslan.",
+    send_password_reset_google_only:
+      "Nema lozinke za resetiranje — upućeni su da se prijave putem Googlea.",
     delete_user: "Izbriši",
     delete_user_confirm_title: "Trajno brisanje računa",
     delete_user_confirm_label: "Potvrda",

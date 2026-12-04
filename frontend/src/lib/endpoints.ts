@@ -2640,8 +2640,15 @@ export const adminUserApi = {
     ),
   /** Mails the user a single-use reset link, the same one their "Forgot your
    *  password?" form would send. Refused for Google-only and suspended accounts. */
+  /** `google_only_notified` means the account has no password — nothing was
+   *  reset, but the account holder was mailed directly to use Google sign-in
+   *  instead, so the admin's click still resolved something for them. */
   sendPasswordReset: (id: number) =>
-    apiFetch<{ ok: true }>("POST", `/api/admin/users/${id}/send-password-reset`, {}),
+    apiFetch<{ ok: true; outcome: "sent" | "google_only_notified" }>(
+      "POST",
+      `/api/admin/users/${id}/send-password-reset`,
+      {},
+    ),
   remove: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/admin/users/${id}`),
   /** Moderation flag — emails the user with the reason and starts the
    *  7-day auto-purge countdown. Returns the updated admin view (with

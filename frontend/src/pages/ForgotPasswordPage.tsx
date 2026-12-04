@@ -58,6 +58,13 @@ export default function ForgotPasswordPage() {
                 {t("auth.forgot_sent_with_email", { email: submittedEmail })}
               </p>
               <p className="mt-3 text-xs text-ink-500">{t("auth.forgot_spam_hint")}</p>
+              {/* Deliberately shown to EVERY submission, not conditioned on
+               *  whether this address actually has an account or is
+               *  Google-only — the backend never says either, on purpose
+               *  (see [[security_google_only_password_reset]]), so the one
+               *  way to help a Google-only user without creating an
+               *  enumeration oracle is to tell EVERYONE this up front. */}
+              <p className="mt-2 text-xs text-ink-500">{t("auth.forgot_google_hint")}</p>
               <p className="mt-5 text-sm text-ink-600">
                 <button
                   type="button"

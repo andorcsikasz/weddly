@@ -219,6 +219,8 @@ const hu: LocaleMessages = {
       "Ha létezik fiók a {email} címhez, küldtünk egy visszaállító linket. Nézd meg a spam mappát is.",
     forgot_spam_hint:
       "Pár perc alatt megérkezik. Nem találod? Nézd át a spam vagy reklámok mappát.",
+    forgot_google_hint:
+      "Google-fiókkal regisztráltál? Az ilyen fióknak nincs jelszava — a bejelentkezés oldalon a Google-gombbal tudsz belépni.",
     forgot_wrong_address: "Hibás cím? Próbáld újra",
     back_to_login: "Vissza a bejelentkezéshez",
     reset_title: "Új jelszó megadása",
@@ -7764,6 +7766,8 @@ const hu: LocaleMessages = {
     resend_verify_email_not_found: "Nincs fiók vagy függő regisztráció ehhez a címhez.",
     send_password_reset: "Jelszó-visszaállító email küldése",
     send_password_reset_sent: "Jelszó-visszaállító email elküldve.",
+    send_password_reset_google_only:
+      "Nincs mit visszaállítani — a Google-bejelentkezésre irányítottuk.",
     delete_user: "Törlés",
     delete_user_confirm_title: "Fiók végleges törlése",
     delete_user_confirm_label: "Megerősítés",

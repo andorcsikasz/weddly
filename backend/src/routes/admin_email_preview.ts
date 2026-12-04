@@ -31,6 +31,7 @@ const STUBS: KindPayload = {
     forgotUrl: `${BASE_URL}/forgot-password`,
     changedAt: "2026-06-14 10:30",
   },
+  google_only_notice: { loginUrl: `${BASE_URL}/login` },
   new_device_signin: {
     signedInAt: "2026-06-14 10:30",
     forgotUrl: `${BASE_URL}/forgot-password`,

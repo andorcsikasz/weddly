@@ -223,6 +223,8 @@ const es: LocaleMessages = {
       "Si existe una cuenta para {email}, te hemos enviado un enlace de restablecimiento. Revisa también la carpeta de spam.",
     forgot_spam_hint:
       "Debería llegar en un par de minutos. Si no, revisa la carpeta de spam o de promociones.",
+    forgot_google_hint:
+      "¿Te registraste con Google? Ese tipo de cuenta no tiene contraseña — usa el botón de Google en la página de inicio de sesión.",
     forgot_wrong_address: "¿Dirección incorrecta? Inténtalo de nuevo",
     back_to_login: "Volver a iniciar sesión",
     reset_title: "Elige una nueva contraseña",
@@ -7757,6 +7759,8 @@ const es: LocaleMessages = {
       "No se encontró ninguna cuenta ni registro pendiente para esa dirección.",
     send_password_reset: "Enviar restablecimiento de contraseña",
     send_password_reset_sent: "Email de restablecimiento de contraseña enviado.",
+    send_password_reset_google_only:
+      "No hay contraseña que restablecer — le hemos indicado que inicie sesión con Google.",
     delete_user: "Eliminar",
     delete_user_confirm_title: "Eliminar la cuenta de forma permanente",
     delete_user_confirm_label: "Confirmar",

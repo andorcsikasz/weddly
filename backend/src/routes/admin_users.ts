@@ -686,10 +686,12 @@ function handleResendVerify(ctx: Ctx): Response {
 }
 
 /** Admin-pressed "send password reset": for a user who wrote in unable to
- *  sign in. Same link, same 1-hour single-use token, and the same refusals the
- *  public route applies to the account (a Google-only account has no password
- *  to reset, a suspended one could not complete the reset anyway). Mailed from
- *  the support mailbox because a person is waiting on the reply. */
+ *  sign in. Same link, same 1-hour single-use token the public route mints.
+ *  Suspended refuses outright (a reset couldn't complete anyway); a
+ *  Google-only account has no password to reset, so it mails that person a
+ *  `google_only_notice` instead of refusing silently — see the branch below
+ *  for why. Mailed from the support mailbox because a person is waiting on
+ *  the reply. */
 function handleSendPasswordReset(ctx: Ctx): Response {
   const admin = requireAdmin(ctx);
   const userId = parseId(ctx);
@@ -711,10 +713,38 @@ function handleSendPasswordReset(ctx: Ctx): Response {
   if (user.status === "suspended") {
     throw new HttpError(409, "Account is suspended", { code: "account_suspended" });
   }
+
+  // A Google-only account has no password to reset, but refusing silently
+  // here used to leave the actual account holder stuck with no explanation
+  // at all — the admin saw an error toast, and the person who asked for help
+  // (the only one actually waiting on an email) heard nothing. Tell THEM
+  // directly instead: they signed in with Google, there's no password, use
+  // the Google button. This is still the admin's action, so it goes through
+  // the same reservation + audit trail as an ordinary reset send.
   if (user.password_set === 0) {
-    throw new HttpError(409, "This account signs in with Google and has no password to reset", {
-      code: "google_only",
+    const adminEmailReservation = reserveAdminEmailSend("google_only_notice", user.email);
+    if (!adminEmailReservation) {
+      throw new HttpError(409, "This notice was already sent in the last 5 minutes", {
+        code: "email_recently_sent",
+      });
+    }
+    void sendKind(
+      "google_only_notice",
+      { loginUrl: `${CONFIG.frontendBaseUrl}/login` },
+      {
+        user: { id: user.id, email: user.email, full_name: user.full_name },
+        sender: "admin",
+        adminEmailReservation,
+      },
+    );
+    addAuditLog({
+      actor_user_id: admin.id,
+      couple_id: null,
+      action: "admin.user_google_only_notice_sent",
+      target_kind: "user",
+      target_id: userId,
     });
+    return json({ ok: true, outcome: "google_only_notified" as const });
   }
 
   const adminEmailReservation = reserveAdminEmailSend("password_reset", user.email);
@@ -744,7 +774,7 @@ function handleSendPasswordReset(ctx: Ctx): Response {
     target_id: userId,
   });
 
-  return json({ ok: true });
+  return json({ ok: true, outcome: "sent" as const });
 }
 
 /** Admin-pressed "resend verification" keyed by EMAIL rather than a user id —

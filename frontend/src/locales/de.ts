@@ -236,6 +236,8 @@ const de: LocaleMessages = {
       "Falls es ein Konto für {email} gibt, haben wir einen Link zum Zurücksetzen geschickt. Sehen Sie auch im Spam-Ordner nach.",
     forgot_spam_hint:
       "Er sollte in ein bis zwei Minuten ankommen. Wenn nicht, prüfen Sie den Spam- oder Werbe-Ordner.",
+    forgot_google_hint:
+      "Mit Google registriert? Dieses Konto hat kein Passwort — nutze stattdessen den Google-Button auf der Anmeldeseite.",
     forgot_wrong_address: "Falsche Adresse? Noch einmal versuchen",
     back_to_login: "Zurück zur Anmeldung",
     reset_title: "Neues Passwort wählen",
@@ -7820,6 +7822,8 @@ const de: LocaleMessages = {
       "Kein Konto und keine ausstehende Registrierung für diese Adresse gefunden.",
     send_password_reset: "Passwort-Zurücksetzen senden",
     send_password_reset_sent: "E-Mail zum Zurücksetzen des Passworts versendet.",
+    send_password_reset_google_only:
+      "Kein Passwort zum Zurücksetzen — wir haben auf die Google-Anmeldung verwiesen.",
     delete_user: "Löschen",
     delete_user_confirm_title: "Konto endgültig löschen",
     delete_user_confirm_label: "Bestätigung",

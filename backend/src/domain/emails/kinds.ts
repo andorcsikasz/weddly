@@ -9,6 +9,7 @@ export type EmailKind =
   | "verify_resend" // user clicked "resend verification" in dashboard
   | "password_reset"
   | "password_changed" // security confirmation after a successful reset / change
+  | "google_only_notice" // admin tried to send a password reset, but the account signs in with Google and has no password — tells the person that directly, since refusing silently would leave them stuck with no explanation
   | "new_device_signin" // sign-in from a device fingerprint we haven't seen before
   | "email_change_verify" // sent to the NEW address with a confirm link
   | "email_change_warning" // sent to the OLD address letting them know a change is in flight
@@ -131,6 +132,9 @@ export const KIND_CATEGORY: Record<EmailKind, EmailCategory> = {
   verify_resend: "transactional",
   password_reset: "transactional",
   password_changed: "transactional",
+  // Transactional: a reply to an account-recovery attempt that just failed —
+  // the account holder needs this one as much as a successful reset mail.
+  google_only_notice: "transactional",
   // Transactional: the user (or someone with their password) just signed in
   //, they're either expecting this mail or they need it RIGHT NOW. Either
   // way, never lifecycle.
@@ -464,6 +468,7 @@ const ADMIN_CONSOLE_KINDS: ReadonlySet<EmailKind> = new Set<EmailKind>([
   "account_flag_cleared",
   "account_admin_purged",
   "free_access_granted",
+  "google_only_notice",
   // Supplier moderation queue.
   "community_supplier_verify",
   "community_supplier_published",
