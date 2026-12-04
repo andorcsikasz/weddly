@@ -5199,6 +5199,8 @@ const es: LocaleMessages = {
     duration_unit: "{n} min",
     open_ended: "Sin hora de fin",
     time_conflict: "Ya está ocupado por «{label}»; elige otra hora.",
+    collision_with: "Se solapa con {labels}",
+    collision_warning: "Se solapa con {labels}. Puedes guardarlo igualmente; aparece en rojo.",
     wand_item_conflict: "Coincide con un evento existente",
     view_mode: "Vista",
     view_proportional: "Proporcional",

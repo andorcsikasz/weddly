@@ -5108,6 +5108,8 @@ const en: LocaleMessages = {
     duration_unit: "{n} min",
     open_ended: "Open-ended",
     time_conflict: "Already booked by “{label}”, pick a different time.",
+    collision_with: "Overlaps {labels}",
+    collision_warning: "Overlaps {labels}. You can still save it; it shows in red.",
     wand_item_conflict: "Conflicts with existing event",
     view_mode: "View",
     view_proportional: "Proportional",

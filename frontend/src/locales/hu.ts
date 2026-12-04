@@ -5146,6 +5146,8 @@ const hu: LocaleMessages = {
     duration_unit: "{n} perc",
     open_ended: "Nyitott időtartam",
     time_conflict: "Erre az időre már „{label}” van, válassz másik időpontot.",
+    collision_with: "Ütközik: {labels}",
+    collision_warning: "Ugyanebben az időben: {labels}. Menthető, de pirossal jelöljük.",
     wand_item_conflict: "Ütközik egy már létező programmal",
     view_mode: "Nézet",
     view_proportional: "Időarányos",

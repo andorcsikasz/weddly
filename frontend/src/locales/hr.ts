@@ -5139,6 +5139,8 @@ const hr: LocaleMessages = {
     duration_unit: "{n} min",
     open_ended: "Bez kraja",
     time_conflict: "Termin je već zauzet: „{label}”, odaberite drugo vrijeme.",
+    collision_with: "Preklapa se s: {labels}",
+    collision_warning: "Preklapa se s: {labels}. Možete ga ipak spremiti; označen je crveno.",
     wand_item_conflict: "Preklapa se s postojećim događajem",
     view_mode: "Prikaz",
     view_proportional: "Razmjerno",

@@ -644,9 +644,39 @@ describe("<SchedulePage>", () => {
     const heading = await screen.findByRole("heading", { name: /New event/i });
     expect(heading).toBeInTheDocument();
 
-    // Time defaults to 15:00 per the dialog source.
-    const timeInput = screen.getByDisplayValue("15:00");
-    expect(timeInput).toBeInTheDocument();
+    // Time defaults to 15:00, picked as hour + minute dropdowns.
+    expect(screen.getByLabelText("Time, hour")).toHaveValue("15");
+    expect(screen.getByLabelText("Time, minute")).toHaveValue("00");
+  });
+
+  it("the time picker offers only five-minute steps", async () => {
+    const mockFetch = installFetchMock(defaultScheduleRoutes());
+    globalThis.fetch = mockFetch.fetch;
+
+    await renderPage(<SchedulePage />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /New event/i }));
+      await Promise.resolve();
+    });
+
+    const minute = screen.getByLabelText("Time, minute");
+    const options = within(minute)
+      .getAllByRole("option")
+      .map((o) => o.getAttribute("value"));
+    expect(options).toEqual([
+      "00",
+      "05",
+      "10",
+      "15",
+      "20",
+      "25",
+      "30",
+      "35",
+      "40",
+      "45",
+      "50",
+      "55",
+    ]);
   });
 
   it("submit calls POST /api/schedule with HH:MM converted to starts_at_minutes", async () => {
@@ -671,9 +701,9 @@ describe("<SchedulePage>", () => {
 
     // Fill the form — label + time. Duration / location are optional.
     const labelInput = screen.getByPlaceholderText(/Civil ceremony/i);
-    const timeInput = screen.getByDisplayValue("15:00");
     fireEvent.change(labelInput, { target: { value: "Toast" } });
-    fireEvent.change(timeInput, { target: { value: "16:30" } });
+    fireEvent.change(screen.getByLabelText("Time, hour"), { target: { value: "16" } });
+    fireEvent.change(screen.getByLabelText("Time, minute"), { target: { value: "30" } });
 
     const submit = screen.getByRole("button", { name: /^Save$/ });
     await act(async () => {
@@ -733,8 +763,9 @@ describe("<SchedulePage>", () => {
     expect(headings.length).toBeGreaterThan(0);
     // The label input is now populated with the existing event's label.
     expect(screen.getByDisplayValue("First Dance")).toBeInTheDocument();
-    // And the time input shows 21:00 (`starts_at_minutes` 21*60).
-    expect(screen.getByDisplayValue("21:00")).toBeInTheDocument();
+    // And the time picker shows 21:00 (`starts_at_minutes` 21*60).
+    expect(screen.getByLabelText("Time, hour")).toHaveValue("21");
+    expect(screen.getByLabelText("Time, minute")).toHaveValue("00");
   });
 
   it("editing an event PATCHes /api/schedule/:id with If-Match header", async () => {
@@ -819,7 +850,7 @@ describe("<SchedulePage>", () => {
     await waitFor(() => expect(deletedUrl).toBe("/api/schedule/12"));
   });
 
-  it("time-conflict warning renders inline when submit collides with an existing event", async () => {
+  it("a clashing time is allowed: the dialog warns in red and still saves", async () => {
     const events = [
       makeEvent({
         id: 1,
@@ -828,7 +859,14 @@ describe("<SchedulePage>", () => {
         duration_minutes: 60,
       }),
     ];
-    const mockFetch = installFetchMock(defaultScheduleRoutes(events));
+    let createBody: unknown = null;
+    const mockFetch = installFetchMock({
+      ...defaultScheduleRoutes(events),
+      "POST /api/schedule": ((_url: string, init: RequestInit | undefined) => {
+        createBody = init?.body ? JSON.parse(init.body as string) : null;
+        return { event: makeEvent({ id: 2, label: "Speech", starts_at_minutes: 15 * 60 }) };
+      }) as RouteHandler,
+    });
     globalThis.fetch = mockFetch.fetch;
 
     await renderPage(<SchedulePage />);
@@ -838,22 +876,39 @@ describe("<SchedulePage>", () => {
       await Promise.resolve();
     });
 
-    // Default time in the create dialog is 15:00 — which sits inside the
-    // existing ceremony's 15:00..16:00 window. Set a label and submit;
-    // the page should reject the save with the inline conflict message.
-    const labelInput = screen.getByPlaceholderText(/Civil ceremony/i);
-    fireEvent.change(labelInput, { target: { value: "Speech" } });
+    // Default time 15:00 sits inside the ceremony's 15:00..16:00 window.
+    fireEvent.change(screen.getByPlaceholderText(/Civil ceremony/i), {
+      target: { value: "Speech" },
+    });
+    // The clash is flagged live, before any save.
+    expect(await screen.findByText(/Overlaps Ceremony/i)).toBeInTheDocument();
 
-    const submit = screen.getByRole("button", { name: /^Save$/ });
     await act(async () => {
-      fireEvent.click(submit);
+      fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+      await Promise.resolve();
       await Promise.resolve();
     });
 
-    // `schedule.time_conflict` interpolates the label, so the rendered
-    // string contains "Ceremony" — matching on the surrounding "Already
-    // booked" phrase is locale-stable.
-    expect(await screen.findByText(/Already booked/i)).toBeInTheDocument();
+    await waitFor(() => expect(createBody).not.toBeNull());
+    expect(createBody).toMatchObject({ label: "Speech", starts_at_minutes: 15 * 60 });
+  });
+
+  it("two beats at the same time render in red in the list view", async () => {
+    const events = [
+      makeEvent({ id: 1, label: "Ceremony", starts_at_minutes: 15 * 60, duration_minutes: 60 }),
+      makeEvent({ id: 2, label: "Speech", starts_at_minutes: 15 * 60, duration_minutes: 30 }),
+      makeEvent({ id: 3, label: "Dinner", starts_at_minutes: 19 * 60 }),
+    ];
+    const mockFetch = installFetchMock(defaultScheduleRoutes(events));
+    globalThis.fetch = mockFetch.fetch;
+
+    await renderPage(<SchedulePage />);
+    await openScheduleList();
+
+    // Each clashing row names the other beat, and the clean one names nobody.
+    expect(await screen.findAllByText("Overlaps Speech")).toHaveLength(1);
+    expect(screen.getByText("Overlaps Ceremony")).toBeInTheDocument();
+    expect(screen.queryByText(/Overlaps Dinner/)).not.toBeInTheDocument();
   });
 
   it("'Suggest timeline' (wand) opens the wand dialog from the header", async () => {

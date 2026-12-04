@@ -5943,6 +5943,10 @@ export interface LocaleMessages {
     duration_unit: string;
     /** Receives `{label}` — the existing event that blocks the slot. */
     time_conflict: string;
+    /** Red row note naming the beats this one overlaps. Receives `{labels}`. */
+    collision_with: string;
+    /** Dialog warning while typing a clashing time. Receives `{labels}`. */
+    collision_warning: string;
     /** Wand row badge for items whose proposed start falls in a booked slot. */
     wand_item_conflict: string;
     /** Label for events with no duration set (duration_minutes is null). */

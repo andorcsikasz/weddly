@@ -5248,6 +5248,9 @@ const de: LocaleMessages = {
     duration_unit: "{n} Min.",
     open_ended: "Offenes Ende",
     time_conflict: "Schon belegt durch „{label}“, wählen Sie eine andere Uhrzeit.",
+    collision_with: "Überschneidet sich mit {labels}",
+    collision_warning:
+      "Überschneidet sich mit {labels}. Sie können trotzdem speichern; es wird rot markiert.",
     wand_item_conflict: "Überschneidet sich mit einem vorhandenen Programmpunkt",
     view_mode: "Ansicht",
     view_proportional: "Proportional",

@@ -24,6 +24,7 @@ import {
   SCHEDULE_MIN_DURATION,
 } from "@shared/schedule";
 import {
+  AlertTriangle,
   AlignJustify,
   Briefcase,
   Cake,
@@ -207,6 +208,51 @@ function findConflictingEvent(
   return null;
 }
 
+/** A beat's booked span as a half-open minute range. A beat with no duration
+ *  still takes one minute, so two beats starting at the same minute collide. */
+function bookedWindow(startMinutes: number, durationMinutes: number | null) {
+  const end = startMinutes + (durationMinutes ?? 0);
+  return { start: startMinutes, end: end > startMinutes ? end : startMinutes + 1 };
+}
+
+function windowsOverlap(a: { start: number; end: number }, b: { start: number; end: number }) {
+  return Math.max(a.start, b.start) < Math.min(a.end, b.end);
+}
+
+/** Every beat whose booked span overlaps another's, keyed by id, with the beats
+ *  it overlaps. Saving never refuses a clash; the schedule shows it in red. */
+function collisionsByEvent(events: ScheduleEvent[]): Map<number, ScheduleEvent[]> {
+  const out = new Map<number, ScheduleEvent[]>();
+  for (const [i, a] of events.entries()) {
+    const wa = bookedWindow(a.starts_at_minutes, a.duration_minutes);
+    for (const b of events.slice(i + 1)) {
+      if (!windowsOverlap(wa, bookedWindow(b.starts_at_minutes, b.duration_minutes))) continue;
+      out.set(a.id, [...(out.get(a.id) ?? []), b]);
+      out.set(b.id, [...(out.get(b.id) ?? []), a]);
+    }
+  }
+  return out;
+}
+
+/** Red line naming the beats a row overlaps. Rendered in every view so a clash
+ *  reads the same whichever layout the couple is looking at. */
+function CollisionNote({
+  partners,
+  locale,
+}: {
+  partners: ScheduleEvent[];
+  locale: Locale;
+}) {
+  const { t } = useT();
+  const names = partners.map((p) => localizeKnownLabel(p.label, locale)).join(", ");
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 font-medium text-red-600 dark:text-red-400">
+      <AlertTriangle size={12} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+      <span className="truncate">{t("schedule.collision_with", { labels: names })}</span>
+    </span>
+  );
+}
+
 /** Height in pixels for a proportional gap spacer. 1.5 px per minute,
  *  clamped to [12, 80] so tiny gaps stay visible and huge ones stay compact. */
 function gapPx(minutes: number): number {
@@ -349,19 +395,11 @@ export default function SchedulePage() {
     }
   }
 
-  /** Drag-to-reschedule from the Gantt. Holds to the same rule as the editor's
-   *  time field: the new start may not land inside another beat's booked
-   *  window. Optimistic, rolled back on failure, and guarded by the row's own
-   *  updated_at like every other write. */
+  /** Drag-to-reschedule from the Gantt. A clash is allowed and shown in red
+   *  rather than refused. Optimistic, rolled back on failure, and guarded by
+   *  the row's own updated_at like every other write. */
   async function onMove(event: ScheduleEvent, startsAt: number) {
     if (startsAt === event.starts_at_minutes) return;
-    const conflict = findConflictingEvent(startsAt, events, event.id);
-    if (conflict) {
-      toast.error(
-        t("schedule.time_conflict", { label: localizeKnownLabel(conflict.label, locale) }),
-      );
-      return;
-    }
     const snapshot = events;
     setEvents((prev) =>
       prev.map((e) => (e.id === event.id ? { ...e, starts_at_minutes: startsAt } : e)),
@@ -452,6 +490,7 @@ export default function SchedulePage() {
       }),
     [events],
   );
+  const collisions = useMemo(() => collisionsByEvent(sortedEvents), [sortedEvents]);
 
   return (
     <>
@@ -533,6 +572,7 @@ export default function SchedulePage() {
       ) : viewMode === "timeline" ? (
         <ScheduleTimelineView
           events={sortedEvents}
+          collisions={collisions}
           locale={locale}
           supplierNameById={supplierNameById}
           onEdit={(event) => setEditing({ event })}
@@ -540,6 +580,7 @@ export default function SchedulePage() {
       ) : viewMode === "gantt" ? (
         <ScheduleGanttView
           events={sortedEvents}
+          collisions={collisions}
           categories={categories}
           locale={locale}
           supplierNameById={supplierNameById}
@@ -565,6 +606,7 @@ export default function SchedulePage() {
                 ? eventRowPx(event.duration_minutes)
                 : null;
             const BeatIcon = iconForBeat(event.label);
+            const partners = collisions.get(event.id) ?? [];
             return (
               <Fragment key={event.id}>
                 {viewMode === "proportional" &&
@@ -587,7 +629,7 @@ export default function SchedulePage() {
                     </li>
                   ))}
                 <li
-                  className={`group relative flex items-center gap-3 px-4 transition-colors hover:bg-paper-100/60 dark:hover:bg-umber-700 sm:gap-4 ${propH === null ? "py-3" : ""}`}
+                  className={`group relative flex items-center gap-3 px-4 transition-colors hover:bg-paper-100/60 dark:hover:bg-umber-700 sm:gap-4 ${propH === null ? "py-3" : ""} ${partners.length > 0 ? "bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/60" : ""}`}
                   style={propH !== null ? { height: `${propH}px` } : undefined}
                 >
                   {/* A key moment is a beat the wedding site shows, so the row
@@ -674,6 +716,9 @@ export default function SchedulePage() {
                           <span className="truncate text-ink-400 dark:text-umber-400">
                             {event.notes.length > 80 ? `${event.notes.slice(0, 80)}…` : event.notes}
                           </span>
+                        )}
+                        {partners.length > 0 && (
+                          <CollisionNote partners={partners} locale={locale} />
                         )}
                       </span>
                     </span>
@@ -785,11 +830,13 @@ export default function SchedulePage() {
  *  beat glyph. */
 function ScheduleTimelineView({
   events,
+  collisions,
   locale,
   supplierNameById,
   onEdit,
 }: {
   events: ScheduleEvent[];
+  collisions: Map<number, ScheduleEvent[]>;
   locale: Locale;
   supplierNameById: Map<string, string>;
   onEdit: (event: ScheduleEvent) => void;
@@ -807,6 +854,7 @@ function ScheduleTimelineView({
         const supplierName = event.couple_supplier_id
           ? (supplierNameById.get(event.couple_supplier_id) ?? null)
           : null;
+        const partners = collisions.get(event.id) ?? [];
 
         return (
           <li
@@ -855,9 +903,11 @@ function ScheduleTimelineView({
               type="button"
               onClick={() => onEdit(event)}
               className={`w-full rounded-xl border p-3 text-left transition-colors hover:bg-paper-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-300 focus-visible:ring-offset-2 dark:bg-umber-800 dark:hover:bg-umber-700 ${
-                event.is_key_moment
-                  ? "border-blush-200 bg-blush-50/40 dark:border-blush-400/40 dark:bg-umber-800"
-                  : "border-paper-300 bg-paper-50 dark:border-umber-700"
+                partners.length > 0
+                  ? "border-red-500 bg-red-50 dark:border-red-400 dark:bg-red-950/40"
+                  : event.is_key_moment
+                    ? "border-blush-200 bg-blush-50/40 dark:border-blush-400/40 dark:bg-umber-800"
+                    : "border-paper-300 bg-paper-50 dark:border-umber-700"
               }`}
             >
               <div className="flex items-center gap-2">
@@ -907,6 +957,11 @@ function ScheduleTimelineView({
                   </span>
                 )}
               </div>
+              {partners.length > 0 && (
+                <div className="mt-2 text-xs">
+                  <CollisionNote partners={partners} locale={locale} />
+                </div>
+              )}
               {event.notes && (
                 <p className="mt-2 border-t border-paper-200 pt-2 text-xs leading-relaxed text-ink-500 dark:border-umber-700 dark:text-umber-300">
                   {event.notes}
@@ -962,6 +1017,7 @@ function ganttTicks(axis: { start: number; end: number }): number[] {
  *  bar along the clock to move the beat; the move snaps to 5 minutes. */
 function ScheduleGanttView({
   events,
+  collisions,
   categories,
   locale,
   supplierNameById,
@@ -970,6 +1026,7 @@ function ScheduleGanttView({
   onOpenLanes,
 }: {
   events: ScheduleEvent[];
+  collisions: Map<number, ScheduleEvent[]>;
   categories: ScheduleCategory[];
   locale: Locale;
   supplierNameById: Map<string, string>;
@@ -1047,6 +1104,7 @@ function ScheduleGanttView({
                     <GanttBeatRow
                       key={event.id}
                       event={event}
+                      partners={collisions.get(event.id) ?? []}
                       locale={locale}
                       span={span}
                       ticks={ticks}
@@ -1071,6 +1129,7 @@ function ScheduleGanttView({
  *  the whole row always has. */
 function GanttBeatRow({
   event,
+  partners,
   locale,
   span,
   ticks,
@@ -1079,6 +1138,8 @@ function GanttBeatRow({
   onMove,
 }: {
   event: ScheduleEvent;
+  /** Beats this one overlaps; non-empty paints the row red. */
+  partners: ScheduleEvent[];
   locale: Locale;
   span: number;
   ticks: number[];
@@ -1173,6 +1234,11 @@ function GanttBeatRow({
             )}
             {timed && `–${formatHHMM(endMinutes)}`}
           </span>
+          {partners.length > 0 && (
+            <span className="mt-0.5 text-[11px]">
+              <CollisionNote partners={partners} locale={locale} />
+            </span>
+          )}
         </span>
         <span
           ref={trackRef}
@@ -1193,7 +1259,11 @@ function GanttBeatRow({
           <span
             aria-hidden="true"
             className={`absolute inset-y-2.5 cursor-grab rounded-md ${
-              event.is_key_moment ? "bg-blush-500" : "bg-umber-600 dark:bg-umber-300"
+              partners.length > 0
+                ? "bg-red-600 dark:bg-red-400"
+                : event.is_key_moment
+                  ? "bg-blush-500"
+                  : "bg-umber-600 dark:bg-umber-300"
             } ${preview ? "opacity-90 shadow-pop" : ""}`}
             style={{
               left: `${left}%`,
@@ -1463,6 +1533,27 @@ function ScheduleEventDialog({
   const [labelError, setLabelError] = useState<string | null>(null);
   const [timeError, setTimeError] = useState<string | null>(null);
 
+  // Live clash check against the other beats, using the typed start AND
+  // duration, so a long beat that swallows a later one is caught too. Warns
+  // only; the save goes through.
+  const wallNow = parseHHMM(time);
+  const startNow = wallNow === null ? null : nextDay ? wallNow + SCHEDULE_DAY_TWO_MINUTES : wallNow;
+  const durationNow = Number(duration.trim());
+  const clashes =
+    startNow === null
+      ? []
+      : events.filter(
+          (e) =>
+            e.id !== (existing?.id ?? null) &&
+            windowsOverlap(
+              bookedWindow(
+                startNow,
+                Number.isFinite(durationNow) && durationNow > 0 ? durationNow : null,
+              ),
+              bookedWindow(e.starts_at_minutes, e.duration_minutes),
+            ),
+        );
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmedLabel = label.trim();
@@ -1476,13 +1567,6 @@ function ScheduleEventDialog({
       return;
     }
     const minutes = nextDay ? wallMinutes + SCHEDULE_DAY_TWO_MINUTES : wallMinutes;
-    const conflict = findConflictingEvent(minutes, events, existing?.id ?? null);
-    if (conflict) {
-      setTimeError(
-        t("schedule.time_conflict", { label: localizeKnownLabel(conflict.label, locale) }),
-      );
-      return;
-    }
     setLabelError(null);
     setTimeError(null);
     // Optional duration — parse to number, clamp into bounds, or leave null.
@@ -1573,16 +1657,14 @@ function ScheduleEventDialog({
           <div className="mb-3">
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-[6rem] flex-1">
-                <label className="field-label">{t("schedule.field_time")}</label>
-                <input
-                  className={`input ${timeError ? "input-invalid" : ""}`}
-                  type="time"
+                <TimeOfDayField
+                  label={t("schedule.field_time")}
                   value={time}
-                  onChange={(e) => {
-                    setTime(e.target.value);
+                  minuteStep={5}
+                  onChange={(next) => {
+                    setTime(next);
                     if (timeError) setTimeError(null);
                   }}
-                  aria-invalid={timeError ? true : undefined}
                 />
               </div>
               <div className="min-w-[6rem] flex-1">
@@ -1612,6 +1694,21 @@ function ScheduleEventDialog({
               </label>
             </div>
             {timeError && <p className="field-error mt-1">{timeError}</p>}
+            {clashes.length > 0 && (
+              <p className="mt-1 flex items-start gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                <AlertTriangle
+                  size={13}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  className="mt-px shrink-0"
+                />
+                <span>
+                  {t("schedule.collision_warning", {
+                    labels: clashes.map((e) => localizeKnownLabel(e.label, locale)).join(", "),
+                  })}
+                </span>
+              </p>
+            )}
           </div>
 
           <FormRow label={t("schedule.field_location")}>
@@ -1733,7 +1830,6 @@ function FormRow({
  *  window, let the couple uncheck what they don't want, then bulk-create. */
 /** The wand's minute grid. A wedding run is planned in quarter hours, and a
  *  free-typed minute (14:37) is a value no one means. */
-const WAND_MINUTE_STEPS = [0, 15, 30, 45] as const;
 const WAND_HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** A time of day picked as two dropdowns, hour (00-23) and minute (00/15/30/45),
@@ -1744,15 +1840,25 @@ function TimeOfDayField({
   value,
   onChange,
   trailing = null,
+  minuteStep = 15,
 }: {
   label: string;
   value: string;
   onChange: (next: string) => void;
   trailing?: ReactNode;
+  minuteStep?: number;
 }) {
   const [hourText, minuteText] = value.split(":");
   const hour = String(Number(hourText ?? 0)).padStart(2, "0");
-  const minute = String(Math.floor(Number(minuteText ?? 0) / 15) * 15).padStart(2, "0");
+  const minuteNum = Number(minuteText ?? 0);
+  // A minute off the grid (a row saved before the picker existed) is kept as
+  // an extra option rather than silently rounded on the next save.
+  const minuteOptions = Array.from({ length: 60 / minuteStep }, (_, i) => i * minuteStep);
+  if (!minuteOptions.includes(minuteNum)) {
+    minuteOptions.push(minuteNum);
+    minuteOptions.sort((a, b) => a - b);
+  }
+  const minute = String(minuteNum).padStart(2, "0");
 
   return (
     <div className="block text-sm">
@@ -1782,7 +1888,7 @@ function TimeOfDayField({
           value={minute}
           onChange={(e) => onChange(`${hour}:${e.target.value}`)}
         >
-          {WAND_MINUTE_STEPS.map((m) => {
+          {minuteOptions.map((m) => {
             const mm = String(m).padStart(2, "0");
             return (
               <option key={mm} value={mm}>
