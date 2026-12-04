@@ -7760,6 +7760,8 @@ const hu: LocaleMessages = {
     resend_verify_sent: "Hitelesítő email elküldve.",
     resend_verify_sent_label: "Hitelesítő elküldve",
     resend_verify_already: "Ez a fiók már hitelesített.",
+    resend_verify_email_button: "Hitelesítő küldése ide: {email}",
+    resend_verify_email_not_found: "Nincs fiók vagy függő regisztráció ehhez a címhez.",
     send_password_reset: "Jelszó-visszaállító email küldése",
     send_password_reset_sent: "Jelszó-visszaállító email elküldve.",
     delete_user: "Törlés",

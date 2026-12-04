@@ -7815,6 +7815,9 @@ const de: LocaleMessages = {
     resend_verify_sent: "Bestätigungs-E-Mail versendet.",
     resend_verify_sent_label: "Bestätigung gesendet",
     resend_verify_already: "Dieses Konto ist bereits bestätigt.",
+    resend_verify_email_button: "Bestätigung erneut senden an {email}",
+    resend_verify_email_not_found:
+      "Kein Konto und keine ausstehende Registrierung für diese Adresse gefunden.",
     send_password_reset: "Passwort-Zurücksetzen senden",
     send_password_reset_sent: "E-Mail zum Zurücksetzen des Passworts versendet.",
     delete_user: "Löschen",

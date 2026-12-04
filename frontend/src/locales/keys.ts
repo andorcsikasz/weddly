@@ -8978,6 +8978,8 @@ export interface LocaleMessages {
      *  the admin to a toast-only signal that fades away. */
     resend_verify_sent_label: string;
     resend_verify_already: string;
+    resend_verify_email_button: string;
+    resend_verify_email_not_found: string;
     send_password_reset: string;
     send_password_reset_sent: string;
     delete_user: string;

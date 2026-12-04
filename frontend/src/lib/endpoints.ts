@@ -2628,6 +2628,16 @@ export const adminUserApi = {
       `/api/admin/users/${id}/resend-verify`,
       {},
     ),
+  /** Keyed by email rather than a user id, so it reaches a registration
+   *  that's still sitting in pending_signups with no users row yet, as well
+   *  as an existing unverified account. Unlike the public resend, the admin
+   *  caller IS told which of the three happened. */
+  resendVerifyByEmail: (email: string) =>
+    apiFetch<{ ok: true; outcome: "sent" | "already_verified" | "pending_resent" | "not_found" }>(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email },
+    ),
   /** Mails the user a single-use reset link, the same one their "Forgot your
    *  password?" form would send. Refused for Google-only and suspended accounts. */
   sendPasswordReset: (id: number) =>

@@ -7676,6 +7676,8 @@ const hr: LocaleMessages = {
     resend_verify_sent: "E-mail za potvrdu je poslan.",
     resend_verify_sent_label: "Potvrda poslana",
     resend_verify_already: "Ovaj je račun već potvrđen.",
+    resend_verify_email_button: "Ponovno pošalji potvrdu na {email}",
+    resend_verify_email_not_found: "Nije pronađen račun ni registracija na čekanju za tu adresu.",
     send_password_reset: "Pošalji poveznicu za lozinku",
     send_password_reset_sent: "E-mail za resetiranje lozinke je poslan.",
     delete_user: "Izbriši",

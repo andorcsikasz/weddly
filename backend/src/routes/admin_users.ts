@@ -19,7 +19,13 @@ import { sendKind } from "../domain/emails";
 import { reserveAdminEmailSend } from "../domain/emails/admin_dedupe";
 import { purgeOneUser } from "../domain/purge";
 import { mintPasswordResetToken } from "./password_reset";
-import { getUserById, isAdminEmail, requireAdmin, type UserRow } from "../domain/users";
+import {
+  getUserByEmail,
+  getUserById,
+  isAdminEmail,
+  requireAdmin,
+  type UserRow,
+} from "../domain/users";
 import { convertUserToVendor } from "../domain/vendor_conversion";
 import { type CoupleRow, getCoupleById, ownerUserIdOf, toCouple } from "../domain/couples";
 import {
@@ -33,6 +39,7 @@ import { addAuditLog } from "../lib/audit";
 import { type Ctx, HttpError, json, readJson, type Router } from "../lib/http";
 import { insertCoupleNotification } from "../domain/notifications";
 import { createVerificationToken } from "./email_verify";
+import { getPendingSignupByEmail, reissuePendingSignupToken } from "../domain/pending_signups";
 
 // Demo vendor/planner accounts carry no `couples` row, so demo-ness can't be
 // read off a joined `is_demo` column — it's derived from the email suffix, the
@@ -740,6 +747,87 @@ function handleSendPasswordReset(ctx: Ctx): Response {
   return json({ ok: true });
 }
 
+/** Admin-pressed "resend verification" keyed by EMAIL rather than a user id —
+ *  the one gap handleResendVerify can't close, because it needs a users row
+ *  and a registration that never clicked its link has none yet (it lives in
+ *  pending_signups, see domain/pending_signups.ts). An admin acting on a
+ *  support ticket needs this to work for either shape, and — unlike the
+ *  public /api/auth/verify/resend — is ALLOWED to be told which one it was;
+ *  the enumeration concern that forces that route to always answer 200
+ *  doesn't apply to someone already holding an admin session. */
+async function handleResendVerifyByEmail(ctx: Ctx): Promise<Response> {
+  const admin = requireAdmin(ctx);
+  const body = await readJson<{ email?: unknown }>(ctx.req);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (!email.includes("@") || email.startsWith("@")) {
+    throw new HttpError(400, "A valid email is required");
+  }
+  if (email.endsWith("@purged.local")) {
+    throw new HttpError(400, "Cannot resend verification to a purged user");
+  }
+
+  const user = getUserByEmail(email);
+  if (user) {
+    if (user.verified_email) {
+      return json({ ok: true, outcome: "already_verified" as const });
+    }
+    const adminEmailReservation = reserveAdminEmailSend("verify_resend", email);
+    if (!adminEmailReservation) {
+      throw new HttpError(409, "This verification email was already sent in the last 5 minutes", {
+        code: "email_recently_sent",
+      });
+    }
+    const token = createVerificationToken(user.id);
+    void sendKind(
+      "verify_resend",
+      { verifyUrl: `${CONFIG.frontendBaseUrl}/verify-email/${token}` },
+      {
+        user: { id: user.id, email: user.email, full_name: user.full_name },
+        sender: "admin",
+        adminEmailReservation,
+      },
+    );
+    addAuditLog({
+      actor_user_id: admin.id,
+      couple_id: null,
+      action: "admin.user_resend_verify",
+      target_kind: "user",
+      target_id: user.id,
+    });
+    return json({ ok: true, outcome: "sent" as const });
+  }
+
+  const pending = getPendingSignupByEmail(email);
+  if (!pending) {
+    return json({ ok: true, outcome: "not_found" as const });
+  }
+  const adminEmailReservation = reserveAdminEmailSend("verify_resend", email);
+  if (!adminEmailReservation) {
+    throw new HttpError(409, "This verification email was already sent in the last 5 minutes", {
+      code: "email_recently_sent",
+    });
+  }
+  const token = reissuePendingSignupToken(pending.id);
+  void sendKind(
+    "verify_resend",
+    { verifyUrl: `${CONFIG.frontendBaseUrl}/verify-email/${token}` },
+    {
+      user: null,
+      pending: { email: pending.email, full_name: pending.full_name, locale: pending.locale },
+      sender: "admin",
+      adminEmailReservation,
+    },
+  );
+  addAuditLog({
+    actor_user_id: admin.id,
+    couple_id: null,
+    action: "admin.pending_signup_resend_verify",
+    target_kind: "pending_signup",
+    target_id: pending.id,
+  });
+  return json({ ok: true, outcome: "pending_resent" as const });
+}
+
 function handleDeleteUser(ctx: Ctx): Response {
   const admin = requireAdmin(ctx);
   const userId = parseId(ctx);
@@ -1405,6 +1493,7 @@ export function registerAdminUserRoutes(router: Router) {
   router.get("/api/admin/sidebar-badges", handleSidebarBadges, true);
   router.post("/api/admin/sidebar-badges/seen", handleMarkSectionSeen, true);
   router.post("/api/admin/users/:id/resend-verify", handleResendVerify, true);
+  router.post("/api/admin/resend-verify-by-email", handleResendVerifyByEmail, true);
   router.post("/api/admin/users/:id/send-password-reset", handleSendPasswordReset, true);
   router.delete("/api/admin/users/:id", handleDeleteUser, true);
   router.post("/api/admin/users/:id/flag", handleFlagUser, true);

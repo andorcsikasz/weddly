@@ -172,6 +172,7 @@ export default function AdminUsersPage() {
   const isNew = (createdAt: number) =>
     createdAt > newThreshold && createdAt > pageLoadTime - 30 * 60 * 1000;
   const [pendingId, setPendingId] = useState<number | null>(null);
+  const [resendEmailPending, setResendEmailPending] = useState(false);
   const [verifySentIds, setVerifySentIds] = useState<Set<number>>(new Set());
   // Solo-workspace "nudge partner invite" — local pending state for the
   // button spinner. The "already sent" check reads couples.invite_partner_reminded_at
@@ -794,6 +795,29 @@ export default function AdminUsersPage() {
       toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
     } finally {
       setPendingId(null);
+    }
+  }
+
+  /** The one gap the per-row buttons can't close: a search that matches no
+   *  user or couple at all. If the query itself looks like an email, offer to
+   *  resend verification to it directly — covers a registration that's still
+   *  sitting in pending_signups (no users row yet, so it can never appear as
+   *  a row above) as well as a plain typo'd search. */
+  async function onResendVerifyByEmail(email: string) {
+    setResendEmailPending(true);
+    try {
+      const r = await adminUserApi.resendVerifyByEmail(email);
+      if (r.outcome === "not_found") {
+        toast.error(t("admin.resend_verify_email_not_found"));
+      } else if (r.outcome === "already_verified") {
+        toast.success(t("admin.resend_verify_already"));
+      } else {
+        toast.success(t("admin.resend_verify_sent"));
+      }
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
+    } finally {
+      setResendEmailPending(false);
     }
   }
 
@@ -2054,9 +2078,25 @@ export default function AdminUsersPage() {
               title={t("admin.users_search_empty")}
               description={t("admin.users_search_empty_help")}
               action={
-                <button type="button" className="btn-outline btn-sm" onClick={clearAllFilters}>
-                  {t("admin.users_filters_clear_all")}
-                </button>
+                <div className="flex flex-col items-center gap-2">
+                  {/* A search this specific found no row at all — which is
+                   *  exactly the case of a registration still sitting in
+                   *  pending_signups, since it has no users row to match.
+                   *  Offer the one thing still possible: resend its link. */}
+                  {searchQuery.trim().includes("@") && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-sm"
+                      disabled={resendEmailPending}
+                      onClick={() => onResendVerifyByEmail(searchQuery.trim())}
+                    >
+                      {t("admin.resend_verify_email_button", { email: searchQuery.trim() })}
+                    </button>
+                  )}
+                  <button type="button" className="btn-outline btn-sm" onClick={clearAllFilters}>
+                    {t("admin.users_filters_clear_all")}
+                  </button>
+                </div>
               }
             />
           ) : (

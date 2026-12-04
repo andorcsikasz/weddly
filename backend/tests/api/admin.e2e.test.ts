@@ -129,6 +129,11 @@ describe("admin gate — 403 for verified non-admin token on every /api/admin/* 
     { method: "POST", path: "/api/admin/sidebar-badges/seen", body: { section: "users" } },
     { method: "POST", path: "/api/admin/users/1/resend-verify", body: {} },
     { method: "POST", path: "/api/admin/users/1/send-password-reset", body: {} },
+    {
+      method: "POST",
+      path: "/api/admin/resend-verify-by-email",
+      body: { email: "someone@weddly.test" },
+    },
     { method: "DELETE", path: "/api/admin/users/1" },
     {
       method: "POST",
@@ -878,6 +883,133 @@ describe("admin users — resend-verify, delete, flag/unflag", () => {
       { token: adminToken },
     );
     expect(google.status).toBe(409);
+  });
+
+  test("resend-verify-by-email: pending signup branch, resends and dedupes", async () => {
+    wipeAll();
+    const adminToken = await bootstrapAdmin();
+
+    // A registration that never clicked its verify link has no users row at
+    // all (see domain/pending_signups.ts) — exactly the cohort the id-keyed
+    // /resend-verify can't reach, because it needs a row to key on.
+    const reg = await req("POST", "/api/auth/register", {
+      email: "resend-pending@weddly.test",
+      password: "supersafe123",
+      full_name: "Pending Person",
+    });
+    expect(reg.status).toBe(202);
+    expect(
+      db.prepare("SELECT id FROM users WHERE email = ?").get("resend-pending@weddly.test"),
+    ).toBeNull();
+
+    const r1 = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "resend-pending@weddly.test" },
+      { token: adminToken },
+    );
+    expect(r1.status).toBe(200);
+    expect((r1.data as { outcome: string }).outcome).toBe("pending_resent");
+
+    // Admin mail leaves from the support mailbox, like every other
+    // admin-pressed send.
+    const mail = db
+      .prepare("SELECT from_email FROM email_log WHERE kind = 'verify_resend' AND to_email = ?")
+      .all("resend-pending@weddly.test") as { from_email: string }[];
+    expect(mail.length).toBe(1);
+    expect(mail[0]?.from_email).toBe(CONFIG.emailFromAdmin);
+
+    // A second press inside 5 minutes hits the admin dedupe, not a resend.
+    const r1b = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "resend-pending@weddly.test" },
+      { token: adminToken },
+    );
+    expect(r1b.status).toBe(409);
+  });
+
+  test("resend-verify-by-email: existing unverified user branch", async () => {
+    wipeAll();
+    const adminToken = await bootstrapAdmin();
+
+    // A real users row that's unverified (vendor register, pre-split legacy
+    // rows) — register itself can no longer produce one, so insert directly.
+    const ts = now();
+    const userId = Number(
+      db
+        .prepare(
+          `INSERT INTO users (email, password_hash, full_name, status, role, verified_email, password_set, created_at, updated_at)
+           VALUES (?, 'x', 'Unverified Row', 'active', 'owner', 0, 1, ?, ?)`,
+        )
+        .run("resend-unverified-row@weddly.test", ts, ts).lastInsertRowid,
+    );
+
+    const r = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "resend-unverified-row@weddly.test" },
+      { token: adminToken },
+    );
+    expect(r.status).toBe(200);
+    expect((r.data as { outcome: string }).outcome).toBe("sent");
+
+    const audit = db
+      .prepare(
+        "SELECT action FROM audit_log WHERE target_kind = 'user' AND target_id = ? ORDER BY id DESC LIMIT 1",
+      )
+      .get(userId) as { action: string } | undefined;
+    expect(audit?.action).toBe("admin.user_resend_verify");
+  });
+
+  test("resend-verify-by-email: already-verified user and a miss", async () => {
+    wipeAll();
+    const adminToken = await bootstrapAdmin();
+
+    await registerAndVerify({
+      email: "resend-already-verified@weddly.test",
+      password: "supersafe123",
+      full_name: "Already Verified",
+    });
+    const r1 = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "resend-already-verified@weddly.test" },
+      { token: adminToken },
+    );
+    expect(r1.status).toBe(200);
+    expect((r1.data as { outcome: string }).outcome).toBe("already_verified");
+
+    // No account, no pending signup at all.
+    const r2 = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "resend-nobody@weddly.test" },
+      { token: adminToken },
+    );
+    expect(r2.status).toBe(200);
+    expect((r2.data as { outcome: string }).outcome).toBe("not_found");
+  });
+
+  test("resend-verify-by-email: non-admin gets 403, malformed email gets 400", async () => {
+    wipeAll();
+    const { token: coupleToken } = await bootstrapCouple("resend-nonadmin@weddly.test");
+    const adminToken = await addAdmin();
+    const forbidden = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "someone@weddly.test" },
+      { token: coupleToken },
+    );
+    expect(forbidden.status).toBe(403);
+
+    const bad = await req(
+      "POST",
+      "/api/admin/resend-verify-by-email",
+      { email: "not-an-email" },
+      { token: adminToken },
+    );
+    expect(bad.status).toBe(400);
   });
 
   test("delete user — unknown id → 404", async () => {
