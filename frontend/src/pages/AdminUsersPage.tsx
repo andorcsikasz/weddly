@@ -1200,7 +1200,7 @@ export default function AdminUsersPage() {
     const isPending = pendingId === u.id;
     const flag = u.active_flag;
     return (
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:shrink-0 sm:flex-nowrap [&>button]:min-h-tap [&>button]:min-w-tap sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:shrink-0 sm:flex-wrap [&>button]:min-h-tap [&>button]:min-w-tap sm:[&>button]:min-h-0 sm:[&>button]:min-w-0">
         {opts.remindCouple &&
           (opts.remindCouple.invite_partner_reminded_at != null ? (
             <button
@@ -1478,7 +1478,7 @@ export default function AdminUsersPage() {
     return (
       <>
         {/* Desktop / tablet: aligned 6-column grid. */}
-        <div className="hidden gap-x-4 gap-y-1 md:grid md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_11rem] md:items-center">
+        <div className="hidden gap-x-4 gap-y-1 md:grid md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] md:items-center">
           {idCluster}
           {nameCluster}
           <div>
@@ -1779,7 +1779,7 @@ export default function AdminUsersPage() {
     );
   }
   const workspaceColumnHeader = (
-    <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_11rem] gap-4 px-4 eyebrow md:grid">
+    <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] gap-4 px-4 eyebrow md:grid">
       <SortBtn col="id">{t("admin.table_workspace_id")}</SortBtn>
       <SortBtn col="name">{t("admin.table_workspace_name")}</SortBtn>
       <SortBtn col="members">{t("admin.table_workspace_members")}</SortBtn>
@@ -1846,7 +1846,7 @@ export default function AdminUsersPage() {
         <>
           <section className="mb-6">
             <AdminSectionHeader title={t("admin.workspaces_section")} />
-            <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_11rem] gap-4 px-4 eyebrow md:grid">
+            <div className="mb-2 hidden grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] gap-4 px-4 eyebrow md:grid">
               <div>{t("admin.table_workspace_id")}</div>
               <div>{t("admin.table_workspace_name")}</div>
               <div>{t("admin.table_workspace_members")}</div>
@@ -1862,7 +1862,7 @@ export default function AdminUsersPage() {
             <ul className="space-y-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <li key={i} className="admin-card">
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_11rem] md:items-center">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-[7rem_minmax(0,1fr)_minmax(0,3fr)_6rem_10rem_15rem] md:items-center">
                     <Skeleton width={56} height={18} rounded="sm" />
                     <Skeleton width={160} height={16} />
                     <div className="flex flex-col gap-1.5">
