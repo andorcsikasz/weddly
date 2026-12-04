@@ -16,6 +16,7 @@ import type { Couple } from "@shared/types";
 import {
   MAX_KEY_MOMENTS,
   SCHEDULE_DAY_TWO_MINUTES,
+  SCHEDULE_MAX_CATEGORY_NAME_LEN,
   SCHEDULE_MAX_DURATION,
   SCHEDULE_MAX_LABEL_LEN,
   SCHEDULE_MAX_LOCATION_LEN,
@@ -251,6 +252,17 @@ function CollisionNote({
       <span className="truncate">{t("schedule.collision_with", { labels: names })}</span>
     </span>
   );
+}
+
+/** The lane a typed name refers to: same name, ignoring case and outer space. */
+function findLaneByName(
+  categories: ScheduleCategory[],
+  name: string,
+  locale: Locale,
+): ScheduleCategory | undefined {
+  const wanted = name.trim().toLocaleLowerCase(locale);
+  if (!wanted) return undefined;
+  return categories.find((c) => c.name.trim().toLocaleLowerCase(locale) === wanted);
 }
 
 /** Height in pixels for a proportional gap spacer. 1.5 px per minute,
@@ -799,6 +811,7 @@ export default function SchedulePage() {
             setEvents((prev) => mergeScheduleEvents(prev, moved));
           }}
           onLinkRemoved={(id) => setLinks((prev) => prev.filter((l) => l.id !== id))}
+          onCategoryCreated={(c) => setCategories((prev) => [...prev, c])}
           onConflict={async () => {
             // Server-detected concurrent edit — refetch so the form reopens
             // against the freshest copy.
@@ -1483,6 +1496,7 @@ function ScheduleEventDialog({
   onClose,
   onSaved,
   onConflict,
+  onCategoryCreated,
   onLinkCreated,
   onLinkRemoved,
 }: {
@@ -1502,6 +1516,8 @@ function ScheduleEventDialog({
   /** `moved` is the other beats a tie re-fitted as part of this save. */
   onSaved: (event: ScheduleEvent, moved: ScheduleEvent[]) => void;
   onConflict: () => Promise<void>;
+  /** A lane typed into the editor that did not exist yet, once it is created. */
+  onCategoryCreated: (category: ScheduleCategory) => void;
 }) {
   const { t, locale } = useT();
   const toast = useToast();
@@ -1526,8 +1542,13 @@ function ScheduleEventDialog({
   const [coupleSupplierId, setCoupleSupplierId] = useState<string>(
     existing?.couple_supplier_id ?? "",
   );
-  const [categoryId, setCategoryId] = useState<string>(
-    existing?.category_id != null ? String(existing.category_id) : "",
+  // The lane is typed, not picked: a name that matches an existing lane files
+  // the beat there, and any other name creates the lane when the beat is saved.
+  const [laneName, setLaneName] = useState<string>(
+    () =>
+      (existing?.category_id != null
+        ? categories.find((c) => c.id === existing.category_id)?.name
+        : undefined) ?? "",
   );
   const [submitting, setSubmitting] = useState(false);
   const [labelError, setLabelError] = useState<string | null>(null);
@@ -1554,6 +1575,18 @@ function ScheduleEventDialog({
             ),
         );
 
+  /** The typed lane: an existing one matched by name (ignoring case), or a
+   *  new lane created here. Blank is the general timeline. */
+  async function resolveLane(typed: string): Promise<number | null> {
+    const name = typed.trim().slice(0, SCHEDULE_MAX_CATEGORY_NAME_LEN);
+    if (!name) return null;
+    const match = findLaneByName(categories, name, locale);
+    if (match) return match.id;
+    const r = await scheduleApi.createCategory({ name, couple_supplier_id: null });
+    onCategoryCreated(r.category);
+    return r.category.id;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmedLabel = label.trim();
@@ -1578,20 +1611,21 @@ function ScheduleEventDialog({
         durationMinutes = Math.min(SCHEDULE_MAX_DURATION, Math.round(parsed));
       }
     }
-    const body: UpsertScheduleEventInput = {
-      label: trimmedLabel.slice(0, SCHEDULE_MAX_LABEL_LEN),
-      starts_at_minutes: minutes,
-      duration_minutes: durationMinutes,
-      location: location.trim() ? location.trim().slice(0, SCHEDULE_MAX_LOCATION_LEN) : null,
-      notes: notes.trim() ? notes.trim().slice(0, SCHEDULE_MAX_NOTES_LEN) : null,
-      responsible: responsible.trim()
-        ? responsible.trim().slice(0, SCHEDULE_MAX_RESPONSIBLE_LEN)
-        : null,
-      couple_supplier_id: coupleSupplierId || null,
-      category_id: categoryId ? Number(categoryId) : null,
-    };
     setSubmitting(true);
     try {
+      const categoryIdResolved = await resolveLane(laneName);
+      const body: UpsertScheduleEventInput = {
+        label: trimmedLabel.slice(0, SCHEDULE_MAX_LABEL_LEN),
+        starts_at_minutes: minutes,
+        duration_minutes: durationMinutes,
+        location: location.trim() ? location.trim().slice(0, SCHEDULE_MAX_LOCATION_LEN) : null,
+        notes: notes.trim() ? notes.trim().slice(0, SCHEDULE_MAX_NOTES_LEN) : null,
+        responsible: responsible.trim()
+          ? responsible.trim().slice(0, SCHEDULE_MAX_RESPONSIBLE_LEN)
+          : null,
+        couple_supplier_id: coupleSupplierId || null,
+        category_id: categoryIdResolved,
+      };
       if (existing) {
         const r = await scheduleApi.update(existing.id, body, { ifMatch: existing.updated_at });
         onSaved(r.event, r.moved);
@@ -1737,25 +1771,28 @@ function ScheduleEventDialog({
               that is linked to a vendor pre-fills the supplier, unless one is
               already chosen, so a photographer's beat is one tap, not two. */}
           <FormRow label={t("schedule.lane_field")}>
-            <select
+            <input
               className="input"
-              value={categoryId}
+              type="text"
+              list="schedule-lane-options"
+              aria-label={t("schedule.lane_field")}
+              value={laneName}
+              maxLength={SCHEDULE_MAX_CATEGORY_NAME_LEN}
+              placeholder={t("schedule.lane_field_placeholder")}
               onChange={(e) => {
                 const next = e.target.value;
-                setCategoryId(next);
-                const lane = categories.find((c) => String(c.id) === next);
+                setLaneName(next);
+                const lane = findLaneByName(categories, next, locale);
                 if (lane?.couple_supplier_id && !coupleSupplierId) {
                   setCoupleSupplierId(lane.couple_supplier_id);
                 }
               }}
-            >
-              <option value="">{t("schedule.lane_general")}</option>
+            />
+            <datalist id="schedule-lane-options">
               {categories.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name}
-                </option>
+                <option key={c.id} value={c.name} />
               ))}
-            </select>
+            </datalist>
           </FormRow>
 
           {/* Run-sheet fields: who runs this beat + which booked supplier. */}

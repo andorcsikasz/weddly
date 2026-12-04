@@ -5140,6 +5140,7 @@ const en: LocaleMessages = {
     lane_delete_confirm_body: "Its beats move to the general timeline. Nothing is deleted.",
     lane_empty: "Nothing in this lane yet.",
     lane_field: "Lane",
+    lane_field_placeholder: "e.g. Photographer",
     lane_drag_hint: "Drag a bar along the clock to move it. Moves snap to 5 minutes.",
     link_section: "Linked events",
     link_help:

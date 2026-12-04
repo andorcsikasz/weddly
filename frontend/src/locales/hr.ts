@@ -5172,6 +5172,7 @@ const hr: LocaleMessages = {
       "Njezini trenuci prelaze na opću vremensku liniju. Ništa se ne briše.",
     lane_empty: "U ovoj traci još nema ničega.",
     lane_field: "Traka",
+    lane_field_placeholder: "npr. Fotograf",
     lane_drag_hint: "Povucite traku po satu za pomak. Pomaci se poravnavaju na 5 minuta.",
     link_section: "Povezani događaji",
     link_help:

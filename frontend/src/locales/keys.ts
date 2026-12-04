@@ -5989,6 +5989,8 @@ export interface LocaleMessages {
     lane_delete_confirm_body: string;
     lane_empty: string;
     lane_field: string;
+    /** Placeholder for the typed lane field in the event editor. */
+    lane_field_placeholder: string;
     lane_drag_hint: string;
     link_section: string;
     link_help: string;

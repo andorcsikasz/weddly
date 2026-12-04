@@ -16,7 +16,7 @@
 // and returns a JSON response.
 
 import type { Couple, Guest, SeatAssignment, SeatingTable } from "@shared/types";
-import type { ScheduleEvent } from "@shared/schedule";
+import type { ScheduleCategory, ScheduleEvent } from "@shared/schedule";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -909,6 +909,105 @@ describe("<SchedulePage>", () => {
     expect(await screen.findAllByText("Overlaps Speech")).toHaveLength(1);
     expect(screen.getByText("Overlaps Ceremony")).toBeInTheDocument();
     expect(screen.queryByText(/Overlaps Dinner/)).not.toBeInTheDocument();
+  });
+
+  it("a lane typed in the event editor is created on save and the beat files under it", async () => {
+    const lanes: ScheduleCategory[] = [];
+    let createdLane: unknown = null;
+    let createdBody: unknown = null;
+    const mockFetch = installFetchMock({
+      ...defaultScheduleRoutes(),
+      "POST /api/schedule/categories": ((_url: string, init: RequestInit | undefined) => {
+        createdLane = init?.body ? JSON.parse(init.body as string) : null;
+        const lane: ScheduleCategory = {
+          id: 77,
+          couple_id: 1,
+          name: "Fotós",
+          couple_supplier_id: null,
+          sort_order: 0,
+          created_at: 0,
+          updated_at: 0,
+        };
+        lanes.push(lane);
+        return { category: lane };
+      }) as RouteHandler,
+      "POST /api/schedule": ((_url: string, init: RequestInit | undefined) => {
+        createdBody = init?.body ? JSON.parse(init.body as string) : null;
+        return { event: makeEvent({ id: 3, label: "Portrék", category_id: 77 }) };
+      }) as RouteHandler,
+    });
+    globalThis.fetch = mockFetch.fetch;
+
+    await renderPage(<SchedulePage />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /New event/i }));
+      await Promise.resolve();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Civil ceremony/i), {
+      target: { value: "Portrék" },
+    });
+    fireEvent.change(screen.getByLabelText("Lane"), { target: { value: "Fotós" } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(createdBody).not.toBeNull());
+    expect(createdLane).toMatchObject({ name: "Fotós", couple_supplier_id: null });
+    expect(createdBody).toMatchObject({ label: "Portrék", category_id: 77 });
+  });
+
+  it("a typed lane name that matches an existing lane reuses it instead of creating a copy", async () => {
+    const existingLane: ScheduleCategory = {
+      id: 5,
+      couple_id: 1,
+      name: "Fotós",
+      couple_supplier_id: null,
+      sort_order: 0,
+      created_at: 0,
+      updated_at: 0,
+    };
+    let createCalls = 0;
+    let createdBody: unknown = null;
+    const mockFetch = installFetchMock({
+      "GET /api/auth/me": { user: { id: 1, email: "a@b.com", role: "owner", status: "active" } },
+      "GET /api/schedule": { events: [], categories: [existingLane] },
+      "POST /api/schedule/categories": (() => {
+        createCalls += 1;
+        return { category: existingLane };
+      }) as RouteHandler,
+      "POST /api/schedule": ((_url: string, init: RequestInit | undefined) => {
+        createdBody = init?.body ? JSON.parse(init.body as string) : null;
+        return { event: makeEvent({ id: 4, label: "Portrék", category_id: 5 }) };
+      }) as RouteHandler,
+    });
+    globalThis.fetch = mockFetch.fetch;
+
+    await renderPage(<SchedulePage />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /New event/i }));
+      await Promise.resolve();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Civil ceremony/i), {
+      target: { value: "Portrék" },
+    });
+    fireEvent.change(screen.getByLabelText("Lane"), { target: { value: "  fotós " } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(createdBody).not.toBeNull());
+    expect(createCalls).toBe(0);
+    expect(createdBody).toMatchObject({ category_id: 5 });
   });
 
   it("'Suggest timeline' (wand) opens the wand dialog from the header", async () => {

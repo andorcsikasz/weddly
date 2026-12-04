@@ -5282,6 +5282,7 @@ const de: LocaleMessages = {
       "Ihre Programmpunkte wandern auf die allgemeine Zeitleiste. Nichts wird gelöscht.",
     lane_empty: "In dieser Spur ist noch nichts.",
     lane_field: "Spur",
+    lane_field_placeholder: "z. B. Fotograf",
     lane_drag_hint:
       "Ziehe einen Balken entlang der Uhr, um ihn zu verschieben. Verschiebungen rasten auf 5 Minuten ein.",
     link_section: "Verknüpfte Programmpunkte",

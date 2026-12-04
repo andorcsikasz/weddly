@@ -5231,6 +5231,7 @@ const es: LocaleMessages = {
     lane_delete_confirm_body: "Sus momentos pasan a la línea general. No se borra nada.",
     lane_empty: "Todavía no hay nada en este carril.",
     lane_field: "Carril",
+    lane_field_placeholder: "p. ej. Fotógrafo",
     lane_drag_hint:
       "Arrastra una barra por el reloj para moverla. Los movimientos se ajustan a 5 minutos.",
     link_section: "Eventos vinculados",

@@ -5178,6 +5178,7 @@ const hu: LocaleMessages = {
     lane_delete_confirm_body: "Az eseményei az általános idővonalra kerülnek. Semmi nem törlődik.",
     lane_empty: "Ebben a sávban még nincs esemény.",
     lane_field: "Sáv",
+    lane_field_placeholder: "pl. Fotós",
     lane_drag_hint: "Húzd az eseménysávot az idősávon az áthelyezéshez. A mozgatás 5 percre ugrik.",
     link_section: "Összekapcsolt események",
     link_help:
