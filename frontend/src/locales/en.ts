@@ -7697,6 +7697,8 @@ const en: LocaleMessages = {
     resend_verify_sent: "Verification email sent.",
     resend_verify_sent_label: "Verify sent",
     resend_verify_already: "This account is already verified.",
+    send_password_reset: "Send password reset",
+    send_password_reset_sent: "Password reset email sent.",
     delete_user: "Delete",
     delete_user_confirm_title: "Permanently delete account",
     delete_user_confirm_label: "Confirm",

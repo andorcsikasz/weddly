@@ -2628,6 +2628,10 @@ export const adminUserApi = {
       `/api/admin/users/${id}/resend-verify`,
       {},
     ),
+  /** Mails the user a single-use reset link, the same one their "Forgot your
+   *  password?" form would send. Refused for Google-only and suspended accounts. */
+  sendPasswordReset: (id: number) =>
+    apiFetch<{ ok: true }>("POST", `/api/admin/users/${id}/send-password-reset`, {}),
   remove: (id: number) => apiFetch<{ ok: true }>("DELETE", `/api/admin/users/${id}`),
   /** Moderation flag — emails the user with the reason and starts the
    *  7-day auto-purge countdown. Returns the updated admin view (with

@@ -8,7 +8,13 @@ import type {
   AdminWeddingAnalytics,
 } from "@shared/admin_analytics";
 import type { AdminSidebarBadges } from "@shared/types";
-import { req, wipeAll, registerAndVerify, bootstrapCouple } from "../helpers";
+import {
+  req,
+  wipeAll,
+  registerAndVerify,
+  bootstrapCouple,
+  plaintextForStoredToken,
+} from "../helpers";
 import { db, now } from "../../src/db";
 import { createVerificationToken } from "../../src/domain/community_suppliers";
 import { autoInviteDueAt, runEmailSweep } from "../../src/domain/emails/worker";
@@ -122,6 +128,7 @@ describe("admin gate — 403 for verified non-admin token on every /api/admin/* 
     { method: "GET", path: "/api/admin/sidebar-badges" },
     { method: "POST", path: "/api/admin/sidebar-badges/seen", body: { section: "users" } },
     { method: "POST", path: "/api/admin/users/1/resend-verify", body: {} },
+    { method: "POST", path: "/api/admin/users/1/send-password-reset", body: {} },
     { method: "DELETE", path: "/api/admin/users/1" },
     {
       method: "POST",
@@ -809,6 +816,68 @@ describe("admin users — resend-verify, delete, flag/unflag", () => {
       token: adminToken,
     });
     expect(list.data.users.find((u) => u.email === "orphan@weddly.test")).toBeUndefined();
+  });
+
+  test("send-password-reset: mails a working one-time link, refuses repeats and Google-only", async () => {
+    wipeAll();
+    const adminToken = await bootstrapAdmin();
+    const reg = await registerAndVerify({
+      email: "pwreset-target@weddly.test",
+      password: "supersafe123",
+      full_name: "Anna Kovacs",
+    });
+    const targetId = reg.data.user.id;
+
+    const sent = await req(
+      "POST",
+      `/api/admin/users/${targetId}/send-password-reset`,
+      {},
+      { token: adminToken },
+    );
+    expect(sent.status).toBe(200);
+    const mail = db
+      .prepare("SELECT from_email FROM email_log WHERE kind = 'password_reset' AND to_email = ?")
+      .all("pwreset-target@weddly.test") as { from_email: string }[];
+    expect(mail.length).toBe(1);
+    // Admin-pressed, so it leaves from the support mailbox, not noreply.
+    expect(mail[0]?.from_email).toBe(CONFIG.emailFromAdmin);
+
+    // The emailed link works: the admin path mints the same kind of token the
+    // public forgot route does.
+    const row = db
+      .prepare(
+        "SELECT token FROM password_reset_tokens WHERE user_id = ? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1",
+      )
+      .get(targetId) as { token: string };
+    const redeem = await req("POST", "/api/auth/reset", {
+      token: plaintextForStoredToken(row.token),
+      password: "reset-by-admin-1",
+    });
+    expect(redeem.status).toBe(200);
+
+    // A second press inside 5 minutes is the admin dedupe, not a second mail.
+    const again = await req(
+      "POST",
+      `/api/admin/users/${targetId}/send-password-reset`,
+      {},
+      { token: adminToken },
+    );
+    expect(again.status).toBe(409);
+
+    // Google-only: no password exists to reset, so nothing is sent.
+    const other = await registerAndVerify({
+      email: "pwreset-google@weddly.test",
+      password: "supersafe123",
+      full_name: "Bela Nagy",
+    });
+    db.prepare("UPDATE users SET password_set = 0 WHERE id = ?").run(other.data.user.id);
+    const google = await req(
+      "POST",
+      `/api/admin/users/${other.data.user.id}/send-password-reset`,
+      {},
+      { token: adminToken },
+    );
+    expect(google.status).toBe(409);
   });
 
   test("delete user — unknown id → 404", async () => {

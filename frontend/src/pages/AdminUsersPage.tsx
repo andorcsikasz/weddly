@@ -18,6 +18,7 @@ import {
   Heart,
   History,
   Hourglass,
+  KeyRound,
   Layers,
   Mail,
   MailCheck,
@@ -784,6 +785,18 @@ export default function AdminUsersPage() {
     }
   }
 
+  async function onSendPasswordReset(u: AdminUserView) {
+    setPendingId(u.id);
+    try {
+      await adminUserApi.sendPasswordReset(u.id);
+      toast.success(t("admin.send_password_reset_sent"));
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : t("common.error_generic"));
+    } finally {
+      setPendingId(null);
+    }
+  }
+
   async function onDelete(u: AdminUserView) {
     if (currentAdmin && u.id === currentAdmin.id) {
       toast.error(t("admin.delete_user_cannot_self"));
@@ -1214,6 +1227,18 @@ export default function AdminUsersPage() {
               <Mail size={14} aria-hidden />
             </button>
           ))}
+        {!isSelf && !u.email.endsWith("@purged.local") && (
+          <button
+            type="button"
+            className="btn-ghost btn-sm inline-flex items-center"
+            onClick={() => onSendPasswordReset(u)}
+            disabled={isPending}
+            title={t("admin.send_password_reset")}
+            aria-label={t("admin.send_password_reset")}
+          >
+            <KeyRound size={14} aria-hidden />
+          </button>
+        )}
         {!u.verified_email &&
           (verifySentIds.has(u.id) ? (
             <button

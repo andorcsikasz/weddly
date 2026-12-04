@@ -18,6 +18,7 @@ import { grantFreeAccess, revokeFreeAccess } from "../domain/billing";
 import { sendKind } from "../domain/emails";
 import { reserveAdminEmailSend } from "../domain/emails/admin_dedupe";
 import { purgeOneUser } from "../domain/purge";
+import { mintPasswordResetToken } from "./password_reset";
 import { getUserById, isAdminEmail, requireAdmin, type UserRow } from "../domain/users";
 import { convertUserToVendor } from "../domain/vendor_conversion";
 import { type CoupleRow, getCoupleById, ownerUserIdOf, toCouple } from "../domain/couples";
@@ -670,6 +671,68 @@ function handleResendVerify(ctx: Ctx): Response {
     actor_user_id: admin.id,
     couple_id: null,
     action: "admin.user_resend_verify",
+    target_kind: "user",
+    target_id: userId,
+  });
+
+  return json({ ok: true });
+}
+
+/** Admin-pressed "send password reset": for a user who wrote in unable to
+ *  sign in. Same link, same 1-hour single-use token, and the same refusals the
+ *  public route applies to the account (a Google-only account has no password
+ *  to reset, a suspended one could not complete the reset anyway). Mailed from
+ *  the support mailbox because a person is waiting on the reply. */
+function handleSendPasswordReset(ctx: Ctx): Response {
+  const admin = requireAdmin(ctx);
+  const userId = parseId(ctx);
+  const user = db
+    .prepare("SELECT id, email, full_name, status, password_set FROM users WHERE id = ?")
+    .get(userId) as
+    | {
+        id: number;
+        email: string;
+        full_name: string;
+        status: string;
+        password_set: number;
+      }
+    | undefined;
+  if (!user) throw new HttpError(404, "User not found");
+  if (user.email.endsWith("@purged.local")) {
+    throw new HttpError(400, "Cannot send a reset to a purged user");
+  }
+  if (user.status === "suspended") {
+    throw new HttpError(409, "Account is suspended", { code: "account_suspended" });
+  }
+  if (user.password_set === 0) {
+    throw new HttpError(409, "This account signs in with Google and has no password to reset", {
+      code: "google_only",
+    });
+  }
+
+  const adminEmailReservation = reserveAdminEmailSend("password_reset", user.email);
+  if (!adminEmailReservation) {
+    throw new HttpError(409, "A reset email was already sent in the last 5 minutes", {
+      code: "email_recently_sent",
+    });
+  }
+
+  const token = mintPasswordResetToken(user.id);
+  const resetUrl = `${CONFIG.frontendBaseUrl}/reset-password/${token}`;
+  void sendKind(
+    "password_reset",
+    { resetUrl },
+    {
+      user: { id: user.id, email: user.email, full_name: user.full_name },
+      sender: "admin",
+      adminEmailReservation,
+    },
+  );
+
+  addAuditLog({
+    actor_user_id: admin.id,
+    couple_id: null,
+    action: "admin.user_send_password_reset",
     target_kind: "user",
     target_id: userId,
   });
@@ -1342,6 +1405,7 @@ export function registerAdminUserRoutes(router: Router) {
   router.get("/api/admin/sidebar-badges", handleSidebarBadges, true);
   router.post("/api/admin/sidebar-badges/seen", handleMarkSectionSeen, true);
   router.post("/api/admin/users/:id/resend-verify", handleResendVerify, true);
+  router.post("/api/admin/users/:id/send-password-reset", handleSendPasswordReset, true);
   router.delete("/api/admin/users/:id", handleDeleteUser, true);
   router.post("/api/admin/users/:id/flag", handleFlagUser, true);
   router.post("/api/admin/users/:id/unflag", handleUnflagUser, true);

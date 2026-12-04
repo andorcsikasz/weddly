@@ -21,6 +21,23 @@ interface ForgotBody {
   email?: unknown;
 }
 
+/** Mint a fresh reset link for a user and return its plaintext token. Any
+ *  earlier unconsumed token is revoked, so only the latest link is live. Only
+ *  the hash is stored (auth/tokens.ts). Shared by the public forgot route and
+ *  the admin "send password reset" action. */
+export function mintPasswordResetToken(userId: number): string {
+  db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? AND consumed_at IS NULL").run(
+    userId,
+  );
+  const token = mintToken();
+  const ts = now();
+  db.prepare(
+    `INSERT INTO password_reset_tokens (user_id, token, expires_at, consumed_at, created_at)
+     VALUES (?, ?, ?, NULL, ?)`,
+  ).run(userId, hashToken(token), ts + RESET_TTL_MS, ts);
+  return token;
+}
+
 async function handleForgot(ctx: Ctx): Promise<Response> {
   rateLimit(ctx.clientIp, "auth:forgot", FORGOT_BUCKET);
   const body = await readJson<ForgotBody>(ctx.req);
@@ -70,20 +87,7 @@ async function handleForgot(ctx: Ctx): Promise<Response> {
     return json({ ok: true });
   }
 
-  // Invalidate any prior unconsumed reset tokens for this user so only the
-  // latest link is live (narrows the redemption window, mirrors email_change).
-  db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? AND consumed_at IS NULL").run(
-    user.id,
-  );
-
-  // The plaintext token goes in the emailed link; only its hash is persisted,
-  // so a DB/backup read can't replay it. See auth/tokens.ts.
-  const token = mintToken();
-  const ts = now();
-  db.prepare(
-    `INSERT INTO password_reset_tokens (user_id, token, expires_at, consumed_at, created_at)
-     VALUES (?, ?, ?, NULL, ?)`,
-  ).run(user.id, hashToken(token), ts + RESET_TTL_MS, ts);
+  const token = mintPasswordResetToken(user.id);
 
   addAuditLog({
     actor_user_id: user.id,

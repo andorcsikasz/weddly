@@ -7752,6 +7752,8 @@ const es: LocaleMessages = {
     resend_verify_sent: "Email de verificación enviado.",
     resend_verify_sent_label: "Verificación enviada",
     resend_verify_already: "Esta cuenta ya está verificada.",
+    send_password_reset: "Enviar restablecimiento de contraseña",
+    send_password_reset_sent: "Email de restablecimiento de contraseña enviado.",
     delete_user: "Eliminar",
     delete_user_confirm_title: "Eliminar la cuenta de forma permanente",
     delete_user_confirm_label: "Confirmar",
