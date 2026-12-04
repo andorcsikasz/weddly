@@ -1047,6 +1047,57 @@ describe("POST /api/auth/forgot", () => {
 
 // ─── /api/auth/reset ────────────────────────────────────────────────────────
 
+describe("password recovery for unfinished accounts", () => {
+  test("forgot for a pending (unverified) signup resends the verify link, not a reset", async () => {
+    wipeAll();
+    const reg = await req("POST", "/api/auth/register", {
+      email: "pending-forgot@example.com",
+      password: "supersafe123",
+      full_name: "Anna Kovacs",
+    });
+    expect(reg.status).toBe(202);
+    const before = latestPendingSignupToken("pending-forgot@example.com");
+    const r = await req("POST", "/api/auth/forgot", { email: "pending-forgot@example.com" });
+    expect(r.status).toBe(200);
+    // The pending row got a fresh token (the old link is retired), and the mail
+    // went out as the verify resend, not as a password reset.
+    expect(latestPendingSignupToken("pending-forgot@example.com")).not.toBe(before);
+    const mails = db
+      .prepare("SELECT kind FROM email_log WHERE to_email = ? ORDER BY id")
+      .all("pending-forgot@example.com") as { kind: string }[];
+    expect(mails.map((m) => m.kind)).toContain("verify_resend");
+    expect(mails.map((m) => m.kind)).not.toContain("password_reset");
+  });
+
+  test("a reset on an unverified account verifies it, so login works with the new password", async () => {
+    wipeAll();
+    await registerAndVerify({
+      email: "unverified-reset@example.com",
+      password: "supersafe123",
+      full_name: "UR",
+    });
+    db.prepare("UPDATE users SET verified_email = 0 WHERE email = ?").run(
+      "unverified-reset@example.com",
+    );
+    await req("POST", "/api/auth/forgot", { email: "unverified-reset@example.com" });
+    const tokenRow = db
+      .prepare(
+        "SELECT token FROM password_reset_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) ORDER BY id DESC LIMIT 1",
+      )
+      .get("unverified-reset@example.com") as { token: string };
+    const reset = await req("POST", "/api/auth/reset", {
+      token: plaintextForStoredToken(tokenRow.token),
+      password: "fresh-after-reset-1",
+    });
+    expect(reset.status).toBe(200);
+    const login = await req("POST", "/api/auth/login", {
+      email: "unverified-reset@example.com",
+      password: "fresh-after-reset-1",
+    });
+    expect(login.status).toBe(200);
+  });
+});
+
 describe("POST /api/auth/reset", () => {
   test("missing token returns 400", async () => {
     wipeAll();

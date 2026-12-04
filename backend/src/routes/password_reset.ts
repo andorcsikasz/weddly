@@ -8,6 +8,7 @@ import { CONFIG } from "../config";
 import { db, now } from "../db";
 import { addAuditLog } from "../lib/audit";
 import { sendKind } from "../domain/emails";
+import { getPendingSignupByEmail, reissuePendingSignupToken } from "../domain/pending_signups";
 import { getUserByEmail, getUserById } from "../domain/users";
 import { type Ctx, HttpError, json, readJson, type Router } from "../lib/http";
 import { rateLimit } from "../lib/rate_limit";
@@ -28,7 +29,30 @@ async function handleForgot(ctx: Ctx): Promise<Response> {
   if (!emailRaw || !emailRaw.includes("@")) return json({ ok: true });
 
   const user = getUserByEmail(emailRaw);
-  if (!user || user.status === "suspended") return json({ ok: true });
+  if (!user) {
+    // No account yet, but a registration may be waiting on its verify click.
+    // That person has no password they can reset, but they do have a signup
+    // they can finish: resend the verify link (same branch as the public
+    // resend), instead of silently sending nothing.
+    const pending = getPendingSignupByEmail(emailRaw);
+    if (pending) {
+      const token = reissuePendingSignupToken(pending.id);
+      void sendKind(
+        "verify_resend",
+        { verifyUrl: `${CONFIG.frontendBaseUrl}/verify-email/${token}` },
+        {
+          user: null,
+          pending: {
+            email: pending.email,
+            full_name: pending.full_name,
+            locale: pending.locale,
+          },
+        },
+      );
+    }
+    return json({ ok: true });
+  }
+  if (user.status === "suspended") return json({ ok: true });
   // Google-only accounts never set a password, so a password-recovery email
   // would be a stealthy take-over channel: an attacker who knows the email
   // could install a password without the legitimate user expecting that
@@ -133,8 +157,12 @@ async function handleReset(ctx: Ctx): Promise<Response> {
   const newHash = await hashPassword(body.password);
   // Flip password_set so any future "this account has a password" check (and the
   // reset/login paths that gate on it) stays consistent after a reset.
+  // The emailed link is proof the address is ours, exactly like the verify
+  // click, so it also verifies the account. Without this an unverified user
+  // could reset successfully and then be refused at login by the verify gate,
+  // which reads as "the reset didn't work".
   db.prepare(
-    "UPDATE users SET password_hash = ?, password_set = 1, updated_at = ? WHERE id = ?",
+    "UPDATE users SET password_hash = ?, password_set = 1, verified_email = 1, updated_at = ? WHERE id = ?",
   ).run(newHash, ts, row.user_id);
   db.prepare("UPDATE password_reset_tokens SET consumed_at = ? WHERE id = ?").run(ts, row.id);
   // Revoke all active sessions for this user — force re-login everywhere.
