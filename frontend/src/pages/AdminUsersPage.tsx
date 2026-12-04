@@ -1210,7 +1210,7 @@ export default function AdminUsersPage() {
               title={t("admin.remind_invite_partner_sent_label")}
               aria-label={t("admin.remind_invite_partner_sent_label")}
             >
-              <Mail size={14} aria-hidden />
+              <Mail size={16} strokeWidth={1.75} aria-hidden />
               <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-sage-500 text-paper-50 ring-1 ring-paper-50 dark:ring-umber-900">
                 <Check size={8} strokeWidth={3} aria-hidden />
               </span>
@@ -1224,7 +1224,7 @@ export default function AdminUsersPage() {
               title={t("admin.remind_invite_partner_tooltip")}
               aria-label={t("admin.remind_invite_partner_aria")}
             >
-              <Mail size={14} aria-hidden />
+              <Mail size={16} strokeWidth={1.75} aria-hidden />
             </button>
           ))}
         {!isSelf && !u.email.endsWith("@purged.local") && (
@@ -1236,7 +1236,7 @@ export default function AdminUsersPage() {
             title={t("admin.send_password_reset")}
             aria-label={t("admin.send_password_reset")}
           >
-            <KeyRound size={14} aria-hidden />
+            <KeyRound size={16} strokeWidth={1.75} aria-hidden />
           </button>
         )}
         {!u.verified_email &&
@@ -1248,7 +1248,7 @@ export default function AdminUsersPage() {
               title={t("admin.resend_verify_sent_label")}
               aria-label={t("admin.resend_verify_sent_label")}
             >
-              <Mail size={14} aria-hidden />
+              <Mail size={16} strokeWidth={1.75} aria-hidden />
               <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-sage-500 text-paper-50 ring-1 ring-paper-50 dark:ring-umber-900">
                 <Check size={8} strokeWidth={3} aria-hidden />
               </span>
@@ -1262,7 +1262,7 @@ export default function AdminUsersPage() {
               title={t("admin.resend_verify")}
               aria-label={t("admin.resend_verify")}
             >
-              <Mail size={14} aria-hidden />
+              <Mail size={16} strokeWidth={1.75} aria-hidden />
             </button>
           ))}
         {!isSelf && (
@@ -1278,7 +1278,7 @@ export default function AdminUsersPage() {
               u.is_beta_tester ? t("admin.beta_unset_button") : t("admin.beta_set_button")
             }
           >
-            <FlaskConical size={14} aria-hidden />
+            <FlaskConical size={16} strokeWidth={1.75} aria-hidden />
           </button>
         )}
         {!isSelf && !flag && (
@@ -1290,7 +1290,7 @@ export default function AdminUsersPage() {
             title={t("admin.flag_user_button")}
             aria-label={t("admin.flag_user_button")}
           >
-            <Flag size={14} aria-hidden />
+            <Flag size={16} strokeWidth={1.75} aria-hidden />
           </button>
         )}
         {!isSelf && flag && (
@@ -1304,7 +1304,8 @@ export default function AdminUsersPage() {
               aria-label={t("admin.resend_flag_email_button")}
             >
               <RefreshCw
-                size={14}
+                size={16}
+                strokeWidth={1.75}
                 aria-hidden
                 className={resendFlagPending === u.id ? "animate-spin" : ""}
               />
@@ -1317,7 +1318,7 @@ export default function AdminUsersPage() {
               title={t("admin.unflag_user_button")}
               aria-label={t("admin.unflag_user_button")}
             >
-              <FlagOff size={14} aria-hidden />
+              <FlagOff size={16} strokeWidth={1.75} aria-hidden />
             </button>
           </>
         )}
@@ -1328,7 +1329,7 @@ export default function AdminUsersPage() {
           title={t("admin.email_log_button")}
           aria-label={t("admin.email_log_button")}
         >
-          <History size={14} aria-hidden />
+          <History size={16} strokeWidth={1.75} aria-hidden />
         </button>
         {!isSelf && !u.is_admin && !u.is_demo && u.account_type === "couple" && (
           <button
@@ -1339,7 +1340,7 @@ export default function AdminUsersPage() {
             title={t("admin.convert_vendor_button")}
             aria-label={t("admin.convert_vendor_button")}
           >
-            <Store size={14} aria-hidden />
+            <Store size={16} strokeWidth={1.75} aria-hidden />
           </button>
         )}
         {!isSelf && (
@@ -1351,7 +1352,7 @@ export default function AdminUsersPage() {
             title={t("admin.delete_user")}
             aria-label={t("admin.delete_user")}
           >
-            <Trash2 size={14} aria-hidden />
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden />
           </button>
         )}
       </div>
