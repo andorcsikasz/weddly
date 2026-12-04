@@ -1283,8 +1283,6 @@ function ScheduleHero({
     venueDetachedFromPick(couple?.venue_name ?? "", venueVendor?.name) ? null : venueVendor?.id,
   );
   const guests = couple?.target_guest_count ?? null;
-  const eyebrow = couple?.display_name ?? null;
-
   return (
     <section className="relative mb-5 overflow-hidden rounded-2xl bg-paper-200 shadow-pop dark:bg-umber-800">
       {/* Two hairline clock rings behind the copy: the one piece of ornament a
@@ -1299,16 +1297,11 @@ function ScheduleHero({
       />
 
       <div className="relative px-5 py-6 sm:px-8 sm:py-7">
-        {eyebrow && (
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-500 dark:text-umber-300">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="mt-1 font-grotesk text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl dark:text-paper-50">
-          {t("schedule.title")}
-        </h1>
+        {/* The visible couple/title lines were dropped to give the run of show room;
+            the h1 stays for screen readers and the document outline. */}
+        <h1 className="sr-only">{t("schedule.title")}</h1>
         {(dateLabel || venue) && (
-          <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-600 dark:text-umber-200">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-600 dark:text-umber-200">
             {dateLabel && (
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock size={14} aria-hidden="true" className="text-ink-400" />
