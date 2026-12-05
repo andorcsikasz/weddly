@@ -17,7 +17,7 @@
 // utilities. The surrounding labels DO scale; the specimen must not, or the
 // four tiles stop being comparable.
 
-import { type CoupleDesign, formatWeddingDate, toPublicDesign } from "@shared/design";
+import { type CoupleDesign, formatWeddingDate, orderNames, toPublicDesign } from "@shared/design";
 import type { Locale } from "@/lib/i18n";
 import { headingTreatmentCss, OrnamentDivider, OrnamentFrame } from "../ornaments";
 
@@ -76,10 +76,11 @@ export function ProofCard({
   const d = toPublicDesign(design);
   const s = SIZE[size];
 
-  const full = brideName && groomName ? `${brideName} & ${groomName}` : fallbackName;
+  const [firstName, secondName] = orderNames(brideName, groomName, design.web.nameOrder);
+  const full = firstName && secondName ? `${firstName} & ${secondName}` : fallbackName;
   const initials =
-    brideName && groomName
-      ? `${[...brideName][0] ?? ""} & ${[...groomName][0] ?? ""}`
+    firstName && secondName
+      ? `${[...firstName][0] ?? ""} & ${[...secondName][0] ?? ""}`
       : fallbackName;
   const name = full.length > s.initialsOver ? initials : full;
   const date = formatWeddingDate(weddingDate ?? "2027-06-20", d.date_format, locale);

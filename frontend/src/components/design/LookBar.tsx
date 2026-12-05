@@ -16,7 +16,7 @@
 // them conflicting activation semantics. A real disclosure button with
 // aria-expanded/aria-controls is the honest markup here.
 
-import type { CoupleDesign } from "@shared/design";
+import { type CoupleDesign, orderNames } from "@shared/design";
 import { ChevronDown, RotateCcw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useT } from "../../lib/i18n";
@@ -59,7 +59,8 @@ export function LookBar({
 }) {
   const { t, locale } = useT();
   const navigate = useNavigate();
-  const names = brideName && groomName ? `${brideName} & ${groomName}` : fallbackName;
+  const [firstName, secondName] = orderNames(brideName, groomName, design.web.nameOrder);
+  const names = firstName && secondName ? `${firstName} & ${secondName}` : fallbackName;
   const crossLabel = surface === "website" ? t("design.stamp.to_print") : t("design.stamp.to_site");
 
   return (

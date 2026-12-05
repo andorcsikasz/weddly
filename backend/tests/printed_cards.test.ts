@@ -112,6 +112,19 @@ describe("workspace data -> canonical printed-card document", () => {
     ).toMatchObject({ entries: [], emptyMessage: "Még nincs programpont", isEmpty: true });
   });
 
+  test("follows the chosen name order when there is no stored couple name", () => {
+    const noStoredName = { ...base, coupleName: null };
+    const brideFirst = buildPrintableCardDocument({ ...noStoredName, cardType: "invitation" });
+    expect(brideFirst.content.coupleName).toBe("Sári & Andor");
+
+    const groomFirst = buildPrintableCardDocument({
+      ...noStoredName,
+      theme: { ...base.theme, web: { ...base.theme.web, nameOrder: "groom_first" } },
+      cardType: "invitation",
+    });
+    expect(groomFirst.content.coupleName).toBe("Andor & Sári");
+  });
+
   test("normalizes time boundaries and country timezones", () => {
     expect(formatPrintCardTime(-1)).toBe("23:59");
     expect(formatPrintCardTime(0)).toBe("00:00");

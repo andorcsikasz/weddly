@@ -5,7 +5,7 @@
 // endpoint selection do not belong in either renderer.
 
 import type { CoupleDesign } from "./design";
-import { formatWeddingDate } from "./design";
+import { formatWeddingDate, orderNames } from "./design";
 import type { UiLocale } from "./locales";
 import type { MenuCourse } from "./types";
 import { pickKeyMoments } from "./schedule";
@@ -280,10 +280,13 @@ export function formatPrintCardTime(minutes: number): string {
 }
 
 function resolvedCoupleName(source: PrintableCardSource, copy: PrintCardCopy): string {
+  const [first, second] = orderNames(
+    source.brideName?.trim(),
+    source.groomName?.trim(),
+    source.theme.web.nameOrder,
+  );
   return (
-    source.coupleName?.trim() ||
-    [source.brideName?.trim(), source.groomName?.trim()].filter(Boolean).join(" & ") ||
-    copy.emptyNames
+    source.coupleName?.trim() || [first, second].filter(Boolean).join(" & ") || copy.emptyNames
   );
 }
 

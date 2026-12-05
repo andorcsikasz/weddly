@@ -1,4 +1,4 @@
-import { Suspense, type JSX, type ReactNode, useEffect } from "react";
+import { Suspense, type JSX, type ReactNode, useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import type { ComponentType } from "react";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
@@ -397,9 +397,16 @@ function Page({ children }: { children: ReactNode }) {
  *  `#section` jumps still land on the intended target. */
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
+  // Some pages (e.g. the Design page's fine-tune rows) mirror in-page UI state
+  // into the hash without navigating anywhere, and manage their own scrolling
+  // for it. Only force a scroll when the ROUTE actually changed — a same-page
+  // hash toggle must leave the viewport exactly where the couple left it.
+  const prevPathnameRef = useRef(pathname);
   useEffect(() => {
+    const pathnameChanged = prevPathnameRef.current !== pathname;
+    prevPathnameRef.current = pathname;
     if (!hash) {
-      window.scrollTo(0, 0);
+      if (pathnameChanged) window.scrollTo(0, 0);
       return;
     }
     // The browser only resolves a hash on a full page load, so on a
@@ -409,7 +416,7 @@ function ScrollToTop() {
     const raf = requestAnimationFrame(() => {
       const target = document.getElementById(hash.slice(1));
       if (target) target.scrollIntoView();
-      else window.scrollTo(0, 0);
+      else if (pathnameChanged) window.scrollTo(0, 0);
     });
     return () => cancelAnimationFrame(raf);
   }, [pathname, hash]);

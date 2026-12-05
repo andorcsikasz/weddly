@@ -99,4 +99,23 @@ describe("ProofCard", () => {
     const rounded = container.querySelectorAll('[style*="border-radius"]');
     expect(rounded.length).toBeGreaterThan(0);
   });
+
+  it("leads with the groom when the couple chose groom_first", () => {
+    const design = resolveDesign({ web: { nameOrder: "groom_first" } });
+    const { container } = render(
+      <I18nProvider>
+        <ProofCard
+          design={design}
+          size="table"
+          brideName="Anna"
+          groomName="Bence"
+          weddingDate="2027-05-29"
+          locale="hu"
+          fallbackName="A & B"
+        />
+      </I18nProvider>,
+    );
+    expect(container.textContent).toContain("Bence & Anna");
+    expect(container.textContent).not.toContain("Anna & Bence");
+  });
 });
