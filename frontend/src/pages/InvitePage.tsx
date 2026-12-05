@@ -22,6 +22,7 @@ import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { coupleApi } from "../lib/endpoints";
 import { useT } from "../lib/i18n";
+import { rememberDestination } from "../lib/post_signup_destination";
 import { useDocumentMeta } from "../lib/seo";
 
 export default function InvitePage() {
@@ -210,14 +211,22 @@ export default function InvitePage() {
                 <>
                   <p className="mt-4 text-sm text-ink-600">{t("invite.need_account")}</p>
                   <div className="mt-4 flex gap-2">
+                    {/* The invite travels as a remembered destination, not router
+                        state: sign-up crosses an email link, and router state
+                        does not survive it. The verify step and the onboarding
+                        wizard hand the invite back to this page. */}
                     <Link
                       className="btn-primary flex-1"
                       to="/signup"
-                      state={{ inviteToken: token }}
+                      onClick={() => rememberDestination(`/invite/${token}`)}
                     >
                       {t("auth.submit_register")}
                     </Link>
-                    <Link className="btn-outline flex-1" to="/login" state={{ inviteToken: token }}>
+                    <Link
+                      className="btn-outline flex-1"
+                      to="/login"
+                      onClick={() => rememberDestination(`/invite/${token}`)}
+                    >
                       {t("auth.submit_login")}
                     </Link>
                   </div>

@@ -10,6 +10,7 @@ import { useT } from "../lib/i18n";
 import {
   peekCameraStartDestination,
   takeCameraStartDestination,
+  takeInviteDestination,
 } from "../lib/post_signup_destination";
 import { useDocumentMeta } from "../lib/seo";
 
@@ -46,7 +47,10 @@ export default function VerifyEmailPage() {
           setSession(res.token, res.user);
           setState("success");
           const camera = takeCameraStartDestination();
-          navigate(res.user.role === "vendor" ? "/vendor" : (camera ?? "/onboarding"), {
+          // A partner who signed up from an invite link goes straight to that
+          // link, so they accept it rather than creating a workspace here.
+          const invite = takeInviteDestination();
+          navigate(res.user.role === "vendor" ? "/vendor" : (camera ?? invite ?? "/onboarding"), {
             replace: true,
           });
           return;

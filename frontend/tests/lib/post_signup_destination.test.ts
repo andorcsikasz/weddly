@@ -8,6 +8,7 @@ import {
   isSafeDestination,
   rememberDestination,
   takeDestination,
+  takeInviteDestination,
 } from "@/lib/post_signup_destination";
 
 const KEY = "weddly.post_signup_destination";
@@ -104,5 +105,48 @@ describe("remember + take", () => {
 
     localStorage.setItem(KEY, JSON.stringify({ path: "/app/suppliers/v12" }));
     expect(takeDestination()).toBeNull();
+  });
+});
+
+describe("isSafeDestination: partner invite", () => {
+  const TOKEN = "a369332d4028b3a058b47c8f8f49a557c618f85867118b79";
+
+  it("accepts an invite link with its token", () => {
+    expect(isSafeDestination(`/invite/${TOKEN}`)).toBe(true);
+  });
+
+  it("refuses anything that is not a bare invite token", () => {
+    for (const bad of [
+      "/invite/",
+      "/invite/short",
+      `/invite/${TOKEN}/accept`,
+      `//invite/${TOKEN}`,
+      `https://evil.example/invite/${TOKEN}`,
+      `/invite/${TOKEN}?next=https://evil.example`,
+    ]) {
+      expect(isSafeDestination(bad)).toBe(false);
+    }
+  });
+});
+
+describe("takeInviteDestination", () => {
+  const TOKEN = "a369332d4028b3a058b47c8f8f49a557c618f85867118b79";
+
+  it("returns the remembered invite once, then nothing", () => {
+    rememberDestination(`/invite/${TOKEN}`);
+    expect(takeInviteDestination()).toBe(`/invite/${TOKEN}`);
+    expect(takeInviteDestination()).toBeNull();
+  });
+
+  it("leaves a remembered vendor page in place for its own hand-off", () => {
+    rememberDestination("/app/suppliers/v12");
+    expect(takeInviteDestination()).toBeNull();
+    expect(takeDestination()).toBe("/app/suppliers/v12");
+  });
+
+  it("drops an invite that has aged past the window", () => {
+    const start = 1_000_000;
+    rememberDestination(`/invite/${TOKEN}`, start);
+    expect(takeInviteDestination(start + 8 * DAY)).toBeNull();
   });
 });

@@ -41,7 +41,11 @@ import {
 } from "../lib/format";
 import { type Locale, useT } from "../lib/i18n";
 import { placeholderNameField, realNameErrorKey } from "../lib/real_names";
-import { takeCameraStartDestination, takeDestination } from "../lib/post_signup_destination";
+import {
+  takeCameraStartDestination,
+  takeDestination,
+  takeInviteDestination,
+} from "../lib/post_signup_destination";
 import { useDocumentMeta } from "../lib/seo";
 
 const DRAFT_KEY = "weddly.onboarding_draft";
@@ -350,7 +354,15 @@ export default function OnboardingWizard() {
   // through the planner set-up below.
   useEffect(() => {
     const camera = takeCameraStartDestination();
-    if (camera) navigate(camera, { replace: true });
+    if (camera) {
+      navigate(camera, { replace: true });
+      return;
+    }
+    // A partner who arrived from an invite link (logging in rather than
+    // verifying, so the verify step did not hand it on) accepts that invite
+    // instead of being walked through creating a workspace of their own.
+    const invite = takeInviteDestination();
+    if (invite) navigate(invite, { replace: true });
   }, [navigate]);
   // Once we've completed onboarding we strip the draft; this guards a
   // late autosave from re-creating it after a successful submit.
