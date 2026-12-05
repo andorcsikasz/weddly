@@ -47,7 +47,6 @@ import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import {
   CameraHero,
-  DEMO_STRIP,
   defaultFilmTitle,
   filmCoupleNames,
   isPlaceholderTitle,
@@ -1426,7 +1425,9 @@ export default function MediaPage() {
 
   // Hero art is decorative (aria-hidden), so it always uses a preset template
   // frame, never the couple's own shots, which can be dim or unflattering.
-  const coverPhoto = DEMO_STRIP[0];
+  // The film hero's centre phone on /app/media uses the couple-facing cover
+  // photo. /camera keeps its own strip (CameraHero's DEMO_STRIP is untouched).
+  const coverPhoto = "/demo/media-cover.jpg";
   const filmExpired = album?.eventEndsAt != null && Date.now() >= album.eventEndsAt;
   const uploadsOpen = album?.isUploadEnabled === true && !filmExpired;
 
